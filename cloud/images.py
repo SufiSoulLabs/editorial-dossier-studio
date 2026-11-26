@@ -1,4 +1,4 @@
-"""Isolated Python 3.11 CUDA Modal images for Dollar Mechanics v2 (Simplicity Law <=300 lines)."""
+"""Isolated Python 3.11 CUDA Modal images (Locked single voice engine: Chatterbox TTS)."""
 
 from __future__ import annotations
 
@@ -26,15 +26,7 @@ def _cuda_py311_base() -> modal.Image:
     )
 
 
-# 1. Qwen3-TTS-12Hz-1.7B-CustomVoice (Apache 2.0, L4 bfloat16, sdpa)
-qwen_tts_image = (
-    _cuda_py311_base()
-    .pip_install("torch==2.6.0", "torchaudio==2.6.0", index_url=_TORCH_INDEX)
-    .pip_install("qwen-tts", "soundfile", "numpy", "scipy")
-    .add_local_python_source("cloud")
-)
-
-# 2. Resemble AI Chatterbox TTS (MIT, T4 + perth.DummyWatermarker guard)
+# 1. Locked Single Voice Engine: Resemble AI Chatterbox TTS (MIT, T4) + torchaudio MMS_FA Aligner
 chatterbox_image = (
     _cuda_py311_base()
     .pip_install("torch==2.6.0", "torchaudio==2.6.0", index_url=_TORCH_INDEX)
@@ -42,7 +34,7 @@ chatterbox_image = (
     .add_local_python_source("cloud")
 )
 
-# 3. ACE-Step 1.5 XL (MIT, strictly L4 bfloat16 — see SCARS.md)
+# 2. Acoustic Underscore Vault: ACE-Step 1.5 XL (MIT, strictly L4 torch.bfloat16 — see SCARS.md)
 acestep_image = (
     _cuda_py311_base()
     .pip_install("torch==2.6.0", "torchaudio==2.6.0", index_url=_TORCH_INDEX)
@@ -56,7 +48,7 @@ acestep_image = (
     .add_local_python_source("cloud")
 )
 
-# 4. Faster-Whisper large-v3-turbo Gate 2 WER + EBU R128 Mastering
+# 3. Broadcast Master, Sidechain Mix & Faster-Whisper large-v3-turbo Gate 2 WER
 audio_qa_image = (
     modal.Image.from_registry("nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04", add_python="3.11")
     .env({"DEBIAN_FRONTEND": "noninteractive", "HF_HOME": "/cache/ml/huggingface"})

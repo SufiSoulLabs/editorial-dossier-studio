@@ -1,4 +1,4 @@
-name: Dollar Mechanics v2 — Day-1 Blind US-Narrator Voice Bakeoff (Modal GPU)
+name: Dollar Mechanics v2 — Step 2 Audio Engine (Modal GPU)
 
 on:
   workflow_dispatch:
@@ -7,18 +7,23 @@ on:
         description: "Episode folder inside episodes/ containing 1_story.json"
         required: false
         default: "ep_01_mortgage_frontload"
+      skip_bed:
+        description: "Skip ACE-Step L4 underscore bed (voice + CC0 Foley only)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: dm-v2-voice-bakeoff
+  group: dm-v2-step2-audio-${{ inputs.episode_id }}
   cancel-in-progress: false
 
 jobs:
-  voice-bakeoff:
+  step2-audio:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -37,11 +42,12 @@ jobs:
           python3 -m unittest discover -s tests -v
           test -f "episodes/${EPISODE_ID}/1_story.json"
 
-      - name: Run Parallel Blind Voice Bakeoff on Modal GPU (L4 + T4)
+      - name: Run Step 2 Audio Engine on Modal GPU (Chatterbox + MMS_FA + ACE-Step L4 + R128)
         env:
           MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
           MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
           EPISODE_ID: ${{ inputs.episode_id }}
+          SKIP_BED: ${{ inputs.skip_bed }}
         run: |
           set -euo pipefail
           if [ -z "$MODAL_TOKEN_ID" ] || [ -z "$MODAL_TOKEN_SECRET" ]; then
@@ -49,15 +55,16 @@ jobs:
             exit 1
           fi
           pip install -q modal
-          modal run -m cloud.modal_v2 --episode "$EPISODE_ID" --bakeoff
+          SKIP_FLAG=""
+          if [ "$SKIP_BED" = "true" ]; then SKIP_FLAG="--skip-bed"; fi
+          modal run -m cloud.modal_v2 --episode "$EPISODE_ID" $SKIP_FLAG
 
-      - name: Upload Blind Listening Pack (WAVs + 40ms Loop Previews + Scorecard + Sealed Key)
+      - name: Upload Step 2 Audio Artifacts (2_audio.wav + 2_words.json + Loop Preview)
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.episode_id }}-blind-voice-bakeoff
+          name: ${{ inputs.episode_id }}-step2-audio
           path: |
-            episodes/${{ inputs.episode_id }}/bakeoff/take_*.wav
-            episodes/${{ inputs.episode_id }}/bakeoff/BLIND_LISTENING_CARD.md
-            episodes/${{ inputs.episode_id }}/bakeoff/blind_metrics.json
-            episodes/${{ inputs.episode_id }}/bakeoff/blind_key.json
+            episodes/${{ inputs.episode_id }}/2_audio.wav
+            episodes/${{ inputs.episode_id }}/2_audio_loop_preview.wav
+            episodes/${{ inputs.episode_id }}/2_words.json
           retention-days: 14

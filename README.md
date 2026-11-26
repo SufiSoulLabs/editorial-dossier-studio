@@ -35,9 +35,6 @@ python3 -m unittest discover -s tests -v && python3 -m studio.preflight
 # Step 1: Export Decimal-verified Episode #1 -> episodes/ep_01_mortgage_frontload/1_story.json
 python3 -m studio.episodes.golden_mortgage
 
-# Step 1.1: Trigger Day-1 Blind US-Narrator Voice Bakeoff on Modal GPU (reads 1_story.json only)
-modal run cloud/modal_v2.py --episode ep_01_mortgage_frontload --bakeoff
-
-# Lock winning blind take after headphones review (before opening blind_key.json)
-python3 -m studio.audio.bakeoff --episode ep_01_mortgage_frontload --lock-winner take_X
+# Step 2: Run Single-Engine Audio Master on Modal GPU -> episodes/ep_01_mortgage_frontload/2_audio.wav + 2_words.json
+modal run -m cloud.modal_v2 --episode ep_01_mortgage_frontload
 ```

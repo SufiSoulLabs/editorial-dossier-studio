@@ -31,6 +31,7 @@ qwen_tts_image = (
     _cuda_py311_base()
     .pip_install("torch==2.6.0", "torchaudio==2.6.0", index_url=_TORCH_INDEX)
     .pip_install("qwen-tts", "soundfile", "numpy", "scipy")
+    .add_local_python_source("cloud")
 )
 
 # 2. Resemble AI Chatterbox TTS (MIT, T4 + perth.DummyWatermarker guard)
@@ -38,6 +39,7 @@ chatterbox_image = (
     _cuda_py311_base()
     .pip_install("torch==2.6.0", "torchaudio==2.6.0", index_url=_TORCH_INDEX)
     .pip_install("chatterbox-tts", "soundfile", "numpy", "scipy")
+    .add_local_python_source("cloud")
 )
 
 # 3. ACE-Step 1.5 XL (MIT, strictly L4 bfloat16 — see SCARS.md)
@@ -51,6 +53,7 @@ acestep_image = (
         "soundfile",
         "numpy",
     )
+    .add_local_python_source("cloud")
 )
 
 # 4. Faster-Whisper large-v3-turbo Gate 2 WER + EBU R128 Mastering
@@ -59,4 +62,5 @@ audio_qa_image = (
     .env({"DEBIAN_FRONTEND": "noninteractive", "HF_HOME": "/cache/ml/huggingface"})
     .apt_install("ffmpeg", "libsndfile1", "libatomic1")
     .pip_install("faster-whisper", "soundfile", "numpy", "scipy")
+    .add_local_python_source("cloud")
 )

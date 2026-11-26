@@ -142,6 +142,7 @@ class FinMathAndBakeoffTests(unittest.TestCase):
         self.assertIn("torch.bfloat16", modal_src)
         self.assertIn("DummyWatermarker", modal_src)
         self.assertIn("libatomic1", images_src)
+        self.assertIn('add_local_python_source("cloud")', images_src)
         self.assertIn('attn_implementation="sdpa"', modal_src)
 
 

@@ -29,39 +29,53 @@ from cloud.images import (
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
+def _safe_volume_reload() -> None:
+    """Reload Modal Volume safely; warm containers may hold open HF/xet handles (SCARS.md)."""
+    try:
+        model_cache.reload()
+    except Exception as exc:
+        print(f"[modal_v2] Skipping Volume reload on warm container ({exc})", flush=True)
+
+
 @app.function(
     image=qwen_tts_image, gpu="L4", cpu=4.0, memory=16384,
     volumes={"/cache/ml": model_cache}, timeout=600,
 )
 def synth_qwen3_customvoice_episode(
     beats_payload: list[dict[str, Any]],
-    speaker: str = "Ryan",
+    speakers: list[str] | None = None,
     seed: int = 202611,
-) -> bytes:
+) -> dict[str, bytes]:
     """Single-engine Qwen3-TTS-12Hz-1.7B-CustomVoice on Modal L4 (bfloat16, sdpa)."""
+    import os
     import soundfile as sf
     import torch
     from qwen_tts import Qwen3TTSModel
 
-    model_cache.reload()
+    os.environ["HF_HUB_DISABLE_XET"] = "1"
+    _safe_volume_reload()
     model = Qwen3TTSModel.from_pretrained(
         "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
         device_map="cuda", torch_dtype=torch.bfloat16, attn_implementation="sdpa",
     )
-    beat_wavs: list[tuple[bytes, int]] = []
-    for idx, beat in enumerate(beats_payload):
-        torch.manual_seed(seed + idx * 17)
-        torch.cuda.manual_seed_all(seed + idx * 17)
-        wavs, sr = model.generate_custom_voice(
-            text=beat["tts_text"], language="English",
-            speaker=speaker, instruct=beat["qwen_instruct"],
-        )
-        buf = io.BytesIO()
-        sf.write(buf, wavs[0], int(sr), format="WAV", subtype="FLOAT")
-        beat_wavs.append((buf.getvalue(), int(beat.get("pause_after_ms", 120))))
+    target_speakers = speakers or ["Ryan", "Aiden"]
+    out_by_speaker: dict[str, bytes] = {}
+    for spk in target_speakers:
+        beat_wavs: list[tuple[bytes, int]] = []
+        for idx, beat in enumerate(beats_payload):
+            torch.manual_seed(seed + idx * 17)
+            torch.cuda.manual_seed_all(seed + idx * 17)
+            wavs, sr = model.generate_custom_voice(
+                text=beat["tts_text"], language="English",
+                speaker=spk, instruct=beat["qwen_instruct"],
+            )
+            buf = io.BytesIO()
+            sf.write(buf, wavs[0], int(sr), format="WAV", subtype="FLOAT")
+            beat_wavs.append((buf.getvalue(), int(beat.get("pause_after_ms", 120))))
+        out_by_speaker[spk] = trim_and_stitch_48khz(beat_wavs)
 
     model_cache.commit()
-    return trim_and_stitch_48khz(beat_wavs)
+    return out_by_speaker
 
 
 @app.function(
@@ -82,7 +96,7 @@ def synth_chatterbox_episode(
         perth.PerthImplicitWatermarker = perth.DummyWatermarker
     from chatterbox.tts import ChatterboxTTS
 
-    model_cache.reload()
+    _safe_volume_reload()
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model = ChatterboxTTS.from_pretrained(device=device)
     sr = int(getattr(model, "sr", getattr(model, "sample_rate", 24000)))
@@ -136,7 +150,7 @@ def ensure_acestep_vault_bed(
         rms, std, peak = float(np.sqrt(np.mean(arr**2))), float(np.std(arr)), float(np.max(np.abs(arr)))
         return (0.005 < rms < 0.85) and (std > 0.01) and (peak > 0.02), f"rms={rms:.4f} std={std:.4f}"
 
-    model_cache.reload()
+    _safe_volume_reload()
     vault_dir = Path("/cache/ml/score_vault")
     vault_dir.mkdir(parents=True, exist_ok=True)
     out_wav = vault_dir / f"{preset}.wav"
@@ -189,7 +203,7 @@ def master_and_score_voice_take(raw_wav_bytes: bytes) -> dict[str, Any]:
     """Two-pass EBU R128 mastering, 40ms loop preview, and Faster-Whisper large-v3-turbo ASR."""
     from faster_whisper import WhisperModel
 
-    model_cache.reload()
+    _safe_volume_reload()
     with tempfile.TemporaryDirectory() as td:
         in_wav, out_wav = Path(td) / "in.wav", Path(td) / "master.wav"
         in_wav.write_bytes(raw_wav_bytes)
@@ -223,10 +237,14 @@ def main(episode: str = "ep_01_mortgage_frontload", bakeoff: bool = True) -> Non
     episode_id, beats_payload = load_bakeoff_beats_from_story_file(story_path)
     full_ref = " ".join(b["tts_text"] for b in beats_payload)
 
-    h_ryan = synth_qwen3_customvoice_episode.spawn(beats_payload, speaker="Ryan")
-    h_aiden = synth_qwen3_customvoice_episode.spawn(beats_payload, speaker="Aiden")
+    h_qwen = synth_qwen3_customvoice_episode.spawn(beats_payload, speakers=["Ryan", "Aiden"])
     h_chat = synth_chatterbox_episode.spawn(beats_payload, voice_name="dm_v2_narrator_ref")
-    raw_by_id = {"qwen3_ryan": h_ryan.get(), "qwen3_aiden": h_aiden.get(), "chatterbox_us_ref": h_chat.get()}
+    qwen_map = h_qwen.get()
+    raw_by_id = {
+        "qwen3_ryan": qwen_map["Ryan"],
+        "qwen3_aiden": qwen_map["Aiden"],
+        "chatterbox_us_ref": h_chat.get(),
+    }
 
     qa_handles = {cid: master_and_score_voice_take.spawn(wb) for cid, wb in raw_by_id.items()}
     qa_by_id = {cid: h.get() for cid, h in qa_handles.items()}

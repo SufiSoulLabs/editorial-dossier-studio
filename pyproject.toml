@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dollar-mechanics-v2"
+version = "0.1.0"
+description = "Dollar Mechanics (@dollarmechanics) — Greenfield Top-0.1% Faceless Editorial Finance Cinema Studio"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[project.scripts]
+dm-preflight = "studio.preflight:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["studio*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

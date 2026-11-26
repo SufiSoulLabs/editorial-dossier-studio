@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dollarmechanics.studio/schemas/story_script.v1.schema.json",
+  "title": "StoryScriptV1",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "episode_id",
+    "archetype",
+    "target_duration_s",
+    "provenance",
+    "beats",
+    "loop_bridge",
+    "dm_send_trigger",
+    "comment_trigger",
+    "carousel_outline"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "story_script.v1"
+    },
+    "episode_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "archetype": {
+      "enum": [
+        "THE_HIDDEN_LEAK",
+        "THE_TWO_PERSON_SPLIT",
+        "THE_REVERSE_AUDIT",
+        "THE_INSTITUTIONAL_TRICK",
+        "THE_TIME_MACHINE_COMPOUND",
+        "THE_COUNTER_INTUITIVE_TRADEOFF"
+      ]
+    },
+    "target_duration_s": {
+      "type": "integer",
+      "minimum": 30,
+      "maximum": 58
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "kernel_version",
+        "sources",
+        "verified_facts",
+        "math_hash"
+      ]
+    },
+    "beats": {
+      "type": "array",
+      "minItems": 1
+    },
+    "loop_bridge": {
+      "type": "object",
+      "required": [
+        "closing_clause",
+        "connects_to_opening_words"
+      ]
+    },
+    "dm_send_trigger": {
+      "type": "string",
+      "minLength": 1
+    },
+    "comment_trigger": {
+      "type": "string",
+      "minLength": 1
+    },
+    "carousel_outline": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6
+    }
+  }
+}

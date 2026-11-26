@@ -1,0 +1,63 @@
+name: Dollar Mechanics v2 — Day-1 Blind US-Narrator Voice Bakeoff (Modal GPU)
+
+on:
+  workflow_dispatch:
+    inputs:
+      episode_id:
+        description: "Episode folder inside episodes/ containing 1_story.json"
+        required: false
+        default: "ep_01_mortgage_frontload"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dm-v2-voice-bakeoff
+  cancel-in-progress: false
+
+jobs:
+  voice-bakeoff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify Discipline Tests & Step 1 Input File (1_story.json)
+        env:
+          EPISODE_ID: ${{ inputs.episode_id }}
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -v
+          test -f "episodes/${EPISODE_ID}/1_story.json"
+
+      - name: Run Parallel Blind Voice Bakeoff on Modal GPU (L4 + T4)
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          EPISODE_ID: ${{ inputs.episode_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "$MODAL_TOKEN_ID" ] || [ -z "$MODAL_TOKEN_SECRET" ]; then
+            echo "::error::Add MODAL_TOKEN_ID and MODAL_TOKEN_SECRET to GitHub Repository Secrets first."
+            exit 1
+          fi
+          pip install -q modal
+          modal run cloud/modal_v2.py --episode "$EPISODE_ID" --bakeoff
+
+      - name: Upload Blind Listening Pack (WAVs + 40ms Loop Previews + Scorecard + Sealed Key)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.episode_id }}-blind-voice-bakeoff
+          path: |
+            episodes/${{ inputs.episode_id }}/bakeoff/take_*.wav
+            episodes/${{ inputs.episode_id }}/bakeoff/BLIND_LISTENING_CARD.md
+            episodes/${{ inputs.episode_id }}/bakeoff/blind_metrics.json
+            episodes/${{ inputs.episode_id }}/bakeoff/blind_key.json
+          retention-days: 14

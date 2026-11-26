@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dollarmechanics.studio/schemas/audio_timeline.v1.schema.json",
+  "title": "AudioTimelineV1",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "episode_id",
+    "voice_engine",
+    "voice_speaker_id",
+    "sample_rate_hz",
+    "duration_ms",
+    "aligner_used",
+    "master_wav_uri",
+    "broadcast_metrics",
+    "words",
+    "silence_pockets",
+    "foley_events",
+    "music_envelope"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "audio_timeline.v1"
+    },
+    "voice_engine": {
+      "enum": [
+        "qwen3_tts_1.7b_customvoice",
+        "chatterbox_locked_ref",
+        "qwen3_tts_1.7b_base_5reg"
+      ]
+    },
+    "voice_speaker_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sample_rate_hz": {
+      "const": 48000
+    },
+    "duration_ms": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "words": {
+      "type": "array",
+      "minItems": 1
+    }
+  }
+}

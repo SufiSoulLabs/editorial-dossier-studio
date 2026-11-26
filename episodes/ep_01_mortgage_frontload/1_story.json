@@ -1,0 +1,246 @@
+{
+  "schema_version": "story_script.v1",
+  "episode_id": "ep_01_mortgage_frontload",
+  "archetype": "THE_HIDDEN_LEAK",
+  "target_duration_s": 42,
+  "provenance": {
+    "kernel_version": "finmath-2.0.0",
+    "sources": [
+      {
+        "provider": "FRED",
+        "series": "MORTGAGE30US",
+        "value": 6.42,
+        "as_of": "2026-11-21"
+      }
+    ],
+    "verified_facts": {
+      "loan_principal": "$400,000",
+      "annual_rate_pct": "6.42%",
+      "monthly_pi": "$2,507",
+      "monthly_pi_exact": "$2,507.26",
+      "month1_interest": "$2,140",
+      "month1_principal": "$367",
+      "month1_interest_share": "85.4%",
+      "month1_principal_share": "14.6%",
+      "year1_total_paid": "$30,087",
+      "year1_interest": "$25,548",
+      "year1_equity": "$4,539",
+      "year1_interest_share": "84.9%",
+      "year1_equity_share": "15.1%",
+      "crossover_month": "232",
+      "crossover_year": "19.3",
+      "total_interest_30yr": "$502,615",
+      "total_repaid_30yr": "$902,615",
+      "extra_monthly": "$100",
+      "extra_years_shaved": "3.1",
+      "extra_interest_saved": "$62,560"
+    },
+    "math_hash": "sha256:a3f061140e5b8c2a0912170752b4e42b"
+  },
+  "beats": [
+    {
+      "beat_id": "b01_hook",
+      "act": 1,
+      "intent": "PREMISE_VIOLATION",
+      "emotion_register": "urgent_conspiratorial",
+      "polarity": "SHOCK",
+      "energy": 0.92,
+      "cognitive_load": 0.25,
+      "spoken_text": "On a 6.4% mortgage, 85% of payment one vanishes.",
+      "tts_normalized_text": "On a six point four percent mortgage, eighty five percent of your first check vanishes.",
+      "fact_refs": [
+        "annual_rate_pct",
+        "month1_interest_share"
+      ],
+      "visual_metaphor_hint": "MOD_THERMAL_RECEIPT_BURN",
+      "pre_twist_silence_ms": 0,
+      "acting": {
+        "qwen_instruct": "Sharp, authoritative American financial documentary narrator. Urgent, slightly conspiratorial opening hook, crisp diction, brisk confident pace, downward gravity on vanishes.",
+        "chatterbox_exaggeration": 0.58,
+        "chatterbox_cfg_weight": 0.38,
+        "pause_after_ms": 140
+      }
+    },
+    {
+      "beat_id": "b02_baseline",
+      "act": 1,
+      "intent": "US_MEDIAN_ANCHOR",
+      "emotion_register": "analytical_proof",
+      "polarity": "CLARITY",
+      "energy": 0.65,
+      "cognitive_load": 0.5,
+      "spoken_text": "Here is a $400,000 home loan at today's rate. Month one, you wire $2,507.",
+      "tts_normalized_text": "Here is a four hundred thousand dollar home loan at today's rate. Month one, you wire two thousand five hundred seven dollars.",
+      "fact_refs": [
+        "loan_principal",
+        "monthly_pi"
+      ],
+      "visual_metaphor_hint": "MOD_THERMAL_RECEIPT_BURN",
+      "pre_twist_silence_ms": 0,
+      "acting": {
+        "qwen_instruct": "Measured, calm American investigative documentary tone like Vox or Bloomberg. Crystal-clear articulation of dollar numbers, steady grounded rhythm.",
+        "chatterbox_exaggeration": 0.4,
+        "chatterbox_cfg_weight": 0.46,
+        "pause_after_ms": 130
+      }
+    },
+    {
+      "beat_id": "b03_month1_split",
+      "act": 1,
+      "intent": "FIRST_TURN_CONTRAST",
+      "emotion_register": "analytical_proof",
+      "polarity": "SHOCK",
+      "energy": 0.78,
+      "cognitive_load": 0.55,
+      "spoken_text": "$2,140 goes straight to interest. You keep $367.",
+      "tts_normalized_text": "Two thousand one hundred forty dollars goes straight to interest. You keep three hundred sixty seven.",
+      "fact_refs": [
+        "month1_interest",
+        "month1_principal"
+      ],
+      "visual_metaphor_hint": "MOD_THERMAL_RECEIPT_BURN",
+      "pre_twist_silence_ms": 0,
+      "acting": {
+        "qwen_instruct": "Crisp analytical contrast, deliberate slight pause before 'You keep', understated dry emphasis on three hundred sixty seven.",
+        "chatterbox_exaggeration": 0.48,
+        "chatterbox_cfg_weight": 0.42,
+        "pause_after_ms": 180
+      }
+    },
+    {
+      "beat_id": "b04_year1_audit",
+      "act": 2,
+      "intent": "ESCALATION_YEAR_ONE",
+      "emotion_register": "quiet_disbelief",
+      "polarity": "CLARITY",
+      "energy": 0.72,
+      "cognitive_load": 0.65,
+      "spoken_text": "Stretch that across your first year. $30,087 leaves your checking account. $25,548 goes to the bank. Only $4,539 buys your house.",
+      "tts_normalized_text": "Stretch that across your entire first year. Thirty thousand eighty seven dollars leaves your checking account. Twenty five thousand five hundred forty eight goes to the bank. Only four thousand five hundred thirty nine buys your house.",
+      "fact_refs": [
+        "year1_total_paid",
+        "year1_interest",
+        "year1_equity"
+      ],
+      "visual_metaphor_hint": "MOD_LEDGER_REVEAL",
+      "pre_twist_silence_ms": 0,
+      "acting": {
+        "qwen_instruct": "Building factual momentum with quiet disbelief on 'Only four thousand five hundred thirty nine buys your house'. Clean American broadcast voice.",
+        "chatterbox_exaggeration": 0.5,
+        "chatterbox_cfg_weight": 0.4,
+        "pause_after_ms": 190
+      }
+    },
+    {
+      "beat_id": "b05_crossover_question",
+      "act": 2,
+      "intent": "PRE_TWIST_SETUP",
+      "emotion_register": "urgent_conspiratorial",
+      "polarity": "TWIST_DREAD",
+      "energy": 0.8,
+      "cognitive_load": 0.3,
+      "spoken_text": "So when does your equity finally beat the bank?",
+      "tts_normalized_text": "So when does your equity finally beat the bank?",
+      "fact_refs": [],
+      "visual_metaphor_hint": "MOD_AMORTIZATION_CROSSOVER",
+      "pre_twist_silence_ms": 0,
+      "acting": {
+        "qwen_instruct": "Inquisitive, slightly rising documentary inflection pulling the listener into a reveal.",
+        "chatterbox_exaggeration": 0.55,
+        "chatterbox_cfg_weight": 0.38,
+        "pause_after_ms": 240
+      }
+    },
+    {
+      "beat_id": "b06_crossover_twist",
+      "act": 2,
+      "intent": "MAJOR_MATH_TWIST",
+      "emotion_register": "quiet_disbelief",
+      "polarity": "TWIST_DREAD",
+      "energy": 0.95,
+      "cognitive_load": 0.55,
+      "spoken_text": "Not year five. Not year ten. Year 19.3. By year thirty, you've paid $502,615 in interest alone\u2014more than the house cost.",
+      "tts_normalized_text": "Not year five. Not year ten. Year nineteen point three. By year thirty, you've paid five hundred two thousand six hundred fifteen dollars in interest alone, more than the house cost.",
+      "fact_refs": [
+        "crossover_year",
+        "total_interest_30yr"
+      ],
+      "visual_metaphor_hint": "MOD_AMORTIZATION_CROSSOVER",
+      "pre_twist_silence_ms": 240,
+      "acting": {
+        "qwen_instruct": "Staccato measured beats on 'Not year five. Not year ten.' then sober broadcast gravity on 'Year nineteen point three' and 'more than the house cost'.",
+        "chatterbox_exaggeration": 0.6,
+        "chatterbox_cfg_weight": 0.36,
+        "pause_after_ms": 210
+      }
+    },
+    {
+      "beat_id": "b07_lever_and_loop",
+      "act": 3,
+      "intent": "ACTIONABLE_MECHANIC_AND_SEAMLESS_LOOP",
+      "emotion_register": "empowering_payoff",
+      "polarity": "MASTERY_RELIEF",
+      "energy": 0.88,
+      "cognitive_load": 0.45,
+      "spoken_text": "Here's the mechanic banks never highlight. Add $100 a month to principal from month one\u2014you shave 3.1 years and delete $62,560 of interest\u2014and that front-loaded curve is the exact reason",
+      "tts_normalized_text": "Here is the mechanic banks never highlight. Add one hundred dollars a month to principal from month one, you shave three point one years and delete sixty two thousand five hundred sixty dollars of interest, and that front-loaded curve is the exact reason",
+      "fact_refs": [
+        "extra_monthly",
+        "extra_years_shaved",
+        "extra_interest_saved"
+      ],
+      "visual_metaphor_hint": "MOD_PRINCIPAL_LEVER_SPLIT",
+      "pre_twist_silence_ms": 0,
+      "acting": {
+        "qwen_instruct": "Confident, empowering American narrator pivot. Crisp punch on 'sixty two thousand five hundred sixty dollars', ending 'is the exact reason' on a smooth open cadence for looping.",
+        "chatterbox_exaggeration": 0.52,
+        "chatterbox_cfg_weight": 0.4,
+        "pause_after_ms": 0
+      }
+    }
+  ],
+  "loop_bridge": {
+    "closing_clause": "...and that front-loaded curve is the exact reason",
+    "connects_to_opening_words": "On a six point four percent mortgage, eighty five percent of your first check vanishes."
+  },
+  "dm_send_trigger": "caption_and_quiet_seal:homebuyers_house_hunting",
+  "comment_trigger": "extra_100_monthly_principal_vs_sp500_at_6_42_pct",
+  "carousel_outline": [
+    {
+      "slide": 1,
+      "role": "THUMB_STOP_HOOK",
+      "headline": "Why a 6.42% Mortgage Eats 85.4% of Payment #1",
+      "cta": null
+    },
+    {
+      "slide": 2,
+      "role": "MONTH_1_RECEIPT",
+      "headline": "Month 1 on $400K: $2,140 Bank vs $367 Equity",
+      "cta": null
+    },
+    {
+      "slide": 3,
+      "role": "YEAR_1_LEDGER",
+      "headline": "Year 1 Audit: $25,548 Interest vs $4,539 Equity",
+      "cta": null
+    },
+    {
+      "slide": 4,
+      "role": "CROSSOVER_TWIST",
+      "headline": "Your Equity Doesn't Beat the Bank Until Year 19.3",
+      "cta": null
+    },
+    {
+      "slide": 5,
+      "role": "TOTAL_INTEREST_SHOCK",
+      "headline": "30-Year Interest ($502,615) Exceeds the $400K House",
+      "cta": null
+    },
+    {
+      "slide": 6,
+      "role": "SAVE_CHEATSHEET",
+      "headline": "The +$100 Principal Lever: Save $62,560 & Shave 3.1 Years",
+      "cta": "Save this amortization audit or share it with someone house hunting."
+    }
+  ]
+}

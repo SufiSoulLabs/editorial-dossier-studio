@@ -1,0 +1,36 @@
+name: Dollar Mechanics v2 — CI Guard
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dm-v2-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile Check, Unit Tests & Phase 0/1 Pre-Flight
+        run: |
+          set -euo pipefail
+          python3 -m compileall -q studio tests cloud
+          python3 -m unittest discover -s tests -v
+          python3 -m studio.preflight
+          python3 -m studio.episodes.golden_mortgage

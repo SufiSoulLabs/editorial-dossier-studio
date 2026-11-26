@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dollarmechanics.studio/schemas/scene_graph.v1.schema.json",
+  "title": "SceneGraphV1",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "canvas",
+    "world_mode",
+    "palette",
+    "lanes",
+    "stages",
+    "captions",
+    "cover_spec",
+    "carousel_spec"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "scene_graph.v1"
+    },
+    "world_mode": {
+      "enum": [
+        "ARCHIVAL_LIGHT",
+        "FORENSIC_OBSIDIAN",
+        "TACTILE_DESK_LEDGER"
+      ]
+    },
+    "canvas": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "const": 1080
+        },
+        "height": {
+          "const": 1920
+        },
+        "fps": {
+          "const": 30
+        },
+        "color_space": {
+          "const": "bt709"
+        }
+      }
+    },
+    "lanes": {
+      "type": "object",
+      "required": [
+        "headline_lane",
+        "proof_stage_lane",
+        "caption_lane"
+      ]
+    },
+    "stages": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 6
+    }
+  }
+}

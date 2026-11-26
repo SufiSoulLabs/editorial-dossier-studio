@@ -10,6 +10,7 @@ build/
 *.egg-info/
 out/
 tmp/
+episodes/*/bakeoff/
 *.mp4
 *.wav
 *.png

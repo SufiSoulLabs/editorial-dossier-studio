@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-import numpy as np
-from scipy.signal import butter, sosfilt
+from typing import Any
 
 SR = 48000
 
 
-def synth_cc0_foley(sample_id: str, seed: int = 42) -> np.ndarray:
+def synth_cc0_foley(sample_id: str, seed: int = 42) -> Any:
     """Synthesize crisp <1ms-attack tactile documentary Foley primitives (100% original CC0 DSP)."""
+    import numpy as np
+    from scipy.signal import butter, sosfilt
+
     rng = np.random.default_rng(seed)
     if sample_id.startswith("cc0_stamp_heavy"):
         n = int(0.18 * SR)
@@ -52,12 +54,14 @@ def synth_cc0_foley(sample_id: str, seed: int = 42) -> np.ndarray:
 
 
 def mix_3act_stereo_master(
-    voice_mono: np.ndarray,
-    bed_stereo: np.ndarray | None,
+    voice_mono: Any,
+    bed_stereo: Any | None,
     foley_events: list[dict],
     silence_pockets: list[dict],
-) -> np.ndarray:
+) -> Any:
     """Mix 48kHz voice + sidechain-ducked ACE-Step stereo bed + pre-twist silence + CC0 Foley."""
+    import numpy as np
+
     n = len(voice_mono)
     out = np.stack([voice_mono, voice_mono], axis=1).astype(np.float32)
 

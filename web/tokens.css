@@ -85,11 +85,15 @@
   --slate-gain: #38DFC9;       /*  8.58:1 AAA on #1E2A42 */
   --slate-rule: #3A4B6C;
 
-  /* Atmospheric Depth & Frosted Cinema Surfaces */
-  --glass-light: rgba(252, 249, 242, 0.92);
-  --glass-slate: rgba(24, 35, 56, 0.90);
-  --shadow-float: 0 20px 48px rgba(18, 26, 42, 0.20);
-  --shadow-soft: 0 10px 26px rgba(18, 26, 42, 0.14);
+  /* Atmospheric Depth & Swiss Architectural Surfaces */
+  --glass-light: rgba(252, 249, 242, 0.94);
+  --glass-slate: rgba(24, 35, 56, 0.92);
+  --radius-plate: 3px;
+  --hairline-day: rgba(22, 31, 48, 0.22);
+  --hairline-slate: rgba(242, 197, 107, 0.34);
+  --shadow-float: 0 18px 42px rgba(18, 26, 42, 0.16);
+  --shadow-soft: 0 8px 20px rgba(18, 26, 42, 0.10);
+  --shadow-plate: 0 12px 26px rgba(18, 26, 42, 0.11);
 
   /* Locked 2026 3-Lane Safe Geometry (1080x1920) */
   --canvas-w: 1080px;

@@ -27,12 +27,13 @@
       rgbSplit: heroIdx >= 0 ? 9 : 0,
     });
 
-    A.drawSlateStudio(ctx, frame, cam, inVacuum ? 1 : 0, "03");
+    A.drawSlateStudio(ctx, frame, cam, inVacuum ? 1 : 0);
     ctx.save();
     A.applyCam(ctx, cam, 1.0);
 
     if (heroIdx >= 0) {
       Pr.drawShockwaveAndSplatter(ctx, 476, 720, heroRel);
+      // B12 Viral Climax: Live 5-Year Compounding Drain Chart ($1,420 -> $7,100) filling lower half
       if (glowIdx >= 0) {
         const gRel = Math.max(0, frame - stage.beats[glowIdx].start_frame);
         const yrs = [
@@ -47,15 +48,15 @@
         ctx.fillStyle = "rgba(242,197,107,0.92)";
         ctx.font = '700 20px "IBM Plex Mono", monospace';
         ctx.textAlign = "center";
-        ctx.fillText("FIG. C2  //  5-YEAR COMPOUNDING DRAIN: $7,100", 476, 945);
+        ctx.fillText("5-YEAR COMPOUNDING DRAIN  //  $7,100 LOST", 476, 945);
         yrs.forEach((b, i) => {
           const bp = A.dampedSpring(Math.max(0, gRel - i * 4), 11, 0.62);
           if (gRel < i * 4) return;
-          const bx = 176 + i * 150, bh = b.h * bp;
-          ctx.fillStyle = i === 4 ? "#FF6B57" : "rgba(242,197,107,0.84)";
-          Pr.roundRect(ctx, bx - 44, baseY - bh, 88, Math.max(4, bh), 2);
+          const bx = 176 + i * 150;
+          const bh = b.h * bp;
+          ctx.fillStyle = i === 4 ? "#FF6B57" : "rgba(242,197,107,0.82)";
+          Pr.roundRect(ctx, bx - 44, baseY - bh, 88, Math.max(4, bh), 6);
           ctx.fill();
-          A.fillRisoShade(ctx, 0.25, false);
           ctx.fillStyle = i === 4 ? "#FFFFFF" : "#F2C56B";
           ctx.font = '700 22px "IBM Plex Mono", monospace';
           ctx.fillText(b.v, bx, baseY - bh - 10);
@@ -68,7 +69,7 @@
     } else if (!inVacuum && seqIdx >= 0) {
       const pBar = A.clamp01(seqRel / (seqDur * 0.85));
       const barW = 740, barX = 106, barY = 980;
-      ctx.strokeStyle = "rgba(242,197,107,0.58)"; ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "rgba(242,197,107,0.55)"; ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(220, 882); ctx.lineTo(220, 912); ctx.lineTo(732, 912); ctx.lineTo(732, 882);
       ctx.moveTo(476, 912); ctx.lineTo(476, 962);
@@ -77,7 +78,7 @@
       ctx.beginPath(); ctx.moveTo(468, 954); ctx.lineTo(484, 954); ctx.lineTo(476, 968); ctx.closePath(); ctx.fill();
 
       ctx.fillStyle = "rgba(255,255,255,0.08)";
-      Pr.roundRect(ctx, barX, barY, barW, 38, 2); ctx.fill();
+      Pr.roundRect(ctx, barX, barY, barW, 38, 8); ctx.fill();
       const segs = [
         { frac: 139 / 1420, col: "#F2C56B" },
         { frac: 748 / 1420, col: "#FF6B57" },
@@ -105,14 +106,15 @@
       html = `
         <div class="hud-safe" style="position:absolute;left:12px;right:12px;top:${cardTop}px;">
           <div class="slam-card" style="transform:translate(${cam.shakeX.toFixed(1)}px,${cam.shakeY.toFixed(1)}px) scale(${(1.55 - 0.55 * hP).toFixed(3)});">
-            <div class="sc-eye tabular">FIG. C1 · TRUE ANNUAL COST OF “FREE”</div>
+            <div class="sc-eye tabular">TRUE ANNUAL COST OF “FREE”</div>
             <div class="sc-num tabular" style="${rgb}">${shown}<span class="sc-yr">/yr</span></div>
             <div class="sc-stamp tabular" style="opacity:${A.clamp01((heroRel - 6) / 4).toFixed(2)};transform:rotate(-4.5deg) scale(${(1.6 - 0.6 * stP).toFixed(3)});">PAID IN FULL (BY YOU)</div>
             ${glowIdx >= 0 ? `<div class="yr-ticker tabular">2026 → 2027 → 2028 → 2029 → 2030</div>` : ""}
           </div>
         </div>`;
     } else if (inVacuum) {
-      html = `<div class="hud-safe vacuum-bar" style="top:380px;"></div>`;
+      const vacW = (180 + 120 * Math.abs(Math.sin(frame * 0.25))).toFixed(0);
+      html = `<div class="hud-safe vacuum-bar" style="top:340px;"><div class="vac-lbl tabular">AUDITING ANNUAL TOTAL</div><div class="vac-rule" style="width:${vacW}px;"></div></div>`;
     } else {
       const slips = rows
         .map((r, i) => {
@@ -142,7 +144,8 @@
     const lpRel = loopPrimeIdx >= 0 ? frame - stage.beats[loopPrimeIdx].start_frame : -1;
 
     const cam = A.computeCamera(frame, { zoom: 1.0 + 0.03 * A.clamp01(stRel / 90) });
-    A.drawDraftingPaper(ctx, frame, cam, "daylight", "04");
+    A.drawDraftingPaper(ctx, frame, cam, "daylight");
+    if (quoteIdx < 0) A.drawStudioHorizon(ctx, loopPrimeIdx >= 0 ? 1055 : 1072, cam, "daylight");
 
     ctx.save();
     A.applyCam(ctx, cam, 1.0);
@@ -152,64 +155,64 @@
         width: 390, height: 428, mugPrice: "$19.50", footerLabel: "COSTLIEST WORD", footerVal: "“FREE”",
       });
     } else if (quoteIdx >= 0) {
-      // Daylight-left golden sun halo vs Dark-right slate vignette persisting after wipe
-      const dayG = ctx.createRadialGradient(140, 740, 40, 220, 820, 720);
-      dayG.addColorStop(0, "rgba(255,244,205,0.58)"); dayG.addColorStop(1, "rgba(255,244,205,0)");
-      ctx.fillStyle = dayG; ctx.fillRect(0, 0, 1080, 1920);
-      const dkG = ctx.createLinearGradient(580, 0, 1080, 0);
-      dkG.addColorStop(0, "rgba(22,31,48,0)"); dkG.addColorStop(1, "rgba(22,31,48,0.16)");
-      ctx.fillStyle = dkG; ctx.fillRect(580, 0, 500, 1920);
-
-      const wipeX = 1080 * A.aeEase(A.clamp01(qRel / 18));
-      if (wipeX < 1078) {
-        ctx.fillStyle = "#162135"; ctx.fillRect(wipeX, 0, 1080 - wipeX, 1920);
-        ctx.fillStyle = "#F2C56B"; ctx.fillRect(wipeX - 4, 0, 8, 1920);
+      // B14 0:38.4: Architectural sunlit/slate balance bar inside proof stage (zero dark-on-dark caption glitch!)
+      const barP = A.easeOutExpo(A.clamp01((qRel - 4) / 14));
+      if (barP > 0.02) {
+        const halfW = 340 * barP;
+        ctx.fillStyle = "#FFFDF8"; ctx.fillRect(476 - halfW, 998, halfW, 18);
+        ctx.strokeStyle = "rgba(22,31,48,0.28)"; ctx.lineWidth = 1.5; ctx.strokeRect(476 - halfW, 998, halfW, 18);
+        ctx.fillStyle = "#162135"; ctx.fillRect(476, 998, halfW, 18);
+        ctx.fillStyle = "#8C5E08"; ctx.fillRect(474, 984, 4, 46);
       }
     } else {
-      const leftDrop = A.clamp01((stRel - 6) / 18);
+      // B13 0:33.6..0:37.0: True physics — heavier $19.50 left pan stays LOWER (-0.14 rad net tilt!)
+      const leftDrop = A.clamp01((stRel - 8) / 18);
       const rightDrop = A.clamp01((stRel - 34) / 18);
-      const tiltL = -0.22 * A.dampedSpring(Math.max(0, stRel - 12), 20, 0.45);
-      const tiltR = 0.28 * A.dampedSpring(Math.max(0, stRel - 40), 22, 0.48);
-      const settle = stRel > 65 ? Math.sin((stRel - 65) * 0.14) * 0.018 : 0;
-      Pr.drawBalanceScale(ctx, 476, 910, tiltL + tiltR + settle, leftDrop, rightDrop);
+      const tiltL = -0.24 * A.dampedSpring(Math.max(0, stRel - 14), 20, 0.48);
+      const tiltR = 0.10 * A.dampedSpring(Math.max(0, stRel - 40), 22, 0.50);
+      const settle = stRel > 68 ? Math.sin((stRel - 68) * 0.14) * 0.012 : 0;
+      const deltaP = A.clamp01((stRel - 56) / 16);
+      Pr.drawBalanceScale(ctx, 476, 910, tiltL + tiltR + settle, leftDrop, rightDrop, deltaP);
     }
     ctx.restore();
 
     if (stRel < 11) A.drawIrisWipe(ctx, stRel / 11, "#162135");
+    if (quoteIdx >= 0 && qRel < 10) A.drawDiagonalWipe(ctx, qRel / 10, "#162135", "#F2C56B");
 
     let html = "";
+    let worldOverride = null;
     if (loopPrimeIdx >= 0) {
       html = `<div class="hud-safe badge-strip" style="top:18px;"><span class="pill-dark tabular">@DOLLARMECHANICS // AUDIT #014</span></div>`;
     } else if (quoteIdx >= 0) {
-      const qP = A.dampedSpring(qRel - 6, 14);
-      const ulW = (A.easeOutExpo(A.clamp01((qRel - 10) / 18)) * 100).toFixed(1);
+      const qP = A.dampedSpring(Math.max(0, qRel - 2), 13, 0.62);
+      const ulW = (A.easeOutExpo(A.clamp01((qRel - 6) / 16)) * 100).toFixed(1);
       html = `
-        <div class="hud-safe thesis-ae" style="top:175px;opacity:${A.clamp01((qRel - 4) / 8).toFixed(2)};transform:translateY(${((1 - qP) * 24).toFixed(1)}px);">
-          <div class="th-l1">IN <em class="serif-it">DAYLIGHT</em></div>
+        <div class="hud-safe thesis-ae" style="top:160px;opacity:${A.clamp01((qRel - 1) / 5).toFixed(2)};transform:translateY(${((1 - qP) * 20).toFixed(1)}px);">
+          <div class="th-l1">IN DAYLIGHT</div>
           <div class="th-bar" style="width:${ulW}%;"></div>
           <div class="th-l2">&gt; IN THE DARK</div>
-          <div class="th-sub tabular">FIG. D2 · CHECK DIRECT BEFORE CHECKOUT</div>
+          <div class="th-sub tabular">CHECK DIRECT BEFORE CHECKOUT</div>
         </div>`;
     } else {
-      const pL = A.dampedSpring(stRel - 6, 12), pR = A.dampedSpring(stRel - 34, 12);
-      const pulse = stRel > 68 ? 1.0 + 0.05 * Math.sin((stRel - 68) * 0.22) : 1.0;
+      // Eliminate 33.6s ghost card flicker: crisp track-matte entry starting strictly at stRel >= 8 / 34
+      const showL = stRel >= 8, showR = stRel >= 34;
+      const pL = showL ? A.dampedSpring(stRel - 8, 12, 0.62) : 0;
+      const pR = showR ? A.dampedSpring(stRel - 34, 12, 0.62) : 0;
+      const pulse = stRel > 68 ? 1.0 + 0.045 * Math.sin((stRel - 68) * 0.22) : 1.0;
       html = `
         <div class="hud-safe scale-cards" style="top:16px;">
-          <div class="sc-p loss" style="opacity:${A.clamp01((stRel - 5) / 6).toFixed(2)};transform:translateY(${((1 - pL) * 22).toFixed(1)}px);">
-            <div class="sp-k tabular">FIG. D1 · PLATFORM “FREE”</div><div class="sp-v tabular">$19.50</div><div class="sp-s tabular">$19.50 + $0.00</div>
-          </div>
-          <div class="sc-p gain" style="opacity:${A.clamp01((stRel - 33) / 6).toFixed(2)};transform:translateY(${((1 - pR) * 22).toFixed(1)}px);">
-            <div class="sp-k tabular">DIRECT CHECKOUT</div><div class="sp-v tabular">$17.90</div><div class="sp-b tabular" style="transform:scale(${pulse.toFixed(3)});">SAVE $1.60</div>
-          </div>
+          ${showL ? `<div class="sc-p loss" style="opacity:${A.clamp01((stRel - 8) / 4).toFixed(2)};transform:translateY(${((1 - pL) * 20).toFixed(1)}px);"><div class="sp-k tabular">PLATFORM “FREE”</div><div class="sp-v tabular">$19.50</div><div class="sp-s tabular">$19.50 + $0.00</div></div>` : `<div></div>`}
+          ${showR ? `<div class="sc-p gain" style="opacity:${A.clamp01((stRel - 34) / 4).toFixed(2)};transform:translateY(${((1 - pR) * 20).toFixed(1)}px);"><div class="sp-k tabular">DIRECT CHECKOUT</div><div class="sp-v tabular">$17.90</div><div class="sp-b tabular" style="transform:scale(${pulse.toFixed(3)});">SAVE $1.60</div></div>` : `<div></div>`}
         </div>`;
     }
-    return { worldOverride: null, cam, overlayHtml: html };
+    return { worldOverride, cam, overlayHtml: html };
   }
 
   function renderCoverScene(ctx) {
     const A = AE(), Pr = P();
     const cam = A.computeCamera(0, {});
-    A.drawDraftingPaper(ctx, 0, cam, "daylight", "14");
+    A.drawDraftingPaper(ctx, 0, cam, "daylight");
+    A.drawStudioHorizon(ctx, 1315, cam, "daylight");
     Pr.drawThermalReceipt(ctx, 355, 955, 1.0, { width: 340, height: 424, hiP: 1, flipP: 1, mugPrice: "$19.50", footerVal: "$19.50" });
     Pr.drawCeramicMug(ctx, 735, 1240, 1.25, -0.04, 12);
     Pr.drawPendulumTag(ctx, 845, 760, 0.14, 0.85);

@@ -1,40 +1,26 @@
-# Dollar Mechanics v2 (`@dollarmechanics`)
+# `reel-maker` (`@dollarmechanics` — Clean-Slate Studio)
 
-100% standalone, `$0/month` automated faceless US editorial finance cinema studio (*Vox × Economist × Bloomberg*).
+100% commercial-clean, `$0/month` automated faceless short-form editorial cinema studio (*Minimalist Analog-Noir Editorial*, `1080×1920 @ 30.000 fps CFR BT.709`).
 
-> Read [AGENTS.md](AGENTS.md) and [SCARS.md](SCARS.md) before touching any code. Total repository documentation is locked strictly to 3 files: `README.md`, `AGENTS.md`, and `SCARS.md`.
+> Read [AGENTS.md](AGENTS.md) and [SCARS.md](SCARS.md) before touching any code. Root docs are locked strictly to 3 files: `README.md`, `AGENTS.md`, `SCARS.md`. Skill entrypoint: [.agents/skills/reel-maker/SKILL.md](.agents/skills/reel-maker/SKILL.md).
 
-## Module Map (1 Task = 1 Sealed Folder)
+## Anti-Ripple File Pipeline (`episodes/<id>/`)
 
-| Module | Sealed Write Fence | Input -> Output Contract | Isolated Local Test Command |
+`1_script.json` → `2_vo_dry.wav` + `2_words.json` → `2_audio.wav` → `3_direction.json` → `4_video.mp4` (+ `4_cover.png`, on-demand `--carousel`) → `5_qa.json`
+
+| Stage | Script / Worker | Compute | Key Contract |
 | :--- | :--- | :--- | :--- |
-| **Story** | `studio/kernel/`, `studio/episodes/`, `episodes/` | US Data -> `story_script.v1` | `python3 -m unittest tests.test_finmath_and_bakeoff -v` |
-| **Audio** | `studio/audio/`, `cloud/` | `story_script.v1` -> `audio_timeline.v1` | `python3 -m unittest tests.test_contracts tests.test_finmath_and_bakeoff -v` |
-| **Direction** | `studio/direction/` | `story_script.v1` + `audio_timeline.v1` -> `director_cue_sheet.v1` + `scene_graph.v1` | `python3 -m unittest tests.test_contracts -v` |
-| **Video** | `studio/video/`, `web_engine/` | `scene_graph.v1` + `audio_timeline.v1` -> `30fps MP4 + Cover + 6-Slide Carousel` | `python3 -m unittest tests.test_contracts -v` |
-| **Ops / QA** | `studio/guards/`, `studio/preflight.py`, `config/`, `.github/workflows/` | `studio_config.v1`, `telemetry_snapshot.v1` | `python3 -m unittest tests.test_guards tests.test_repo_discipline -v && python3 -m studio.preflight` |
+| **0. Validate** | `scripts/validate.py` | Local (`$0`) | Schema, typed DSL targets, `130–170` active WPM, single `220–280 ms` pre-twist silence, zero banned CTAs |
+| **1. Audio** | `scripts/audio.py` + `modal_app.py` + `scripts/align_onset.py` + `scripts/score_engine.py` | Modal `T4`/`CPU` + local `$0` `--remix-only` | Continuous VO + single-utterance loop split, MIT `wav2vec2-base-960h` + 1 ms `scipy` onset snapper, pure-Python CC0 Felt Piano + VSCO2 CE Contrabass + Foley + FFmpeg `ebur128` (`-14 LUFS`, `<= -1 dBTP`) |
+| **2. Direct** | `scripts/direct.py` | Local (`<50ms`, `$0`) | Deterministic `30.000 fps` frame plan, `-1f` anticipation, `art_seed` variance, 2026 3-lane HUD safe boxes (`x ∈ [64, 888]`, `y ∈ [270, 1375]`) |
+| **Phase 0 Gate** | `.github/workflows/phase0_spike.yml` / `scripts/phase0_spike.py` | GitHub Actions -> Modal | A/B/C TTS Audition (`Qwen3-TTS Aiden` vs `Ryan` vs `Kokoro-82M`), `snap=True` vs Direct Volume benchmark, static FFmpeg 8.1 `--enable-libvmaf` check |
 
-## Day-1 External Dashboard Pre-Flight (`$0/mo` Guarantee)
-
-1. **YouTube Data API Compliance Audit (Start Day 1 — 2–4 wk lead time):** Enable YouTube Data API v3 + Analytics API in Google Cloud and submit Google's free compliance audit so `videos.insert` unlocks `public`. Until approved, keep `YT_API_AUDIT_APPROVED=false` (auto-uploads `private` drafts + 1-tap Telegram alert).
-2. **Modal Starter Spend Limit:** Generate `MODAL_TOKEN_ID` / `MODAL_TOKEN_SECRET` and set **Workspace Spending Limit = `$30.00`** in Modal Billing (`MODAL_SOFT_HALT_USD=20.00` routes fallback to GitHub Actions 16 GB / Kaggle T4). Dedicated app: `dollar-mechanics-v2-studio`, volume: `dm-v2-model-cache`.
-3. **Cloudflare R2 Hard Safety:** Create bucket `dm-media` and add a **7-day lifecycle TTL auto-delete rule** (R2 has no native 10 GB cutoff; `check_r2_pre_put_guard` hard-aborts above `8.0 GB` -> GitHub Releases).
-4. **Free Keys:** `FRED_API_KEY`, `BLS_API_KEY`, `GEMINI_API_KEY` (`<= 20 RPD` mainline Flash), `GROQ_API_KEY` (`1,000 RPD`), `IG_BUSINESS_ACCOUNT_ID` / `IG_GRAPH_ACCESS_TOKEN`, `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID`. Copy `.env.example` -> `.env`.
-
-## Phase 1 File-Only Pipeline (`episodes/<id>/`)
-
-Each step is standalone (zero cross-step Python imports) and communicates ONLY through files:  
-`1_story.json` → `2_audio.wav` + `2_words.json` → `3_direction.json` → `4_video.mp4` → `5_qa.json`
-
-## Quickstart Commands (4 GB Laptop Control Plane)
+## Quickstart
 
 ```bash
-# Run full offline test suite + discipline checks + preflight
-python3 -m unittest discover -s tests -v && python3 -m studio.preflight
+# Offline contract tests (zero Modal credits)
+pytest tests/test_contracts.py -v
 
-# Step 1: Export Decimal-verified Episode #1 -> episodes/ep_01_mortgage_frontload/1_story.json
-python3 -m studio.episodes.golden_mortgage
-
-# Step 2: Run Single-Engine Audio Master on Modal GPU -> episodes/ep_01_mortgage_frontload/2_audio.wav + 2_words.json
-modal run -m cloud.modal_v2 --episode ep_01_mortgage_frontload
+# Trigger Phase 0 Modal Gate via GitHub Actions (uses repo MODAL_TOKEN_ID / MODAL_TOKEN_SECRET)
+gh workflow run phase0_spike.yml -f gpu=T4
 ```

@@ -1,0 +1,75 @@
+name: Phase 0 Gate — Modal TTS A/B/C Audition, Snapshot Bench & libvmaf Check
+
+on:
+  workflow_dispatch:
+    inputs:
+      episode_id:
+        description: "Episode folder inside episodes/ containing 1_script.json"
+        required: false
+        default: "ep001_free_shipping_tax"
+      gpu:
+        description: "Modal GPU for Qwen3-TTS (T4 = instant boot per SCARS.md, L4 = 24GB)"
+        required: false
+        type: choice
+        options: ["T4", "L4"]
+        default: "T4"
+      skip_snap_bench:
+        description: "Skip GPU Memory Snapshot (snap=True) benchmark"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reel-maker-phase0-${{ inputs.episode_id }}
+  cancel-in-progress: false
+
+jobs:
+  phase0-spike:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install local audio mastering tools & Python deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libsndfile1
+          pip install -q pytest numpy scipy soundfile modal requests
+
+      - name: Run offline contract tests first (fail-fast before spending Modal credits)
+        run: pytest tests/test_contracts.py -v
+
+      - name: Execute Phase 0 Modal Spike (FFmpeg libvmaf + Qwen3 Aiden/Ryan + Kokoro + Snap Bench)
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          EPISODE_ID: ${{ inputs.episode_id }}
+          GPU_TIER: ${{ inputs.gpu }}
+          SKIP_SNAP: ${{ inputs.skip_snap_bench }}
+        run: |
+          set -euo pipefail
+          if [ -z "$MODAL_TOKEN_ID" ] || [ -z "$MODAL_TOKEN_SECRET" ]; then
+            echo "::error::Missing MODAL_TOKEN_ID or MODAL_TOKEN_SECRET in GitHub Actions Secrets."
+            exit 1
+          fi
+          SNAP_FLAG=""
+          if [ "$SKIP_SNAP" = "true" ]; then SNAP_FLAG="--skip-snap-bench"; fi
+          python3 -m scripts.phase0_spike "episodes/${EPISODE_ID}/1_script.json" --gpu "$GPU_TIER" $SNAP_FLAG
+
+      - name: Upload Phase 0 Audition WAVs, Aligned Words & Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase0-audition-${{ inputs.episode_id }}
+          path: |
+            episodes/${{ inputs.episode_id }}/phase0_audition/
+            budget.json
+          retention-days: 14

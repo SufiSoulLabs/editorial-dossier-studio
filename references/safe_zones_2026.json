@@ -1,0 +1,34 @@
+{
+  "schema": "reel-maker/safe-zones-2026-v1",
+  "canvas": { "width": 1080, "height": 1920, "fps": 30 },
+  "safe_box": {
+    "x_min": 64,
+    "x_max": 888,
+    "y_min": 270,
+    "y_max": 1375,
+    "width": 824,
+    "height": 1105
+  },
+  "exclusions": {
+    "left_margin_px": 64,
+    "right_rail_px": 192,
+    "top_chrome_px": 270,
+    "bottom_chrome_px": 545
+  },
+  "gutter_px": 24,
+  "lanes": {
+    "lane_1_headline": { "x_min": 64, "x_max": 888, "y_min": 270, "y_max": 354 },
+    "lane_2_proof": { "x_min": 64, "x_max": 888, "y_min": 378, "y_max": 1206 },
+    "lane_3_captions": { "x_min": 64, "x_max": 888, "y_min": 1230, "y_max": 1375 }
+  },
+  "ig_profile_crops": {
+    "grid_3_4": { "x": 0, "y": 240, "width": 1080, "height": 1440 },
+    "feed_4_5": { "x": 0, "y": 285, "width": 1080, "height": 1350 }
+  },
+  "min_negative_space_ratio": 0.45,
+  "wcag_thresholds": {
+    "body_and_captions_aaa": 7.0,
+    "small_accent_text_aa": 4.5,
+    "graphical_ui_aa": 3.0
+  }
+}

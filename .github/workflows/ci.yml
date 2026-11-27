@@ -1,4 +1,4 @@
-name: Dollar Mechanics v2 — CI Guard
+name: CI — Offline Contract & License Verification
 
 on:
   push:
@@ -9,28 +9,23 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: dm-v2-ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  verify:
+  contracts:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Compile Check, Unit Tests & Phase 0/1 Pre-Flight
+      - name: Install system audio tools and Python test dependencies
         run: |
-          set -euo pipefail
-          python3 -m compileall -q studio tests cloud
-          python3 -m unittest discover -s tests -v
-          python3 -m studio.preflight
-          python3 -m studio.episodes.golden_mortgage
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libsndfile1
+          pip install -q pytest numpy scipy soundfile modal requests
+
+      - name: Run offline contract tests
+        run: pytest tests/test_contracts.py -v

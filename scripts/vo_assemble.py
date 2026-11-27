@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Continuous VO assembly + single-utterance zero-crossing loop bridge splitter."""
+from __future__ import annotations
+
+import io
+import math
+from collections.abc import Callable
+from typing import Any
+
+import numpy as np
+import soundfile as sf
+from scipy.signal import resample_poly
+
+
+def to_48k_mono(wav: np.ndarray, sr: int, sr_target: int = 48000) -> np.ndarray:
+    arr = np.asarray(wav, dtype=np.float32)
+    if arr.ndim == 2:
+        arr = np.mean(arr, axis=1)
+    if sr != sr_target:
+        g = math.gcd(sr, sr_target)
+        arr = resample_poly(arr, sr_target // g, sr // g).astype(np.float32)
+    return arr
+
+
+def split_loop_utterance(
+    loop_48k: np.ndarray,
+    full_sentence: str,
+    split_after_word: str,
+    sr: int = 48000,
+) -> tuple[np.ndarray, np.ndarray, float]:
+    """Split one continuous spoken sentence at a zero crossing for seamless loop wrap."""
+    words = full_sentence.split()
+    target = split_after_word.lower()
+    split_pos = next((i + 1 for i, w in enumerate(words) if target in w.lower()), len(words) // 2)
+    frac = max(0.25, min(0.85, split_pos / float(max(1, len(words)))))
+
+    approx_idx = int(round(len(loop_48k) * frac))
+    win = int(sr * 0.015)
+    lo, hi = max(1, approx_idx - win), min(len(loop_48k) - 1, approx_idx + win)
+    zc_idx = lo + int(np.argmin(np.abs(loop_48k[lo:hi])))
+
+    closing_wav = loop_48k[:zc_idx].copy()
+    opening_wav = loop_48k[zc_idx:].copy()
+
+    fade = min(int(sr * 0.003), len(closing_wav) // 4, len(opening_wav) // 4)
+    if fade > 2:
+        closing_wav[-fade:] *= np.linspace(1.0, 0.0, fade, dtype=np.float32)
+        opening_wav[:fade] *= np.linspace(0.0, 1.0, fade, dtype=np.float32)
+
+    seam_delta = float(np.max(np.abs(opening_wav[0] - closing_wav[-1])))
+    seam_db = round(20.0 * math.log10(max(seam_delta, 1e-6)), 2)
+    return closing_wav, opening_wav, seam_db
+
+
+def assemble_vo_stem(
+    script: dict[str, Any],
+    synth_utterance: Callable[[str, str], tuple[np.ndarray, int]],
+    sr_target: int = 48000,
+) -> tuple[bytes, list[dict[str, Any]], dict[str, float] | None, float]:
+    """Synthesize continuous speech + single-utterance loop split -> 48kHz/24-bit dry WAV."""
+    loop_cfg = script.get("loop_bridge", {})
+    loop_opening = np.zeros(0, dtype=np.float32)
+    loop_closing = np.zeros(0, dtype=np.float32)
+    loop_seam_db = -90.0
+
+    if loop_cfg.get("enabled"):
+        full_sent = str(loop_cfg["full_sentence"])
+        split_word = str(loop_cfg["split_after_word"])
+        raw_loop, sr_loop = synth_utterance(full_sent, "Smooth seamless editorial loop cadence.")
+        loop_closing, loop_opening, loop_seam_db = split_loop_utterance(
+            to_48k_mono(raw_loop, sr_loop, sr_target), full_sent, split_word, sr=sr_target
+        )
+
+    chunks: list[np.ndarray] = []
+    word_entries: list[dict[str, Any]] = []
+    twist_window: dict[str, float] | None = None
+    cursor = 0
+
+    for stage in script["stages"]:
+        for beat in stage["beats"]:
+            bid = beat["beat_id"]
+            text = str(beat.get("text", "")).strip()
+            role = beat.get("loop_role")
+            pre_sil_ms = int(beat.get("pre_silence_ms", 0))
+            hold_ms = int(beat.get("hold_ms", 0))
+
+            if pre_sil_ms > 0:
+                s0 = round((cursor / float(sr_target)) * 1000.0, 2)
+                sil = np.zeros(int(round(sr_target * pre_sil_ms / 1000.0)), dtype=np.float32)
+                chunks.append(sil)
+                cursor += len(sil)
+                twist_window = {
+                    "beat_id": bid,
+                    "start_ms": s0,
+                    "end_ms": round((cursor / float(sr_target)) * 1000.0, 2),
+                }
+
+            if role == "opening_tail" and len(loop_opening):
+                wav = loop_opening
+            elif role == "closing_lead" and len(loop_closing):
+                wav = loop_closing
+            elif role == "closing_bridge" and len(loop_closing):
+                wav = np.zeros(0, dtype=np.float32)
+            elif text:
+                raw, sr = synth_utterance(text, beat.get("acting", ""))
+                wav = to_48k_mono(raw, sr, sr_target)
+            else:
+                wav = np.zeros(0, dtype=np.float32)
+
+            if len(wav):
+                chunks.append(wav)
+                cursor += len(wav)
+
+            emph = {e.lower() for e in beat.get("emphasis_words", [])}
+            for tok in text.replace("...", "").replace("—", " ").split():
+                clean = tok.strip(".,?!'\"")
+                if clean:
+                    word_entries.append(
+                        {"beat_id": bid, "text": clean, "emphasis": any(e in clean.lower() for e in emph)}
+                    )
+
+            if hold_ms > 0:
+                h_wav = np.zeros(int(round(sr_target * hold_ms / 1000.0)), dtype=np.float32)
+                chunks.append(h_wav)
+                cursor += len(h_wav)
+
+    full_vo = np.concatenate(chunks) if chunks else np.zeros(sr_target, dtype=np.float32)
+    buf = io.BytesIO()
+    sf.write(buf, full_vo, sr_target, format="WAV", subtype="PCM_24")
+    return buf.getvalue(), word_entries, twist_window, loop_seam_db

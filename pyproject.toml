@@ -1,25 +1,19 @@
-[build-system]
-requires = ["setuptools>=68.0"]
-build-backend = "setuptools.build_meta"
-
 [project]
-name = "dollar-mechanics-v2"
+name = "reel-maker"
 version = "0.1.0"
-description = "Dollar Mechanics (@dollarmechanics) — Greenfield Top-0.1% Faceless Editorial Finance Cinema Studio"
-requires-python = ">=3.11"
-license = {text = "MIT"}
-dependencies = []
+description = "Standalone, $0/mo, commercial-clean faceless short-form editorial cinema skill (Minimalist Analog-Noir Editorial)."
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.14",
+    "soundfile>=0.12",
+    "modal>=1.0",
+    "requests>=2.32",
+]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ruff>=0.6"]
+dev = ["pytest>=8.0"]
 
-[project.scripts]
-dm-preflight = "studio.preflight:main"
-
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["studio*"]
-
-[tool.ruff]
-line-length = 100
-target-version = "py312"
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

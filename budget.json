@@ -1,0 +1,12 @@
+{
+  "schema": "reel-maker/budget-v1",
+  "monthly_free_ceiling_usd": 30.0,
+  "soft_halt_usd": 20.0,
+  "rates_per_sec_usd": {
+    "audio_t4": 0.00021684,
+    "audio_l4": 0.00027504,
+    "cpu_4c_8g": 0.00007016,
+    "cpu_2c_4g": 0.00003508
+  },
+  "months": {}
+}

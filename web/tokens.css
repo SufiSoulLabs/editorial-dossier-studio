@@ -1,0 +1,117 @@
+/* reel-maker locked design tokens — Minimalist Analog-Noir Editorial
+ * Single CSS SSOT shared by 4_video.mp4, 4_cover.png, and 4_carousel_*.png.
+ * All fonts are bundled offline (SIL OFL 1.1) — zero runtime CDN calls.
+ */
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("../assets/fonts/InstrumentSerif-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("../assets/fonts/InstrumentSerif-Italic.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: block;
+}
+@font-face {
+  font-family: "Newsreader";
+  src: url("../assets/fonts/Newsreader-Variable.ttf") format("truetype");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: "Newsreader";
+  src: url("../assets/fonts/Newsreader-Italic-Variable.ttf") format("truetype");
+  font-weight: 300 700;
+  font-style: italic;
+  font-display: block;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../assets/fonts/IBMPlexMono-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../assets/fonts/IBMPlexMono-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../assets/fonts/IBMPlexMono-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../assets/fonts/IBMPlexMono-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+}
+
+:root {
+  /* Noir World (Body/Caption AAA >= 7.0:1; #F3ECDC on #0B0F17 = 16.3:1) */
+  --noir-bg: #0B0F17;
+  --noir-surface: #111622;
+  --noir-ink: #F3ECDC;
+  --noir-ink-muted: #B9B2A3;
+  --noir-brass: #E6B85C;
+  --noir-loss: #FF523E;
+  --noir-gain: #2DD4BF;
+  --noir-rule: #2A3244;
+
+  /* Warm Editorial World (Body/Caption AAA >= 7.0:1; #111622 on #F3EFE6 = 15.8:1) */
+  --editorial-bg: #F3EFE6;
+  --editorial-surface: #EAE3D5;
+  --editorial-ink: #111622;
+  --editorial-ink-muted: #454A56;
+  /* Graphical accents/hairlines >= 3.0:1 (#94660D on #F3EFE6 = 4.39:1) */
+  --editorial-brass-ui: #94660D;
+  /* Small Editorial brass text rides ink pill (#E6B85C on #111622 = 9.8:1) */
+  --editorial-pill-bg: #111622;
+  --editorial-pill-brass: #E6B85C;
+  --editorial-loss: #BE2617;
+  --editorial-gain: #0D7A6F;
+  --editorial-rule: #C8C0B0;
+
+  /* Locked 2026 3-Lane Safe Geometry (1080x1920) */
+  --canvas-w: 1080px;
+  --canvas-h: 1920px;
+  --safe-left: 64px;
+  --safe-width: 824px;
+  --lane1-top: 270px;
+  --lane1-height: 84px;
+  --lane2-top: 378px;
+  --lane2-height: 828px;
+  --lane3-top: 1230px;
+  --lane3-height: 145px;
+  --gutter: 24px;
+
+  /* Typography Roles */
+  --font-display: "Instrument Serif", Georgia, serif;
+  --font-editorial: "Newsreader", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+.tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.editorial-brass-pill {
+  background-color: var(--editorial-pill-bg);
+  color: var(--editorial-pill-brass);
+  padding: 4px 10px;
+  border-radius: 2px;
+}

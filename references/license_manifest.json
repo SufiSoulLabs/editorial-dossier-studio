@@ -1,0 +1,266 @@
+{
+  "schema": "reel-maker/license-manifest-v1",
+  "allowed_spdx": [
+    "MIT",
+    "Apache-2.0",
+    "CC0-1.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSD-2-Clause-Patent",
+    "OFL-1.1",
+    "SIL OFL 1.1"
+  ],
+  "models": [
+    {
+      "id": "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+      "role": "Primary TTS (Phase 0 Audition Candidate A/B: Aiden & Ryan)",
+      "spdx": "Apache-2.0",
+      "provenance_note": "Apache-2.0 weights; proprietary Alibaba training manifest unpublished."
+    },
+    {
+      "id": "hexgrad/Kokoro-82M",
+      "role": "Strict-Provenance CPU TTS (Phase 0 Audition Candidate C)",
+      "spdx": "Apache-2.0",
+      "provenance_note": "Apache-2.0 weights trained on documented public-domain/permissive speech."
+    },
+    {
+      "id": "facebook/wav2vec2-base-960h",
+      "role": "Stage-A Forced Aligner (20ms CTC stride)",
+      "spdx": "MIT",
+      "provenance_note": "MIT weights trained on LibriSpeech 960h (CC-BY-4.0 attribution satisfied here)."
+    },
+    {
+      "id": "Systran/faster-whisper-small.en",
+      "role": "Gate 1 ASR WER Back-Check",
+      "spdx": "MIT",
+      "provenance_note": "MIT CTranslate2 conversion of OpenAI Whisper small.en (MIT)."
+    }
+  ],
+  "external_cli_binaries": [
+    {
+      "name": "ffmpeg-n8.1-latest-linux64-gpl-8.1",
+      "role": "External un-vendored server CLI (ebur128, BT.709 H.264 mux, libvmaf QA)",
+      "source": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz",
+      "license_note": "External CLI process only (zero Python/C linking); MP4/WAV output is commercially clean."
+    }
+  ],
+  "bundled_assets": [
+    {
+      "path": "assets/fonts/IBMPlexMono-Bold.ttf",
+      "category": "font",
+      "spdx": "SIL OFL 1.1",
+      "source": "https://github.com/google/fonts/tree/main/ofl/ibmplexmono",
+      "sha256": "ac27abd6450a64dd94467580a02fe6235156d5b92f2926ebbc8e7489df64e0be"
+    },
+    {
+      "path": "assets/fonts/IBMPlexMono-Medium.ttf",
+      "category": "font",
+      "spdx": "SIL OFL 1.1",
+      "source": "https://github.com/google/fonts/tree/main/ofl/ibmplexmono",
+      "sha256": "a9b4c49bb299e05b5f6c481e7fb5e78943d2793249a0c8874ab574a2d1ea6755"
+    },
+    {
+      "path": "assets/fonts/IBMPlexMono-Regular.ttf",
+      "category": "font",
+      "spdx": "SIL OFL 1.1",
+      "source": "https://github.com/google/fonts/tree/main/ofl/ibmplexmono",
+      "sha256": "6a3412f058c7d8dfd9170c41e85ade48e5156ecb89356110ca57a0a27734af46"
+    },
+    {
+      "path": "assets/fonts/IBMPlexMono-SemiBold.ttf",
+      "category": "font",
+      "spdx": "SIL OFL 1.1",
+      "source": "https://github.com/google/fonts/tree/main/ofl/ibmplexmono",
+      "sha256": "d3c38e55c78f5b0f28009fddba4834ec503278936a5986032424c9bd2d23aa46"
+    },
+    {
+      "path": "assets/fonts/InstrumentSerif-Italic.ttf",
+      "category": "font",
+      "spdx": "SIL OFL 1.1",
+      "source": "https://github.com/google/fonts/tree/main/ofl/instrumentserif",
+      "sha256": "08939b8bdf534afec24ae0ef5e03f948940cd9a8fe08e7fecbad040e62327385"
+    },
+    {
+      "path": "assets/fonts/InstrumentSerif-Regular.ttf",
+      "category": "font",
+      "spdx": "SIL OFL 1.1",
+      "source": "https://github.com/google/fonts/tree/main/ofl/instrumentserif",
+      "sha256": "498efd461f6ddfcb7a111bf9a565709d2085d48201d501ead960d93e84ffbb88"
+    },
+    {
+      "path": "assets/fonts/Newsreader-Italic-Variable.ttf",
+      "category": "font",
+      "spdx": "SIL OFL 1.1",
+      "source": "https://github.com/google/fonts/tree/main/ofl/newsreader",
+      "sha256": "796668611f80b64d5adf182fde3b6f29ed83b4e7cbec7b96937e84ac01364792"
+    },
+    {
+      "path": "assets/fonts/Newsreader-Variable.ttf",
+      "category": "font",
+      "spdx": "SIL OFL 1.1",
+      "source": "https://github.com/google/fonts/tree/main/ofl/newsreader",
+      "sha256": "8a08d13f8a6c0d51be379a60af84f945f65369a67e509ee3c3bdcc421254d7c1"
+    },
+    {
+      "path": "assets/instruments/contrabass_pizz_A1.wav",
+      "category": "instrument_sample",
+      "spdx": "CC0-1.0",
+      "source": "https://github.com/sgossner/VSCO-2-CE (Versilian Studios VSCO 2 CE, CC0-1.0)",
+      "sha256": "c88e632ac4f716d4e85112d6ea5bbe2d27d67019296787c25d27178a9e5f18ac"
+    },
+    {
+      "path": "assets/instruments/contrabass_pizz_C1.wav",
+      "category": "instrument_sample",
+      "spdx": "CC0-1.0",
+      "source": "https://github.com/sgossner/VSCO-2-CE (Versilian Studios VSCO 2 CE, CC0-1.0)",
+      "sha256": "5591160a867b21ba193d601390c9e1f35ec8d5deb0de686a410d25a98a103b06"
+    },
+    {
+      "path": "assets/instruments/contrabass_pizz_D1.wav",
+      "category": "instrument_sample",
+      "spdx": "CC0-1.0",
+      "source": "https://github.com/sgossner/VSCO-2-CE (Versilian Studios VSCO 2 CE, CC0-1.0)",
+      "sha256": "c4db29ae6949cb6c0d24201bb444c1d5b3806505bae47785cb199f5f0f4f02d2"
+    },
+    {
+      "path": "assets/instruments/dark_room_ir.wav",
+      "category": "instrument_ir",
+      "spdx": "CC0-1.0",
+      "source": "reel-maker deterministic procedural CC0-1.0 synthesis",
+      "sha256": "2c719e2aa52b5bfa59accdcc343c4727d9a68a501238949dbf8849c3b4c7b393"
+    },
+    {
+      "path": "assets/instruments/upright_piano_dyn1_012.wav",
+      "category": "instrument_sample",
+      "spdx": "CC0-1.0",
+      "source": "https://github.com/sgossner/VSCO-2-CE (Versilian Studios VSCO 2 CE, CC0-1.0)",
+      "sha256": "16be23a8378185f1b392600d3fa800a206945543866548640f7573534f76faf2"
+    },
+    {
+      "path": "assets/instruments/upright_piano_dyn1_016.wav",
+      "category": "instrument_sample",
+      "spdx": "CC0-1.0",
+      "source": "https://github.com/sgossner/VSCO-2-CE (Versilian Studios VSCO 2 CE, CC0-1.0)",
+      "sha256": "f1a3a542cf70a13aa865ce130d50d72cd735449e605d1c5a45dc06b5a60b27fd"
+    },
+    {
+      "path": "assets/instruments/upright_piano_dyn1_018.wav",
+      "category": "instrument_sample",
+      "spdx": "CC0-1.0",
+      "source": "https://github.com/sgossner/VSCO-2-CE (Versilian Studios VSCO 2 CE, CC0-1.0)",
+      "sha256": "01387cb5318c5abf11410ae8e2f4ef6aa83ec03254b4bccfe865aba262a2e412"
+    },
+    {
+      "path": "assets/instruments/upright_piano_dyn1_020.wav",
+      "category": "instrument_sample",
+      "spdx": "CC0-1.0",
+      "source": "https://github.com/sgossner/VSCO-2-CE (Versilian Studios VSCO 2 CE, CC0-1.0)",
+      "sha256": "08242e8d1c865c8cdc794cc7921d3d9663bedb5a12bfefe0de13aaa86fd23133"
+    },
+    {
+      "path": "assets/instruments/upright_piano_dyn1_022.wav",
+      "category": "instrument_sample",
+      "spdx": "CC0-1.0",
+      "source": "https://github.com/sgossner/VSCO-2-CE (Versilian Studios VSCO 2 CE, CC0-1.0)",
+      "sha256": "660e57ad8fd868ed9c56fe36e4862a6aff1cb65b7838a568d4c4f2f0865ad1ab"
+    },
+    {
+      "path": "assets/instruments/upright_piano_dyn1_024.wav",
+      "category": "instrument_sample",
+      "spdx": "CC0-1.0",
+      "source": "https://github.com/sgossner/VSCO-2-CE (Versilian Studios VSCO 2 CE, CC0-1.0)",
+      "sha256": "916c3ec2d61fb421e74fb4866ef75d3ef17e9d88e9dc858da24159846489d33f"
+    },
+    {
+      "path": "assets/foley/cardboard_tap.wav",
+      "category": "foley",
+      "spdx": "CC0-1.0",
+      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
+      "sha256": "4ccbf609bd30745f4aa9cd65c554804f27011832b17f7db3a3ef2e4ea1693017"
+    },
+    {
+      "path": "assets/foley/detent_click.wav",
+      "category": "foley",
+      "spdx": "CC0-1.0",
+      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
+      "sha256": "49bf8e080dd20f4b613cf501fdf9a90b51c153d0d7ceb876bc39b58962629f5a"
+    },
+    {
+      "path": "assets/foley/dossier_slide.wav",
+      "category": "foley",
+      "spdx": "CC0-1.0",
+      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
+      "sha256": "8165d862eaa2dbddbeb45334b76f2b77321b34bea2e5d05604d9236ca3d49de4"
+    },
+    {
+      "path": "assets/foley/heavy_ink_stamp.wav",
+      "category": "foley",
+      "spdx": "CC0-1.0",
+      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
+      "sha256": "976542c4958bd00530c42a9f0e1af38d74a229f3efafef32c48bb2d14dec8dc4"
+    },
+    {
+      "path": "assets/foley/highlighter_swipe.wav",
+      "category": "foley",
+      "spdx": "CC0-1.0",
+      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
+      "sha256": "fae25fd6e07fad325cf957e82d56dfa8d0808795e96f7026ea914edde69ccd16"
+    },
+    {
+      "path": "assets/foley/ink_stamp_soft.wav",
+      "category": "foley",
+      "spdx": "CC0-1.0",
+      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
+      "sha256": "d2d07cb02071b17f6f3cb642b57bfc9f7e18270b5592b286c6bbf6d1f9444d74"
+    },
+    {
+      "path": "assets/foley/mechanical_click.wav",
+      "category": "foley",
+      "spdx": "CC0-1.0",
+      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
+      "sha256": "69a2e4c00f9325ed715a98e124ca78e6419d66fdb68c5376132058dd9d172598"
+    },
+    {
+      "path": "assets/foley/paper_flip_crisp.wav",
+      "category": "foley",
+      "spdx": "CC0-1.0",
+      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
+      "sha256": "9ad6a29829f42587866feed1da82d25605af42f6d0a486c628f04db256129388"
+    },
+    {
+      "path": "assets/foley/paper_flip_soft.wav",
+      "category": "foley",
+      "spdx": "CC0-1.0",
+      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
+      "sha256": "be760374962c7fa924a5ed431e54d83a2e8befab9f9ff7a35963369a275bb930"
+    },
+    {
+      "path": "assets/foley/paper_tick.wav",
+      "category": "foley",
+      "spdx": "CC0-1.0",
+      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
+      "sha256": "7c5c18a8df59544ac5e8c211a3b33cc7213d68f1af75cf194b3ae548de971131"
+    },
+    {
+      "path": "assets/foley/pen_underline.wav",
+      "category": "foley",
+      "spdx": "CC0-1.0",
+      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
+      "sha256": "24dba155e4b7406f75e19e5a6a82ef7f9301ec39736a14e1c8e9c31408e55761"
+    },
+    {
+      "path": "assets/foley/pencil_notch.wav",
+      "category": "foley",
+      "spdx": "CC0-1.0",
+      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
+      "sha256": "a8cdfc2d9cd5ba304136d97d00605f51c7961f4b22a80710bf7f27faa0e8ab3c"
+    },
+    {
+      "path": "assets/foley/receipt_feed_zip.wav",
+      "category": "foley",
+      "spdx": "CC0-1.0",
+      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
+      "sha256": "bdd653d0c5932515fd0d8b1c3dd787f960b2dc8f2dc75884b9bb16af567ce120"
+    }
+  ]
+}

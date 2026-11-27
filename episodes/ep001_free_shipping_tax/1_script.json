@@ -1,0 +1,272 @@
+{
+  "$schema": "reel-maker/script-v1.json",
+  "episode_id": "ep001_free_shipping_tax",
+  "title": "The $1,420 'Free' Shipping Illusion",
+  "target_duration_s": 40.0,
+  "art_seed": 14,
+  "voice": {
+    "engine": "qwen3_custom",
+    "speaker": "aiden",
+    "base_persona": "Intimate, dryly sharp American editorial narrator. Close-mic studio delivery, understated deadpan cadence, crisp consonants, zero hype.",
+    "target_wpm": 152
+  },
+  "audio_mood": {
+    "key": "Dm",
+    "bpm": 68,
+    "arc": "noir_investigative"
+  },
+  "loop_bridge": {
+    "enabled": true,
+    "full_sentence": "Which is why the costliest word in retail is the word 'free.'",
+    "split_after_word": "retail"
+  },
+  "cover": {
+    "eyebrow": "DOSSIER 014 // RETAIL ECONOMICS",
+    "headline": "The $1,420 Free Shipping Lie",
+    "hero_stat": "$0.00 -> $1,420",
+    "world": "noir"
+  },
+  "stages": [
+    {
+      "stage_id": "S1",
+      "world": "noir",
+      "archetype": "serrated_receipt",
+      "eyebrow": "EXHIBIT A // CHECKOUT SUMMARY",
+      "wit_label": "CONVENIENCE TAX: COMPLIMENTARY",
+      "payload": {
+        "merchant": "EVERYTHING STORE #409",
+        "items": [
+          { "id": "mug_2019", "label": "CERAMIC MUG (2019 BASE)", "value": "$14.00" },
+          { "id": "mug_2026", "label": "SAME MUG (2026 'PRIME')", "value": "$19.50", "accent": "loss" },
+          { "id": "ship_fee", "label": "2-DAY SHIPPING", "value": "$0.00", "accent": "gain" },
+          { "id": "delta_550", "label": "EMBEDDED DELTA", "value": "+$5.50", "accent": "loss" }
+        ],
+        "hero_number": "$0.00"
+      },
+      "beats": [
+        {
+          "beat_id": "B01",
+          "text": "...is the word 'free.'",
+          "loop_role": "opening_tail",
+          "acting": "Dry, crisp landing; slight downward inflection on 'free.'",
+          "emphasis_words": ["free"],
+          "action": { "op": "stamp_reveal", "target": "ship_fee" },
+          "hold_ms": 550,
+          "foley": "ink_stamp_soft"
+        },
+        {
+          "beat_id": "B02",
+          "text": "Zero-dollar shipping feels like victory.",
+          "acting": "Understated irony, calm pace.",
+          "emphasis_words": ["Zero-dollar", "victory"],
+          "action": { "op": "highlight_row", "target": "ship_fee" },
+          "hold_ms": 400,
+          "foley": "highlighter_swipe"
+        },
+        {
+          "beat_id": "B03",
+          "text": "Meanwhile, a fourteen-dollar mug became nineteen-fifty.",
+          "acting": "Matter-of-fact precision on both figures.",
+          "emphasis_words": ["fourteen-dollar", "nineteen-fifty"],
+          "action": { "op": "strike_and_flip", "from": "mug_2019", "to": "mug_2026" },
+          "hold_ms": 600,
+          "foley": "mechanical_click"
+        },
+        {
+          "beat_id": "B04",
+          "text": "You never skipped shipping. You swallowed it.",
+          "acting": "Quiet, surgical cadence.",
+          "emphasis_words": ["swallowed"],
+          "action": { "op": "dim_except_delta", "target": "delta_550" },
+          "hold_ms": 250,
+          "foley": "paper_flip_crisp"
+        }
+      ]
+    },
+    {
+      "stage_id": "S2",
+      "world": "editorial",
+      "archetype": "hairline_chart",
+      "eyebrow": "EXHIBIT B // THRESHOLD CREEP",
+      "wit_label": "FIG 2. GRAVITY, FOR CART MINIMUMS.",
+      "payload": {
+        "x_axis": ["2019", "2021", "2023", "2026"],
+        "series": [
+          { "id": "min_threshold", "label": "FREE-SHIP MINIMUM", "values": [25, 29, 32, 35], "delta": "+40%", "accent": "brass" },
+          { "id": "staple_index", "label": "BASE STAPLE INDEX", "values": [100, 106, 113, 119.4], "delta": "+19.4%", "accent": "loss" }
+        ],
+        "callout": { "id": "peak_194", "value": "+19.4%", "label": "BASE PRICE DRIFT" },
+        "footnote": { "id": "wit_note", "text": "FIG 2. GRAVITY, FOR CART MINIMUMS." },
+        "rules": { "id": "ledger_bridge", "count": 3 }
+      },
+      "beats": [
+        {
+          "beat_id": "B05",
+          "text": "Since twenty-nineteen, free-shipping minimums jumped forty percent.",
+          "acting": "Journalistic clarity.",
+          "emphasis_words": ["twenty-nineteen", "forty"],
+          "action": { "op": "draw_series", "target": "min_threshold" },
+          "hold_ms": 0,
+          "foley": "pencil_notch"
+        },
+        {
+          "beat_id": "B06",
+          "text": "Base staple prices climbed nineteen percent faster.",
+          "acting": "Measured emphasis on 'nineteen percent'.",
+          "emphasis_words": ["nineteen", "faster"],
+          "action": { "op": "draw_series", "target": "staple_index" },
+          "hold_ms": 0,
+          "foley": "detent_click"
+        },
+        {
+          "beat_id": "B07",
+          "text": "",
+          "acting": "Intentional stillness hold.",
+          "emphasis_words": [],
+          "action": { "op": "reticle_lock", "target": "peak_194" },
+          "hold_ms": 900,
+          "foley": "none"
+        },
+        {
+          "beat_id": "B08",
+          "text": "Not because cardboard got exotic.",
+          "acting": "Deadpan dry wit, tiny eyebrow lift.",
+          "emphasis_words": ["cardboard", "exotic"],
+          "action": { "op": "type_footnote", "target": "wit_note" },
+          "hold_ms": 0,
+          "foley": "cardboard_tap"
+        },
+        {
+          "beat_id": "B09",
+          "text": "Free always hides on the receipt.",
+          "acting": "Grounded setup.",
+          "emphasis_words": ["hides", "receipt"],
+          "action": { "op": "collapse_to_rules", "target": "ledger_bridge" },
+          "hold_ms": 0,
+          "foley": "dossier_slide"
+        }
+      ]
+    },
+    {
+      "stage_id": "S3",
+      "world": "noir",
+      "archetype": "ledger_diff",
+      "eyebrow": "EXHIBIT C // ANNUAL HOUSEHOLD AUDIT",
+      "wit_label": "PAID IN FULL (BY YOU)",
+      "is_twist_stage": true,
+      "payload": {
+        "rows": [
+          { "id": "fee", "label": "MEMBERSHIP FEE", "value": "$139" },
+          { "id": "markup", "label": "EMBEDDED SKU MARKUP (x68)", "value": "$748", "accent": "loss" },
+          { "id": "filler", "label": "CART-MINIMUM FILLER", "value": "$533", "accent": "loss" }
+        ],
+        "total": { "id": "total", "label": "TRUE ANNUAL COST", "value": "$1,420" },
+        "pin": { "id": "annual_pin", "label": "RECURRING EVERY YEAR" },
+        "hero_number": "$1,420",
+        "stamp_text": "PAID IN FULL (BY YOU)"
+      },
+      "beats": [
+        {
+          "beat_id": "B10",
+          "text": "Add membership, markup, and cart filler to clear thirty-five—",
+          "acting": "Measured, tightening enumeration.",
+          "emphasis_words": ["membership", "markup", "thirty-five"],
+          "action": { "op": "reveal_rows_sequential", "targets": ["fee", "markup", "filler"] },
+          "hold_ms": 0,
+          "foley": "mechanical_click"
+        },
+        {
+          "beat_id": "B11",
+          "text": "—and 'free' costs a home fourteen-twenty a year.",
+          "acting": "Lower volume, razor-sharp deadpan on the exact number.",
+          "pre_silence_ms": 260,
+          "emphasis_words": ["fourteen-twenty"],
+          "action": { "op": "hero_lock_and_stamp", "target": "total" },
+          "hold_ms": 850,
+          "foley": "heavy_ink_stamp"
+        },
+        {
+          "beat_id": "B12",
+          "text": "Every single year.",
+          "acting": "Quiet coda.",
+          "emphasis_words": ["single"],
+          "action": { "op": "glow_pin", "target": "annual_pin" },
+          "hold_ms": 0,
+          "foley": "paper_flip_soft"
+        }
+      ]
+    },
+    {
+      "stage_id": "S4",
+      "world": "editorial",
+      "archetype": "scale_comparison",
+      "eyebrow": "EXHIBIT D // CHECKOUT PROTOCOL",
+      "wit_label": "REF: YOUR LAST TUESDAY",
+      "payload": {
+        "left": { "id": "col_platform", "label": "PLATFORM", "breakdown": "$19.50 + $0.00", "total": "$19.50", "accent": "loss" },
+        "right": { "id": "col_direct", "label": "DIRECT", "breakdown": "$14.00 + $3.90", "total": "$17.90", "delta": "-$1.60", "accent": "gain" },
+        "quote": { "id": "thesis_quote", "text": "IN DAYLIGHT > IN THE DARK" },
+        "bridge": { "id": "loop_receipt", "target_stage": "S1" }
+      },
+      "beats": [
+        {
+          "beat_id": "B13",
+          "text": "Next checkout, compare the exact item direct.",
+          "acting": "Calm insider utility.",
+          "emphasis_words": ["compare", "direct"],
+          "action": { "op": "split_compare_lock", "target": "col_direct" },
+          "hold_ms": 600,
+          "foley": "highlighter_swipe"
+        },
+        {
+          "beat_id": "B14",
+          "text": "Daylight shipping beats hiding it in the dark.",
+          "acting": "Quotable DM-share thesis.",
+          "emphasis_words": ["Daylight", "dark"],
+          "action": { "op": "dim_and_quote", "target": "thesis_quote" },
+          "hold_ms": 650,
+          "foley": "pen_underline"
+        },
+        {
+          "beat_id": "B15",
+          "text": "Which is why the costliest word...",
+          "loop_role": "closing_lead",
+          "acting": "Smooth editorial cadence leaning into loop.",
+          "emphasis_words": ["costliest"],
+          "action": { "op": "stage_loop_prime", "target": "loop_receipt" },
+          "hold_ms": 0,
+          "foley": "none"
+        },
+        {
+          "beat_id": "B16",
+          "text": "...in retail...",
+          "loop_role": "closing_bridge",
+          "acting": "Seamless pickup into opening tail.",
+          "emphasis_words": ["retail"],
+          "action": { "op": "stage_loop_lock", "target": "loop_receipt" },
+          "hold_ms": 0,
+          "foley": "receipt_feed_zip"
+        }
+      ]
+    }
+  ],
+  "carousel": {
+    "enabled": false,
+    "slides": [
+      { "kind": "cover", "ref": "cover" },
+      { "kind": "stage", "ref": "S1", "caption": "The $0.00 decoy line item" },
+      { "kind": "stage", "ref": "S2", "caption": "7-year threshold & base-price drift" },
+      { "kind": "stage", "ref": "S3", "caption": "The $1,420 annual household receipt" },
+      { "kind": "stage", "ref": "S4", "caption": "Daylight shipping vs. hidden markup" },
+      {
+        "kind": "dossier_stamp",
+        "headline": "Audit 3 Carts Before Checkout",
+        "bullets": [
+          "Check base SKU off-platform",
+          "Never add filler to clear minimums",
+          "Batch orders monthly"
+        ]
+      }
+    ]
+  }
+}

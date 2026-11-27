@@ -1,0 +1,124 @@
+{
+  "$schema": "reel-maker/script-v1.json",
+  "profile": "smoke_10s",
+  "episode_id": "fixture_smoke_10s",
+  "title": "Smoke Test: The 2% Fee Illusion",
+  "target_duration_s": 13.5,
+  "art_seed": 7,
+  "voice": {
+    "engine": "kokoro_82m",
+    "speaker": "am_adam",
+    "base_persona": "Dry American editorial narrator.",
+    "target_wpm": 150
+  },
+  "audio_mood": {
+    "key": "Dm",
+    "bpm": 68,
+    "arc": "noir_investigative"
+  },
+  "loop_bridge": {
+    "enabled": true,
+    "full_sentence": "Which is why two percent costs a third of your retirement.",
+    "split_after_word": "percent"
+  },
+  "cover": {
+    "eyebrow": "DOSSIER 000 // SMOKE TEST",
+    "headline": "The 2% Fee Compounding Drag",
+    "hero_stat": "2.0% -> -38%",
+    "world": "noir"
+  },
+  "stages": [
+    {
+      "stage_id": "S1",
+      "world": "noir",
+      "archetype": "serrated_receipt",
+      "eyebrow": "EXHIBIT A // ADVISORY FEE",
+      "wit_label": "COMPOUNDING IN REVERSE",
+      "payload": {
+        "items": [
+          { "id": "fee_row", "label": "ANNUAL WRAP FEE", "value": "2.00%", "accent": "loss" }
+        ],
+        "hero_number": "2.00%"
+      },
+      "beats": [
+        {
+          "beat_id": "B01",
+          "text": "...costs a third of your retirement.",
+          "loop_role": "opening_tail",
+          "acting": "Dry landing.",
+          "emphasis_words": ["third"],
+          "action": { "op": "stamp_reveal", "target": "fee_row" },
+          "hold_ms": 250,
+          "foley": "ink_stamp_soft"
+        },
+        {
+          "beat_id": "B02",
+          "text": "Two percent sounds polite on paper.",
+          "acting": "Understated irony.",
+          "emphasis_words": ["polite"],
+          "action": { "op": "highlight_row", "target": "fee_row" },
+          "hold_ms": 200,
+          "foley": "highlighter_swipe"
+        }
+      ]
+    },
+    {
+      "stage_id": "S2",
+      "world": "editorial",
+      "archetype": "ledger_diff",
+      "eyebrow": "EXHIBIT B // 30-YEAR DRAG",
+      "wit_label": "SILENT PARTNER",
+      "is_twist_stage": true,
+      "payload": {
+        "rows": [
+          { "id": "drag_row", "label": "LOST COMPOUNDING", "value": "-38%", "accent": "loss" }
+        ],
+        "total": { "id": "total", "label": "NET DRAG", "value": "-38%" }
+      },
+      "beats": [
+        {
+          "beat_id": "B03",
+          "text": "Over thirty years, that tiny slice quietly takes—",
+          "acting": "Measured build.",
+          "emphasis_words": ["thirty"],
+          "action": { "op": "reveal_rows_sequential", "targets": ["drag_row"] },
+          "hold_ms": 0,
+          "foley": "mechanical_click"
+        },
+        {
+          "beat_id": "B04",
+          "text": "—thirty-eight percent of your ending balance.",
+          "acting": "Clinical deadpan.",
+          "pre_silence_ms": 240,
+          "emphasis_words": ["thirty-eight"],
+          "action": { "op": "hero_lock_and_stamp", "target": "total" },
+          "hold_ms": 400,
+          "foley": "heavy_ink_stamp"
+        }
+      ]
+    },
+    {
+      "stage_id": "S3",
+      "world": "noir",
+      "archetype": "dossier_stamp",
+      "eyebrow": "EXHIBIT C // TAKEAWAY",
+      "wit_label": "CHECK THE EXPENSE RATIO",
+      "payload": {
+        "stamp": { "id": "loop_stamp", "text": "INDEX FIRST" }
+      },
+      "beats": [
+        {
+          "beat_id": "B05",
+          "text": "Which is why two percent...",
+          "loop_role": "closing_bridge",
+          "acting": "Smooth pickup.",
+          "emphasis_words": ["two"],
+          "action": { "op": "stage_loop_lock", "target": "loop_stamp" },
+          "hold_ms": 0,
+          "foley": "paper_flip_crisp"
+        }
+      ]
+    }
+  ],
+  "carousel": { "enabled": false, "slides": [] }
+}

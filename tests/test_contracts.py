@@ -271,3 +271,23 @@ def test_ast_stage_import_fence_and_file_discipline() -> None:
     for p in list((ROOT / "scripts").glob("*.py")) + list((ROOT / "web").glob("*.js")) + [ROOT / "modal_app.py"]:
         n_lines = len(p.read_text(encoding="utf-8").splitlines())
         assert n_lines <= 350, f"{p.name} has {n_lines} lines (> 350 limit)"
+
+
+def test_multi_hit_stereo_foley_timeline() -> None:
+    from scripts.foley_timeline import build_foley_events
+
+    ep1 = json.loads((ROOT / "episodes/ep001_free_shipping_tax/1_script.json").read_text(encoding="utf-8"))
+    words = []
+    t = 50.0
+    for st in ep1["stages"]:
+        for b in st["beats"]:
+            if not b.get("text"):
+                continue
+            words.append({"beat_id": b["beat_id"], "start_ms": t, "onset_ms": t, "end_ms": t + 1800.0})
+            t += 2200.0
+    events = build_foley_events(ep1, {"words": words})
+    names = {e["foley"] for e in events}
+    assert len(events) >= 24, f"Expected >=24 multi-hit Foley events, got {len(events)}"
+    assert {"whip_whoosh", "sub_boom", "box_thud", "heavy_ink_stamp"}.issubset(names)
+    assert any(e["pan"] < -0.2 for e in events) and any(e["pan"] > 0.2 for e in events)
+

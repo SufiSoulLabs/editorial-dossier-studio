@@ -133,8 +133,31 @@ def build_foley_library(foley_dir: Path) -> None:
     # 13. receipt_feed_zip: micro thermal-printer paper advance into loop
     t = np.arange(int(SR * 0.16)) / SR
     pulses = 0.5 + 0.5 * np.sin(2 * np.pi * 95 * t)
-    env = np.sin(np.pi * t / t[-1]) * pulses
+    env = np.maximum(0.0, np.sin(np.pi * t / t[-1])) * pulses
     write("receipt_feed_zip", _bp(rng.standard_normal(len(t)), 1200, 4400) * env)
+
+    # 14. whip_whoosh: smooth AE wipe transition air whoosh
+    t = np.arange(int(SR * 0.26)) / SR
+    env = (np.maximum(0.0, np.sin(np.pi * t / t[-1])) ** 1.5) * np.exp(-np.abs(t - 0.11) * 8.0)
+    air = 0.65 * _bp(rng.standard_normal(len(t)), 350, 2600) + 0.35 * _bp(rng.standard_normal(len(t)), 180, 900)
+    write("whip_whoosh", air * env)
+
+    # 15. sub_boom: broadcast sub-bass pitch-drop impact for $1,420 twist & kinetic slams
+    t = np.arange(int(SR * 0.50)) / SR
+    freq = 44.0 + 52.0 * np.exp(-t * 14.0)
+    phase = 2.0 * np.pi * np.cumsum(freq) / SR
+    boom = np.sin(phase) * (1.0 - np.exp(-t * 180.0)) * np.exp(-t * 6.5)
+    transient = 0.16 * _bp(rng.standard_normal(len(t)), 180, 1100) * np.exp(-t * 65.0)
+    write("sub_boom", boom + transient)
+
+    # 16. box_thud: hollow corrugated cardboard landing thump for falling staircase & scale
+    t = np.arange(int(SR * 0.13)) / SR
+    thud = (
+        0.75 * np.sin(2 * np.pi * 135 * t) * np.exp(-t * 34)
+        + 0.40 * np.sin(2 * np.pi * 245 * t) * np.exp(-t * 52)
+        + 0.28 * _bp(rng.standard_normal(len(t)), 480, 1900) * np.exp(-t * 70)
+    )
+    write("box_thud", thud)
 
 
 def _sha256(path: Path) -> str:
@@ -190,17 +213,6 @@ def build_license_manifest() -> Path:
             }
         )
 
-    for f in sorted((ROOT / "assets/plates").rglob("*.webp")):
-        assets_list.append(
-            {
-                "path": str(f.relative_to(ROOT)),
-                "category": "editorial_art_plate",
-                "spdx": "CC0-1.0",
-                "source": "reel-maker original bespoke editorial art plate",
-                "sha256": _sha256(f),
-            }
-        )
-
     manifest = {
         "schema": "reel-maker/license-manifest-v1",
         "allowed_spdx": [
@@ -252,7 +264,7 @@ def main() -> None:
     build_dark_room_ir(ROOT / "assets/instruments/dark_room_ir.wav")
     build_foley_library(ROOT / "assets/foley")
     out = build_license_manifest()
-    print(f"Built CC0 IR + 13 Foley WAVs + {out} ({len(json.loads(out.read_text())['bundled_assets'])} assets hashed)")
+    print(f"Built CC0 IR + 16 Foley WAVs + {out} ({len(json.loads(out.read_text())['bundled_assets'])} assets hashed)")
 
 
 if __name__ == "__main__":

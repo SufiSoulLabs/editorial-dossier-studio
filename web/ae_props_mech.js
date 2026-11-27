@@ -49,6 +49,17 @@
     ctx.moveTo(0, -d + h); ctx.lineTo(0, h);
     ctx.stroke();
 
+    // Subtle corrugated cardboard flute ribs on right shadow face
+    ctx.strokeStyle = "rgba(22,31,48,0.11)";
+    ctx.lineWidth = 1.2;
+    for (let k = 1; k <= 4; k++) {
+      const frac = k / 5;
+      ctx.beginPath();
+      ctx.moveTo(w * frac, -d + h * (1 - frac));
+      ctx.lineTo(w * frac, h * (1 - frac));
+      ctx.stroke();
+    }
+
     ctx.fillStyle = "#FAF7F0";
     ctx.beginPath();
     ctx.moveTo(-w * 0.72, -d * 0.52); ctx.lineTo(-w * 0.24, -d * 0.26);
@@ -95,8 +106,8 @@
 
   function drawBalanceScale(ctx, cx, cy, tiltRad, leftDropP, rightDropP) {
     ctx.save();
-    ctx.fillStyle = "rgba(22,31,48,0.14)";
-    ctx.beginPath(); ctx.ellipse(cx + 8, cy + 168, 175, 22, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(22,31,48,0.16)";
+    ctx.beginPath(); ctx.ellipse(cx + 10, cy + 168, 178, 22, 0, 0, Math.PI * 2); ctx.fill();
 
     const brassG = ctx.createLinearGradient(cx - 140, cy, cx + 140, cy);
     brassG.addColorStop(0, "#7D5410"); brassG.addColorStop(0.35, "#E0B455");
@@ -105,6 +116,9 @@
     rr(ctx, cx - 140, cy + 128, 280, 38, 10); ctx.fill();
     rr(ctx, cx - 96, cy + 106, 192, 26, 7); ctx.fill();
     rr(ctx, cx - 14, cy - 115, 28, 224, 8); ctx.fill();
+    // Crisp specular highlight rib on brass pillar
+    ctx.fillStyle = "rgba(255,248,220,0.34)";
+    rr(ctx, cx - 7, cy - 102, 5, 200, 2); ctx.fill();
 
     const arm = 225, pivotY = cy - 102;
     const lx = cx - Math.cos(tiltRad) * arm, ly = pivotY - Math.sin(tiltRad) * arm;

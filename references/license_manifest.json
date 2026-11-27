@@ -166,6 +166,13 @@
       "sha256": "916c3ec2d61fb421e74fb4866ef75d3ef17e9d88e9dc858da24159846489d33f"
     },
     {
+      "path": "assets/foley/box_thud.wav",
+      "category": "foley",
+      "spdx": "CC0-1.0",
+      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
+      "sha256": "310e2128d614c4de00b890c22744a2792ee56cb79c8b91db65f1fe3f9c5ce080"
+    },
+    {
       "path": "assets/foley/cardboard_tap.wav",
       "category": "foley",
       "spdx": "CC0-1.0",
@@ -255,6 +262,20 @@
       "spdx": "CC0-1.0",
       "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
       "sha256": "bdd653d0c5932515fd0d8b1c3dd787f960b2dc8f2dc75884b9bb16af567ce120"
+    },
+    {
+      "path": "assets/foley/sub_boom.wav",
+      "category": "foley",
+      "spdx": "CC0-1.0",
+      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
+      "sha256": "cca2ca30754ba792bc08fc352dd609e3d03e4d5f41646a80e947930eeb18cc36"
+    },
+    {
+      "path": "assets/foley/whip_whoosh.wav",
+      "category": "foley",
+      "spdx": "CC0-1.0",
+      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
+      "sha256": "e9949e8fa175920648f2c3ea73d22dadae385c2ad5536de6c77cd6f33402e0ce"
     }
   ]
 }

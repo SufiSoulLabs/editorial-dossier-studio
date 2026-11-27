@@ -36,6 +36,15 @@
     } else if (!inVacuum && seqIdx >= 0) {
       const pBar = A.clamp01(seqRel / (seqDur * 0.85));
       const barW = 740, barX = 106, barY = 980;
+      // Crisp vertical brass sum-bracket connecting the 3 invoice slips down to the stacked bar
+      ctx.strokeStyle = "rgba(242,197,107,0.55)"; ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(220, 882); ctx.lineTo(220, 912); ctx.lineTo(732, 912); ctx.lineTo(732, 882);
+      ctx.moveTo(476, 912); ctx.lineTo(476, 962);
+      ctx.stroke();
+      ctx.fillStyle = "#F2C56B";
+      ctx.beginPath(); ctx.moveTo(468, 954); ctx.lineTo(484, 954); ctx.lineTo(476, 968); ctx.closePath(); ctx.fill();
+
       ctx.fillStyle = "rgba(255,255,255,0.08)";
       Pr.roundRect(ctx, barX, barY, barW, 38, 8); ctx.fill();
       const segs = [
@@ -89,7 +98,7 @@
         .join("");
       html = `<div class="hud-safe slips-wrap" style="top:42px;">${slips}</div>`;
     }
-    return { worldOverride: null, overlayHtml: html };
+    return { worldOverride: null, cam, overlayHtml: html };
   }
 
   function stageS4(ctx, stage, frame) {
@@ -122,7 +131,8 @@
       const rightDrop = A.clamp01((stRel - 34) / 18);
       const tiltL = -0.22 * A.dampedSpring(Math.max(0, stRel - 12), 20, 0.45);
       const tiltR = 0.28 * A.dampedSpring(Math.max(0, stRel - 40), 22, 0.48);
-      Pr.drawBalanceScale(ctx, 476, 910, tiltL + tiltR, leftDrop, rightDrop);
+      const settle = stRel > 65 ? Math.sin((stRel - 65) * 0.14) * 0.018 : 0;
+      Pr.drawBalanceScale(ctx, 476, 910, tiltL + tiltR + settle, leftDrop, rightDrop);
     }
     ctx.restore();
 
@@ -143,17 +153,18 @@
         </div>`;
     } else {
       const pL = A.dampedSpring(stRel - 6, 12), pR = A.dampedSpring(stRel - 34, 12);
+      const pulse = stRel > 68 ? 1.0 + 0.05 * Math.sin((stRel - 68) * 0.22) : 1.0;
       html = `
         <div class="hud-safe scale-cards" style="top:16px;">
           <div class="sc-p loss" style="opacity:${A.clamp01((stRel - 5) / 6).toFixed(2)};transform:translateY(${((1 - pL) * 22).toFixed(1)}px);">
             <div class="sp-k tabular">PLATFORM “FREE”</div><div class="sp-v tabular">$19.50</div><div class="sp-s tabular">$19.50 + $0.00</div>
           </div>
           <div class="sc-p gain" style="opacity:${A.clamp01((stRel - 33) / 6).toFixed(2)};transform:translateY(${((1 - pR) * 22).toFixed(1)}px);">
-            <div class="sp-k tabular">DIRECT CHECKOUT</div><div class="sp-v tabular">$17.90</div><div class="sp-b tabular">SAVE $1.60</div>
+            <div class="sp-k tabular">DIRECT CHECKOUT</div><div class="sp-v tabular">$17.90</div><div class="sp-b tabular" style="transform:scale(${pulse.toFixed(3)});">SAVE $1.60</div>
           </div>
         </div>`;
     }
-    return { worldOverride: null, overlayHtml: html };
+    return { worldOverride: null, cam, overlayHtml: html };
   }
 
   function renderCoverScene(ctx) {
@@ -163,6 +174,7 @@
     Pr.drawThermalReceipt(ctx, 355, 955, 1.0, { width: 340, height: 420, hiP: 1, flipP: 1, mugPrice: "$19.50", footerVal: "$19.50" });
     Pr.drawCeramicMug(ctx, 735, 1240, 1.25, -0.04, 12);
     Pr.drawPendulumTag(ctx, 845, 760, 0.14, 0.85);
+    A.applyPrintCraftPass(ctx, 0, cam, false);
   }
 
   window.renderAEStage = function renderAEStage(ctx, stage, frame, dir) {

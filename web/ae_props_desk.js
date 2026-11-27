@@ -143,10 +143,13 @@
     ctx.rect(left - 30, topY + 4, w + 60, curH + 60);
     ctx.clip();
 
+    // Hard Vox cutout shadow + serrated zig-zag bottom
+    ctx.fillStyle = "rgba(22,31,48,0.14)";
+    ctx.fillRect(left + 10, topY + 12, w, curH - 8);
     ctx.save();
-    ctx.shadowColor = "rgba(22,31,48,0.18)";
-    ctx.shadowBlur = 28;
-    ctx.shadowOffsetY = 14;
+    ctx.shadowColor = "rgba(22,31,48,0.16)";
+    ctx.shadowBlur = 22;
+    ctx.shadowOffsetY = 12;
     ctx.fillStyle = "#FFFDFA";
     ctx.beginPath();
     ctx.moveTo(left, topY + 4); ctx.lineTo(left + w, topY + 4); ctx.lineTo(left + w, topY + curH);
@@ -158,8 +161,8 @@
     ctx.closePath(); ctx.fill();
     ctx.restore();
 
-    ctx.strokeStyle = "rgba(22,31,48,0.12)";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "rgba(22,31,48,0.18)";
+    ctx.lineWidth = 1.6;
     ctx.strokeRect(left, topY + 4, w, curH - 8);
 
     const cy = topY + curH - maxH + 4;
@@ -174,7 +177,7 @@
     ctx.setLineDash([]);
 
     if ((opts.hiP || 0) > 0.01) {
-      AE().drawHighlighter(ctx, left + 18, cy + 196, w - 36, 44, opts.hiP, "rgba(11,122,110,0.18)");
+      AE().drawHighlighter(ctx, left + 18, cy + 196, w - 36, 44, opts.hiP, "rgba(11,122,110,0.20)");
     }
 
     const mugVal = opts.mugPrice || "$14.00";
@@ -199,20 +202,36 @@
     ctx.textAlign = "right"; ctx.font = '700 26px "IBM Plex Mono", monospace';
     ctx.fillText("$0.00", left + w - 26, cy + 227);
 
+    // Secondary B02 payoff: emerald "FREE VERIFIED" stamp pops onto receipt
+    if ((opts.checkP || 0) > 0.02) {
+      const cp = AE().dampedSpring(opts.checkP * 14, 14, 0.55);
+      ctx.save();
+      ctx.translate(cx + 52, cy + 268);
+      ctx.rotate(-0.14);
+      ctx.scale(1.35 - 0.35 * cp, 1.35 - 0.35 * cp);
+      ctx.globalAlpha = AE().clamp01(opts.checkP * 4);
+      ctx.strokeStyle = "#0B7A6E"; ctx.lineWidth = 3;
+      roundRect(ctx, -84, -19, 168, 38, 5); ctx.stroke();
+      ctx.fillStyle = "rgba(11,122,110,0.10)"; ctx.fill();
+      ctx.fillStyle = "#0B7A6E"; ctx.font = '700 16px "IBM Plex Mono", monospace'; ctx.textAlign = "center";
+      ctx.fillText("✓ FREE SHIP OK", 0, 6);
+      ctx.restore();
+    }
+
     ctx.strokeStyle = "#D3CBB8"; ctx.setLineDash([6, 5]);
-    ctx.beginPath(); ctx.moveTo(left + 22, cy + 268); ctx.lineTo(left + w - 22, cy + 268); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(left + 22, cy + 286); ctx.lineTo(left + w - 22, cy + 286); ctx.stroke();
     ctx.setLineDash([]);
 
     ctx.textAlign = "left"; ctx.font = '700 19px "IBM Plex Mono", monospace'; ctx.fillStyle = "#161F30";
-    ctx.fillText(opts.footerLabel || "CHECKOUT TOTAL", left + 26, cy + 318);
+    ctx.fillText(opts.footerLabel || "CHECKOUT TOTAL", left + 26, cy + 332);
     ctx.textAlign = "right"; ctx.font = '700 30px "IBM Plex Mono", monospace';
     ctx.fillStyle = flipP > 0.2 ? "#C62828" : "#161F30";
-    ctx.fillText(opts.footerVal || mugVal, left + w - 26, cy + 320);
+    ctx.fillText(opts.footerVal || mugVal, left + w - 26, cy + 334);
 
     ctx.fillStyle = "#161F30";
     for (let i = 0; i < 34; i++) {
       const bw = AE().hash(i * 17 + 5) > 0.5 ? 4 : 2;
-      ctx.fillRect(left + 44 + i * 8.2, cy + 350, bw, 38);
+      ctx.fillRect(left + 44 + i * 8.2, cy + 360, bw, 34);
     }
     ctx.restore();
   }

@@ -22,6 +22,7 @@ import soundfile as sf
 from scipy.signal import butter, fftconvolve, filtfilt, iirpeak, resample_poly
 
 from scripts.ffmpeg_metrics import measure_ebur128_ffmpeg
+from scripts.foley_timeline import build_foley_events
 
 ROOT = Path(__file__).resolve().parent.parent
 SR = 48000
@@ -222,30 +223,33 @@ def mix_and_master_episode(
     score = synthesize_3act_score(n_samples, silence_win, bpm=bpm)
     score = _apply_vocal_pocket_eq(score, vo_mono)
 
-    # Layer beat-locked CC0 Foley (-33.3 ms anticipation on beat start onset)
+    # Layer visual-synced multi-hit stereo CC0 Foley (constant-power panning L/R)
     foley_bus = np.zeros((n_samples, 2), dtype=np.float32)
     foley_dir = ROOT / "assets/foley"
-    beat_first_onset: dict[str, float] = {}
-    for w in words_doc.get("words", []):
-        bid = w["beat_id"]
-        if bid not in beat_first_onset:
-            beat_first_onset[bid] = float(w.get("onset_ms", w["start_ms"]))
+    foley_cache: dict[str, np.ndarray] = {}
+    for ev in build_foley_events(script, words_doc):
+        fname = ev["foley"]
+        fpath = foley_dir / f"{fname}.wav"
+        if not fpath.exists():
+            continue
+        if fname not in foley_cache:
+            foley_cache[fname] = _load_48k_stereo(fpath)
+        theta = (ev["pan"] + 1.0) * (math.pi * 0.25)
+        panned = foley_cache[fname].copy()
+        panned[:, 0] *= float(math.cos(theta)) * 1.414
+        panned[:, 1] *= float(math.sin(theta)) * 1.414
+        _place(foley_bus, panned, ev["trigger_s"], gain=ev["gain"])
 
-    for stage in script.get("stages", []):
-        for beat in stage.get("beats", []):
-            fname = beat.get("foley", "none")
-            if not fname or fname == "none":
-                continue
-            fpath = foley_dir / f"{fname}.wav"
-            if not fpath.exists():
-                continue
-            onset_ms = beat_first_onset.get(beat["beat_id"])
-            if onset_ms is None:
-                continue
-            trig_s = max(0.0, (onset_ms - 33.333) / 1000.0)
-            _place(foley_bus, _load_48k_stereo(fpath), trig_s, gain=0.22)
+    # Subtle 550ms rising low-end tension swell right before the 260ms twist silence
+    if silence_win and silence_win[0] > 600.0:
+        sw_end = int(round(silence_win[0] * SR / 1000.0))
+        sw_len = int(SR * 0.55)
+        sw_start = max(0, sw_end - sw_len)
+        t_sw = np.linspace(0.0, 1.0, sw_end - sw_start, dtype=np.float32)
+        swell = (t_sw ** 2.6) * np.sin(2.0 * np.pi * (73.4 * t_sw * 0.55)) * 0.045
+        foley_bus[sw_start:sw_end] += swell[:, None]
 
-    # Combine VO (close-mic centered) + subtle score bed (-14 dB below VO) + Foley
+    # Combine VO (close-mic centered) + subtle score bed (-12.4 dB below VO) + Stereo Foley
     score_norm = score / (float(np.sqrt(np.mean(score**2))) + 1e-9)
     vo_rms = float(np.sqrt(np.mean(vo_mono**2))) + 1e-9
     bed_scaled = score_norm * (vo_rms * 0.24)  # ~-12.4 dB below dry VO, preserves LRA 4.0-7.5 LU

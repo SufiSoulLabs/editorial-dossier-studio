@@ -25,24 +25,37 @@
   body.mode-carousel #lane-2 { top: 180px; height: 860px; }
   body.mode-carousel #lane-3 { top: 1064px; height: 140px; }
 
-  /* Minimal Top Chrome */
+  /* Minimal Top Chrome + 4-Segment Zeigarnik Story-Arc Bar */
   .chrome-bar { display: flex; justify-content: space-between; align-items: center; }
   .chrome-eyebrow {
-    font-size: 19px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
-    padding: 6px 14px; border-radius: 5px; background: var(--slate-bg); color: var(--slate-brass);
+    font-size: 18px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+    padding: 5px 12px; border-radius: 5px; background: var(--slate-bg); color: var(--slate-brass);
   }
   .chrome-bar.slate .chrome-eyebrow { background: rgba(242,197,107,0.16); color: var(--slate-brass); border: 1px solid rgba(242,197,107,0.4); }
-  .chrome-idx { font-size: 19px; font-weight: 700; padding: 5px 12px; border-radius: 5px; background: var(--glass-light); color: var(--day-ink); }
+  .chrome-idx { font-size: 18px; font-weight: 700; padding: 4px 10px; border-radius: 5px; background: var(--glass-light); color: var(--day-ink); }
   .chrome-bar.slate .chrome-idx { background: rgba(255,255,255,0.1); color: #F8F5EE; }
-  .progress-track { width: 100%; height: 4px; background: rgba(22,31,48,0.14); border-radius: 2px; overflow: hidden; }
-  .world-slate .progress-track { background: rgba(248,245,238,0.18); }
-  .progress-fill { height: 100%; background: var(--day-loss); }
-  .world-slate .progress-fill { background: var(--slate-brass); }
+  .arc-track { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; }
+  .arc-seg { display: flex; flex-direction: column; gap: 3px; }
+  .arc-lbl { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: rgba(22,31,48,0.52); }
+  .arc-track.slate .arc-lbl { color: rgba(248,245,238,0.5); }
+  .arc-seg.cur .arc-lbl, .arc-seg.done .arc-lbl { color: var(--day-ink); }
+  .arc-track.slate .arc-seg.cur .arc-lbl, .arc-track.slate .arc-seg.done .arc-lbl { color: #FFFFFF; }
+  .arc-seg.twist .arc-lbl { color: var(--day-loss); }
+  .arc-track.slate .arc-seg.twist .arc-lbl { color: var(--slate-brass); }
+  .arc-bar { height: 5px; border-radius: 3px; background: rgba(22,31,48,0.14); overflow: hidden; }
+  .arc-track.slate .arc-bar { background: rgba(248,245,238,0.18); }
+  .arc-fill { height: 100%; background: var(--day-loss); }
+  .arc-track.slate .arc-fill { background: var(--slate-brass); }
 
-  /* Track-Matte Clip Wrapper */
-  .tm-clip { overflow: hidden; }
+  /* Track-Matte Clip Wrapper & B01 Silent-Scroll Contradiction Hook */
+  .tm-clip { overflow: hidden; padding: 6px 4px; }
   .tm-head { position: absolute; left: 0; right: 0; text-align: center; }
-  .mega-serif { font-family: var(--font-display); font-size: 158px; line-height: 0.92; color: var(--day-ink); }
+  .mega-serif { font-family: var(--font-display); font-size: 152px; line-height: 0.90; color: var(--day-ink); }
+  .hook-contra {
+    display: inline-block; margin-top: 8px; padding: 8px 20px; border-radius: 6px;
+    background: var(--day-loss); color: #FFFFFF; font-size: 23px; font-weight: 700; letter-spacing: 0.1em;
+    box-shadow: 0 10px 24px rgba(198,40,40,0.32);
+  }
 
   /* Stage 1 Overlays & B04 Kinetic Type Intercut */
   .badge-strip { position: absolute; left: 0; right: 0; text-align: center; }
@@ -124,16 +137,17 @@
   .th-l2 { font-family: var(--font-display); font-size: 88px; line-height: 1.0; color: var(--day-ink-muted); }
   .th-sub { margin-top: 22px; font-size: 18px; font-weight: 700; letter-spacing: 0.12em; color: var(--day-ink-muted); }
 
-  /* Centered 3-4 Word Kinetic Editorial Captions (Lane 3) */
-  .cap-pill {
-    display: inline-block; max-width: 800px; text-align: center; padding: 16px 26px; border-radius: 12px;
-    font-family: var(--font-editorial); font-size: 46px; font-weight: 700; line-height: 1.18; box-shadow: var(--shadow-float);
+  /* Frameless Broadcast Editorial Captions — Tight Active-Word Highlight Pill (Lane 3) */
+  .cap-frameless {
+    display: inline-block; max-width: 800px; text-align: center;
+    font-family: var(--font-editorial); font-size: 50px; font-weight: 700; line-height: 1.24;
   }
-  .cap-pill.day { background: var(--glass-light); color: var(--day-ink); border: 1.5px solid rgba(22,31,48,0.14); }
-  .cap-pill.slate { background: var(--glass-slate); color: #FFFFFF; border: 1.5px solid rgba(242,197,107,0.38); }
-  .cap-w { display: inline-block; margin: 0 4px; }
-  .cap-pill.day .cap-w.active { color: var(--day-loss); }
-  .cap-pill.slate .cap-w.active { color: var(--slate-brass); }
+  .cap-frameless.day { color: var(--day-ink); text-shadow: 0 2px 0 rgba(247,243,234,0.95), 0 0 18px rgba(247,243,234,0.85); }
+  .cap-frameless.slate { color: #FAF7F0; text-shadow: 0 3px 14px rgba(10,16,28,0.85); }
+  .cap-w { display: inline-block; margin: 0 3px; padding: 2px 8px; border-radius: 7px; }
+  .cap-w.num { font-family: var(--font-mono); font-size: 44px; letter-spacing: -0.02em; }
+  .cap-frameless.day .cap-w.active { background: var(--day-loss); color: #FFFFFF; text-shadow: none; box-shadow: 0 6px 16px rgba(198,40,40,0.32); }
+  .cap-frameless.slate .cap-w.active { background: var(--slate-brass); color: #161F30; text-shadow: none; box-shadow: 0 6px 18px rgba(242,197,107,0.38); }
 
   /* Full-Bleed AE Swiss Cover (3:4 & 4:5 IG Safe) */
   .cover-wrap {
@@ -201,9 +215,10 @@
     const scene = window.renderAEStage(ctx, st, renderIdx, DIR);
     const world = scene.worldOverride || st.world || "daylight";
     const isSlate = world === "slate";
+    if (scene.cam) window.AECore.applyPrintCraftPass(ctx, renderIdx, scene.cam, isSlate);
     root.className = `world-${world}`;
 
-    l1.innerHTML = window.KineticWidgets.renderMinimalChrome(st, stIdx, DIR.stages.length, renderIdx, total, isSlate);
+    l1.innerHTML = window.KineticWidgets.renderMinimalChrome(st, stIdx, DIR.stages.length, renderIdx, total, isSlate, DIR.stages);
     l2.innerHTML = scene.overlayHtml;
     l3.innerHTML = isLoopLock ? "" : window.KineticWidgets.renderCenteredCaptions(bt, frameIdx, DIR.fps, isSlate);
     window.renderGrain(document.getElementById("grain-canvas"), renderIdx, world);

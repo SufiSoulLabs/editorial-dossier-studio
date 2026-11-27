@@ -7,33 +7,14 @@
 
   const clamp01 = (x) => Math.max(0, Math.min(1, x));
   const lerp = (a, b, t) => a + (b - a) * t;
-  const hash = (n) => {
-    let x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-    return x - Math.floor(x);
-  };
-
-  // True After Effects Graph-Editor speed curves
-  const easeOutExpo = (t) => {
-    const x = clamp01(t);
-    return x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
-  };
-  const easeInExpo = (t) => {
-    const x = clamp01(t);
-    return x <= 0 ? 0 : Math.pow(2, 10 * (x - 1));
-  };
-  const aeEase = (t) => {
-    const x = clamp01(t);
-    return x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2;
-  };
-  const overshoot = (t, s = 1.75) => {
-    const x = clamp01(t) - 1;
-    return 1 + (s + 1) * x * x * x + s * x * x;
-  };
+  const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const easeOutExpo = (t) => { const x = clamp01(t); return x >= 1 ? 1 : 1 - Math.pow(2, -10 * x); };
+  const easeInExpo = (t) => { const x = clamp01(t); return x <= 0 ? 0 : Math.pow(2, 10 * (x - 1)); };
+  const aeEase = (t) => { const x = clamp01(t); return x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2; };
+  const overshoot = (t, s = 1.75) => { const x = clamp01(t) - 1; return 1 + (s + 1) * x * x * x + s * x * x; };
   const anticipate = (t, pull = 1.6) => {
     const x = clamp01(t);
-    return x < 0.25
-      ? -0.12 * Math.sin((x / 0.25) * Math.PI) * pull
-      : easeOutExpo((x - 0.2) / 0.8);
+    return x < 0.25 ? -0.12 * Math.sin((x / 0.25) * Math.PI) * pull : easeOutExpo((x - 0.2) / 0.8);
   };
   const dampedSpring = (rel, dur = 16, zeta = 0.58, wn = 13.5) => {
     const p = clamp01(rel / Math.max(1, dur));
@@ -310,9 +291,54 @@
     ctx.restore();
   }
 
+  // Cached 180x180 paper-tooth pattern stamped in multiply over ALL props (<1ms/frame) + Z=1.22x editorial marks
+  let _paperPat = null;
+  function _getPaperPattern(ctx) {
+    if (_paperPat) return _paperPat;
+    const c = document.createElement("canvas");
+    c.width = 180; c.height = 180;
+    const g = c.getContext("2d");
+    const img = g.createImageData(180, 180);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const n = 228 + Math.floor((hash(i * 0.17 + 9) - 0.5) * 44);
+      img.data[i] = n; img.data[i + 1] = n - 2; img.data[i + 2] = n - 6; img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    _paperPat = ctx.createPattern(c, "repeat");
+    return _paperPat;
+  }
+
+  function applyPrintCraftPass(ctx, frame, cam, isSlate) {
+    // 1. Unified matte print-paper multiply over props so zero shapes read as plastic digital vector
+    const pat = _getPaperPattern(ctx);
+    const boil = Math.floor(frame / 2.5);
+    ctx.save();
+    ctx.globalCompositeOperation = isSlate ? "soft-light" : "multiply";
+    ctx.globalAlpha = isSlate ? 0.14 : 0.16;
+    ctx.translate((boil * 29) % 180, (boil * 47) % 180);
+    ctx.fillStyle = pat;
+    ctx.fillRect(-180, -180, 1440, 2280);
+    ctx.restore();
+
+    // 2. Foreground Z=1.22x editorial registration crop marks for tactile 2.5D depth
+    ctx.save();
+    applyCam(ctx, cam, 1.22);
+    ctx.strokeStyle = isSlate ? "rgba(242,197,107,0.22)" : "rgba(22,31,48,0.16)";
+    ctx.lineWidth = 2;
+    const marks = [[46, 248], [916, 248], [46, 1404], [916, 1404]];
+    marks.forEach(([mx, my]) => {
+      ctx.beginPath();
+      ctx.moveTo(mx - 10, my); ctx.lineTo(mx + 10, my);
+      ctx.moveTo(mx, my - 10); ctx.lineTo(mx, my + 10);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
   window.AECore = {
     clamp01, lerp, hash, easeOutExpo, easeInExpo, aeEase, overshoot, anticipate, dampedSpring,
     computeCamera, applyCam, withMotionTrail, drawDraftingPaper, drawSlateStudio,
-    drawHighlighter, drawMarkerCircle, drawCurvedArrow, drawDiagonalWipe, drawSlateCurtain, drawIrisWipe,
+    drawHighlighter, drawMarkerCircle, drawCurvedArrow, drawDiagonalWipe, drawSlateCurtain,
+    drawIrisWipe, applyPrintCraftPass,
   };
 })();

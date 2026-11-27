@@ -157,8 +157,12 @@ def run_all_5_gates(
         mfcc_cos, f0_drift = _mfcc_and_f0_stability(vo_p)
 
         w_model = WhisperModel("small.en", device="cpu", compute_type="int8", download_root=cache_dir)
+        vo_arr, vo_sr = sf.read(vo_p, dtype="float32")
+        vo_pad = tmp / "vo_asr_pad.wav"
+        pad_zeros = np.zeros(int(vo_sr * 0.5), dtype=np.float32)
+        sf.write(vo_pad, np.concatenate([vo_arr if vo_arr.ndim == 1 else vo_arr[:, 0], pad_zeros]), vo_sr)
         segs, _ = w_model.transcribe(
-            str(vo_p), beam_size=1, language="en", condition_on_previous_text=False, vad_filter=True
+            str(vo_pad), beam_size=5, language="en", condition_on_previous_text=False, vad_filter=True, no_repeat_ngram_size=3
         )
         hyp_text = " ".join(s.text.strip() for s in segs)
         ref_text = " ".join(b.get("text", "") for st in script["stages"] for b in st["beats"])

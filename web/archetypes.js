@@ -220,11 +220,15 @@
   }
 
   window.renderAEStage = function renderAEStage(ctx, stage, frame, dir) {
+    if (dir?.episode_id === "ep002_memory_rewrite" && window.AEMemory) return window.AEMemory.renderStage(ctx, stage, frame, dir);
     if (stage.archetype === "serrated_receipt") return window.AEStagesAB.stageS1(ctx, stage, frame);
     if (stage.archetype === "hairline_chart") return window.AEStagesAB.stageS2(ctx, stage, frame);
     if (stage.archetype === "ledger_diff") return stageS3(ctx, stage, frame, dir);
     if (stage.archetype === "scale_comparison") return stageS4(ctx, stage, frame);
     return window.AEStagesAB.stageS1(ctx, stage, frame);
   };
-  window.renderAECoverScene = renderCoverScene;
+  window.renderAECoverScene = function renderAECoverScene(ctx, dir) {
+    if (dir?.episode_id === "ep002_memory_rewrite" && window.AEMemory) return window.AEMemory.renderCover(ctx);
+    return renderCoverScene(ctx);
+  };
 })();

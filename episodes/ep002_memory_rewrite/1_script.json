@@ -1,0 +1,267 @@
+{
+  "$schema": "reel-maker/script-v1.json",
+  "episode_id": "ep002_memory_rewrite",
+  "title": "Every Time You Remember, You Overwrite the Past",
+  "target_duration_s": 45.0,
+  "art_seed": 2000,
+  "voice": {
+    "engine": "qwen3_custom",
+    "speaker": "ryan",
+    "base_persona": "Intimate, contemplative American editorial narrator. Close-mic studio delivery, calm intellectual authority, crisp consonants, zero hype.",
+    "target_wpm": 152
+  },
+  "audio_mood": {
+    "key": "Dm",
+    "bpm": 68,
+    "arc": "noir_investigative"
+  },
+  "loop_bridge": {
+    "enabled": true,
+    "full_sentence": "Which is why the past never stays still, you are rewriting it right now.",
+    "split_after_word": "still"
+  },
+  "cover": {
+    "eyebrow": "DOSSIER 002 // COGNITIVE NEUROSCIENCE",
+    "headline": "Every Memory Is a Copy of a Copy",
+    "hero_stat": "90% SURE -> 40% WRONG",
+    "world": "daylight"
+  },
+  "stages": [
+    {
+      "stage_id": "S1",
+      "world": "daylight",
+      "archetype": "serrated_receipt",
+      "eyebrow": "EXHIBIT A // THE ARCHIVE MYTH",
+      "wit_label": "FILE MODE: EDIT ON READ",
+      "payload": {
+        "arc_label": "01 MYTH",
+        "merchant": "HIPPOCAMPUS ARCHIVE #1998",
+        "items": [
+          { "id": "mode_read", "label": "EXPECTED MODE (PLAYBACK)", "value": "READ-ONLY" },
+          { "id": "mode_write", "label": "ACTUAL MODE (RECALL)", "value": "OVERWRITE", "accent": "loss" },
+          { "id": "film_vault", "label": "ARCHIVE INTEGRITY", "value": "UNLOCKED", "accent": "gain" },
+          { "id": "delta_edit", "label": "RECONSOLIDATION", "value": "EDIT ON READ", "accent": "loss" }
+        ],
+        "hero_number": "MEMORY"
+      },
+      "beats": [
+        {
+          "beat_id": "B01",
+          "text": "...you are rewriting it right now.",
+          "loop_role": "opening_tail",
+          "acting": "Intimate, quiet landing; slight downward inflection on 'now.'",
+          "emphasis_words": ["rewriting", "now"],
+          "action": { "op": "stamp_reveal", "target": "film_vault" },
+          "hold_ms": 500,
+          "foley": "ink_stamp_soft"
+        },
+        {
+          "beat_id": "B02",
+          "text": "We treat memory like a locked film vault.",
+          "acting": "Calm, understated editorial setup.",
+          "emphasis_words": ["locked", "vault"],
+          "action": { "op": "highlight_row", "target": "film_vault" },
+          "hold_ms": 350,
+          "foley": "highlighter_swipe"
+        },
+        {
+          "beat_id": "B03",
+          "text": "Press play, watch the past, file it untouched.",
+          "acting": "Measured three-part rhythm, crisp consonants.",
+          "emphasis_words": ["play", "untouched"],
+          "action": { "op": "strike_and_flip", "from": "mode_read", "to": "mode_write" },
+          "hold_ms": 550,
+          "foley": "mechanical_click"
+        },
+        {
+          "beat_id": "B04",
+          "text": "Your brain does the exact opposite.",
+          "acting": "Quiet, surgical turn.",
+          "emphasis_words": ["exact", "opposite"],
+          "action": { "op": "dim_except_delta", "target": "delta_edit" },
+          "hold_ms": 250,
+          "foley": "paper_flip_crisp"
+        }
+      ]
+    },
+    {
+      "stage_id": "S2",
+      "world": "paper",
+      "archetype": "hairline_chart",
+      "eyebrow": "EXHIBIT B // PHOTOCOPY DECAY",
+      "wit_label": "FIG 2. NADER ET AL. (NATURE, 2000)",
+      "payload": {
+        "arc_label": "02 DRIFT",
+        "x_axis": ["GEN 1", "GEN 2", "GEN 5", "GEN 10"],
+        "series": [
+          { "id": "confidence_curve", "label": "CONFIDENCE", "values": [95, 93, 91, 90], "delta": "90%", "accent": "brass" },
+          { "id": "accuracy_curve", "label": "ACCURACY DRIFT", "values": [100, 86, 72, 60], "delta": "-40%", "accent": "loss" }
+        ],
+        "callout": { "id": "drift_40", "value": "-40%", "label": "3-YEAR FACTUAL DRIFT" },
+        "footnote": { "id": "synapse_note", "text": "SPECIMEN 02 // RECONSOLIDATION WINDOW (6 HRS)" },
+        "rules": { "id": "edit_window", "count": 3 }
+      },
+      "beats": [
+        {
+          "beat_id": "B05",
+          "text": "In two-thousand, scientists proved recall unlocks a memory.",
+          "acting": "Journalistic clarity, calm authority.",
+          "emphasis_words": ["two-thousand", "unlocks"],
+          "action": { "op": "draw_series", "target": "confidence_curve" },
+          "hold_ms": 0,
+          "foley": "pencil_notch"
+        },
+        {
+          "beat_id": "B06",
+          "text": "Within three years, vivid memories drift forty percent wrong.",
+          "acting": "Measured precision on 'forty percent wrong.'",
+          "emphasis_words": ["three", "forty", "wrong"],
+          "action": { "op": "draw_series", "target": "accuracy_curve" },
+          "hold_ms": 0,
+          "foley": "detent_click"
+        },
+        {
+          "beat_id": "B07",
+          "text": "",
+          "acting": "Intentional stillness hold.",
+          "emphasis_words": [],
+          "action": { "op": "reticle_lock", "target": "drift_40" },
+          "hold_ms": 900,
+          "foley": "none"
+        },
+        {
+          "beat_id": "B08",
+          "text": "Not because your brain is broken.",
+          "acting": "Warm, understated dry clarity.",
+          "emphasis_words": ["broken"],
+          "action": { "op": "type_footnote", "target": "synapse_note" },
+          "hold_ms": 0,
+          "foley": "cardboard_tap"
+        },
+        {
+          "beat_id": "B09",
+          "text": "Every recall opens a six-hour edit window.",
+          "acting": "Grounded setup leaning into the twist.",
+          "emphasis_words": ["six-hour", "edit"],
+          "action": { "op": "collapse_to_rules", "target": "edit_window" },
+          "hold_ms": 0,
+          "foley": "dossier_slide"
+        }
+      ]
+    },
+    {
+      "stage_id": "S3",
+      "world": "slate",
+      "archetype": "ledger_diff",
+      "eyebrow": "EXHIBIT C // THE COPY PARADOX",
+      "wit_label": "ORIGINAL OVERWRITTEN",
+      "is_twist_stage": true,
+      "payload": {
+        "arc_label": "03 COPY #47",
+        "rows": [
+          { "id": "step_pull", "label": "01 RETRIEVE MEMORY", "value": "UNLOCKED" },
+          { "id": "step_mix", "label": "02 MERGE TODAY'S MOOD", "value": "EDITED", "accent": "loss" },
+          { "id": "step_save", "label": "03 RE-SAVE SYNAPSE", "value": "OVERWRITE", "accent": "loss" }
+        ],
+        "total": { "id": "copy_total", "label": "ACTIVE MEMORY FILE", "value": "COPY #47" },
+        "pin": { "id": "gone_pin", "label": "0% RAW ORIGINAL" },
+        "hero_number": "COPY #47",
+        "stamp_text": "ORIGINAL OVERWRITTEN"
+      },
+      "beats": [
+        {
+          "beat_id": "B10",
+          "text": "Pull a childhood summer, mix today's mood, and save—",
+          "acting": "Measured, tightening enumeration.",
+          "emphasis_words": ["childhood", "today's", "save"],
+          "action": { "op": "reveal_rows_sequential", "targets": ["step_pull", "step_mix", "step_save"] },
+          "hold_ms": 0,
+          "foley": "mechanical_click"
+        },
+        {
+          "beat_id": "B11",
+          "text": "—and you only remember the last time you remembered it.",
+          "acting": "Lower volume, quiet haunting clarity.",
+          "pre_silence_ms": 260,
+          "emphasis_words": ["last", "remembered"],
+          "action": { "op": "hero_lock_and_stamp", "target": "copy_total" },
+          "hold_ms": 850,
+          "foley": "heavy_ink_stamp"
+        },
+        {
+          "beat_id": "B12",
+          "text": "The original is gone.",
+          "acting": "Quiet, resonant coda.",
+          "emphasis_words": ["original", "gone"],
+          "action": { "op": "glow_pin", "target": "gone_pin" },
+          "hold_ms": 0,
+          "foley": "paper_flip_soft"
+        }
+      ]
+    },
+    {
+      "stage_id": "S4",
+      "world": "daylight",
+      "archetype": "scale_comparison",
+      "eyebrow": "EXHIBIT D // LIVING DRAFT",
+      "wit_label": "REF: PREDICTIVE MIND",
+      "payload": {
+        "arc_label": "04 DRAFT",
+        "left": { "id": "col_archive", "label": "PAST ARCHIVE", "breakdown": "STATIC RECORD", "total": "RIGID", "accent": "loss" },
+        "right": { "id": "col_future", "label": "FUTURE MODEL", "breakdown": "UPDATES ON RECALL", "total": "ADAPTIVE", "delta": "PREDICTIVE", "accent": "gain" },
+        "quote": { "id": "thesis_quote", "text": "NOT AN ARCHIVE > A LIVING DRAFT" },
+        "bridge": { "id": "loop_card", "target_stage": "S1" }
+      },
+      "beats": [
+        {
+          "beat_id": "B13",
+          "text": "Memory never evolved to archive history.",
+          "acting": "Calm philosophical clarity.",
+          "emphasis_words": ["archive", "history"],
+          "action": { "op": "split_compare_lock", "target": "col_future" },
+          "hold_ms": 550,
+          "foley": "highlighter_swipe"
+        },
+        {
+          "beat_id": "B14",
+          "text": "It edits the past to guide your future.",
+          "acting": "Quotable, warm editorial thesis.",
+          "emphasis_words": ["edits", "future"],
+          "action": { "op": "dim_and_quote", "target": "thesis_quote" },
+          "hold_ms": 600,
+          "foley": "pen_underline"
+        },
+        {
+          "beat_id": "B15",
+          "text": "Which is why the past...",
+          "loop_role": "closing_lead",
+          "acting": "Smooth editorial cadence leaning into loop.",
+          "emphasis_words": ["past"],
+          "action": { "op": "stage_loop_prime", "target": "loop_card" },
+          "hold_ms": 0,
+          "foley": "none"
+        },
+        {
+          "beat_id": "B16",
+          "text": "...never stays still...",
+          "loop_role": "closing_bridge",
+          "acting": "Seamless pickup into opening tail.",
+          "emphasis_words": ["still"],
+          "action": { "op": "stage_loop_lock", "target": "loop_card" },
+          "hold_ms": 0,
+          "foley": "receipt_feed_zip"
+        }
+      ]
+    }
+  ],
+  "carousel": {
+    "enabled": false,
+    "slides": [
+      { "kind": "cover", "ref": "cover" },
+      { "kind": "stage", "ref": "S1", "caption": "The locked film vault myth" },
+      { "kind": "stage", "ref": "S2", "caption": "Nader (2000): 6-hour reconsolidation drift" },
+      { "kind": "stage", "ref": "S3", "caption": "Copy #47 — the original is gone" },
+      { "kind": "stage", "ref": "S4", "caption": "Not an archive — a living draft" }
+    ]
+  }
+}

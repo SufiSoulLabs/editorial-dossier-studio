@@ -15,8 +15,10 @@
     "twenty-nineteen": "2019",
     "thirty-five": "$35",
     "fourteen-twenty": "$1,420",
+    "two-thousand": "2000",
+    "six-hour": "6-hour",
   };
-  const PCT_MAP = { forty: "40%", nineteen: "19%" };
+  const PCT_MAP = { forty: "40%", nineteen: "19%", ninety: "90%" };
 
   function esc(str) {
     return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -76,7 +78,7 @@
         const span = Math.max(1, (s.end_frame || 1) - (s.start_frame || 0));
         const fill = done ? 100 : cur ? clamp01((frameIdx - (s.start_frame || 0)) / span) * 100 : 0;
         const isTwist = Boolean(s.is_twist_stage || i === 2);
-        const lbl = labels[i] || `0${i + 1}`;
+        const lbl = s.payload?.arc_label || labels[i] || `0${i + 1}`;
         return `
           <div class="arc-seg ${cur ? "cur" : done ? "done" : ""} ${isTwist ? "twist" : ""}">
             <div class="arc-lbl tabular">${esc(lbl)}</div>

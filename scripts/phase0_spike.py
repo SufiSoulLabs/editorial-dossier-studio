@@ -32,6 +32,7 @@ def run_phase0(
 ) -> dict[str, Any]:
     import modal_app
 
+    script_path = script_path.resolve()
     script = json.loads(script_path.read_text(encoding="utf-8"))
     val_summary = validate_script(script)
     ep_id = script["episode_id"]

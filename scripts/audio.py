@@ -20,6 +20,7 @@ def _sha256(path: Path) -> str:
 
 def run_remix_only(script_path: Path) -> dict[str, Any]:
     """Re-run score_engine.py locally on existing 2_vo_dry.wav ($0.00, zero TTS rerun)."""
+    script_path = script_path.resolve()
     ep_dir = script_path.parent
     vo_path = ep_dir / "2_vo_dry.wav"
     words_path = ep_dir / "2_words.json"
@@ -41,6 +42,7 @@ def run_modal_audio(
     """Validate script, enforce budget.json, run Modal TTS + align, then master locally."""
     import modal_app
 
+    script_path = script_path.resolve()
     script = json.loads(script_path.read_text(encoding="utf-8"))
     validate_script(script)
     ep_id = script["episode_id"]

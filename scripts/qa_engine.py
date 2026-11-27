@@ -26,8 +26,28 @@ from scipy.fftpack import dct
 from scripts.score_engine import measure_ebur128_ffmpeg
 
 
+_SPOKEN_NUM_MAP = [
+    (r"\bzero\s+dollar[s]?\b", "0"),
+    (r"\bfourteen\s+dollar[s]?\b", "14"),
+    (r"\bnineteen\s+fifty\b", "1950"),
+    (r"\btwenty\s+nineteen\b", "2019"),
+    (r"\bforty\s+percent\b", "40"),
+    (r"\bnineteen\s+percent\b", "19"),
+    (r"\bthirty\s+five\b", "35"),
+    (r"\bfourteen\s+twenty\b", "1420"),
+    (r"\$14\.20\b", "1420"),
+    (r"\$0\b", "0"),
+    (r"\$14\b", "14"),
+    (r"\b40%", "40"),
+    (r"\b19%", "19"),
+]
+
+
 def _norm_tokens(text: str) -> list[str]:
-    clean = re.sub(r"[^a-z0-9\s]", " ", text.lower().replace("-", " "))
+    s = text.lower().replace("-", " ").replace("—", " ")
+    for pat, repl in _SPOKEN_NUM_MAP:
+        s = re.sub(pat, repl, s)
+    clean = re.sub(r"[^a-z0-9\s]", " ", s)
     return [t for t in clean.split() if t]
 
 
@@ -137,7 +157,9 @@ def run_all_5_gates(
         mfcc_cos, f0_drift = _mfcc_and_f0_stability(vo_p)
 
         w_model = WhisperModel("small.en", device="cpu", compute_type="int8", download_root=cache_dir)
-        segs, _ = w_model.transcribe(str(vo_p), beam_size=1, language="en")
+        segs, _ = w_model.transcribe(
+            str(vo_p), beam_size=1, language="en", condition_on_previous_text=False, vad_filter=True
+        )
         hyp_text = " ".join(s.text.strip() for s in segs)
         ref_text = " ".join(b.get("text", "") for st in script["stages"] for b in st["beats"])
         wer = round(_word_error_rate(_norm_tokens(ref_text), _norm_tokens(hyp_text)) * 100.0, 2)

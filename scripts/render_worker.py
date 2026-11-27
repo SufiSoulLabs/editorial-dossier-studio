@@ -62,6 +62,7 @@ async def render_all_assets_async(
             "-vf", "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p",
             "-c:v", "libx264", "-profile:v", "high", "-level", "4.1",
             "-crf", "18", "-maxrate", "4.2M", "-bufsize", "8.4M",
+            "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709",
             "-r", str(fps), "-vsync", "cfr",
             "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
             "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",

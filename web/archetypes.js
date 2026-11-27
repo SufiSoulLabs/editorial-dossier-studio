@@ -148,7 +148,7 @@
           ${p1 > 0.2 ? `<polygon points="70,250 250,198 430,135 610,74 610,132 430,185 250,230 70,280" fill="rgba(190,38,23,${(0.12 * p1).toFixed(3)})"/>` : ""}
           <path d="${path0}" fill="none" stroke="#94660D" stroke-width="4" stroke-linecap="round" stroke-dasharray="${len}" stroke-dashoffset="${((1 - p0) * len).toFixed(1)}"/>
           <path d="${path1}" fill="none" stroke="#BE2617" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${len}" stroke-dashoffset="${((1 - p1) * len).toFixed(1)}"/>
-          ${p0 > 0.9 ? `<circle cx="610" cy="132" r="7" fill="#94660D"/><text x="615" y="156" fill="#111622" font-family="IBM Plex Mono" font-size="18" font-weight="700" text-anchor="end">$35 (+40%)</text>` : ""}
+          ${p0 > 0.9 ? `<circle cx="610" cy="132" r="7" fill="#94660D"/><text x="615" y="174" fill="#111622" font-family="IBM Plex Mono" font-size="18" font-weight="700" text-anchor="end">$35 (+40%)</text>` : ""}
           ${p1 > 0.9 ? `<circle cx="610" cy="74" r="8" fill="#BE2617"/><text x="615" y="60" fill="#BE2617" font-family="IBM Plex Mono" font-size="20" font-weight="700" text-anchor="end">+19.4% FASTER</text>` : ""}
           ${xTicks}
         </svg>

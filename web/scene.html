@@ -101,7 +101,7 @@
   }
   .world-editorial .caption-line { color: var(--editorial-ink); }
   .caption-word.active { color: var(--noir-brass); font-weight: 700; }
-  .world-editorial .caption-word.active { text-decoration: underline; text-decoration-color: var(--editorial-loss); text-decoration-thickness: 3px; font-weight: 700; }
+  .world-editorial .caption-word.active { color: var(--editorial-ink); text-decoration: underline; text-decoration-color: var(--editorial-loss); text-decoration-thickness: 3px; font-weight: 700; }
 
   /* Cover Mode — centered strictly inside BOTH 3:4 (y:240..1680) and 4:5 (y:285..1635) */
   .cover-wrap {
@@ -146,15 +146,25 @@
     const words = bt.words || [];
     if (!words.length) return "";
     const ms = (frame / (DIR.fps || 30)) * 1000.0;
-    // Show clean rolling 6-word editorial window so Lane 3 never wraps past 2 lines
+    // Balanced 2-line editorial window (never leaves a 1-word orphan like 'direct')
     let cur = 0;
     for (let i = 0; i < words.length; i++) {
       if (ms >= words[i].start_ms - 33) cur = i;
     }
-    const winStart = Math.floor(cur / 6) * 6;
-    const slice = words.slice(winStart, winStart + 6);
+    let slice = words;
+    let offset = 0;
+    if (words.length > 8) {
+      const mid = Math.ceil(words.length / 2);
+      if (cur < mid) {
+        slice = words.slice(0, mid);
+        offset = 0;
+      } else {
+        slice = words.slice(mid);
+        offset = mid;
+      }
+    }
     const spans = slice
-      .map((w, idx) => `<span class="caption-word ${winStart + idx === cur ? "active" : ""}">${w.display}</span>`)
+      .map((w, idx) => `<span class="caption-word ${offset + idx === cur ? "active" : ""}">${w.display}</span>`)
       .join(" ");
     return `<div class="caption-line">${spans}</div>`;
   }

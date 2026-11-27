@@ -23,7 +23,7 @@ import soundfile as sf
 from PIL import Image
 from scipy.fftpack import dct
 
-from scripts.score_engine import measure_ebur128_ffmpeg
+from scripts.ffmpeg_metrics import measure_ebur128_ffmpeg
 
 
 _SPOKEN_NUM_MAP = [

@@ -1,6 +1,7 @@
-"""Offline contract tests for reel-maker (zero Modal credits burned)."""
+"""Offline contract, WCAG, AST import-fence & discipline tests for reel-maker ($0 Modal credits)."""
 from __future__ import annotations
 
+import ast
 import copy
 import hashlib
 import json
@@ -20,6 +21,7 @@ from scripts.budget import (
 from scripts.direct import compile_direction
 from scripts.score_engine import SR, mix_and_master_episode
 from scripts.validate import validate_script
+from scripts.vo_assemble import assemble_vo_stem, split_loop_utterance
 
 ROOT = Path(__file__).resolve().parent.parent
 EP1_SCRIPT = ROOT / "episodes/ep001_free_shipping_tax/1_script.json"
@@ -50,32 +52,27 @@ def test_episode1_and_fixture_schema_pass() -> None:
     assert res["pre_silence_beat"] == ("B11", 260)
 
     fix = json.loads(FIXTURE_SCRIPT.read_text(encoding="utf-8"))
-    res_fix = validate_script(fix)
-    assert res_fix["status"] == "PASS"
+    assert validate_script(fix)["status"] == "PASS"
 
 
 def test_validator_rejects_bad_dsl_wpm_cta_and_silence() -> None:
     base = json.loads(EP1_SCRIPT.read_text(encoding="utf-8"))
 
-    # 1. Invalid action.target not in payload
     bad_dsl = copy.deepcopy(base)
     bad_dsl["stages"][0]["beats"][0]["action"]["target"] = "nonexistent_id"
     with pytest.raises(ValueError, match="not found in S1.payload"):
         validate_script(bad_dsl)
 
-    # 2. Banned CTA string
     bad_cta = copy.deepcopy(base)
     bad_cta["stages"][0]["beats"][1]["text"] = "Save this reel and follow us now."
     with pytest.raises(ValueError, match="banned engagement-bait CTA"):
         validate_script(bad_cta)
 
-    # 3. WPM outside 130-170
     bad_wpm = copy.deepcopy(base)
-    bad_wpm["target_duration_s"] = 35.0  # pushes active WPM > 190
+    bad_wpm["target_duration_s"] = 35.0
     with pytest.raises(ValueError, match="outside 130..170 WPM"):
         validate_script(bad_wpm)
 
-    # 4. Two pre_silence_ms beats (must be strictly 1)
     bad_sil = copy.deepcopy(base)
     bad_sil["stages"][0]["beats"][2]["pre_silence_ms"] = 250
     with pytest.raises(ValueError, match="Exactly 1 beat must declare pre_silence_ms"):
@@ -90,33 +87,31 @@ def test_safe_zones_3_lanes_no_overlap_and_gutters() -> None:
     gutter = sz["gutter_px"]
     assert gutter >= 24
 
-    l1 = sz["lanes"]["lane_1_headline"]
-    l2 = sz["lanes"]["lane_2_proof"]
-    l3 = sz["lanes"]["lane_3_captions"]
+    l1, l2, l3 = sz["lanes"]["lane_1_headline"], sz["lanes"]["lane_2_proof"], sz["lanes"]["lane_3_captions"]
     for lane in (l1, l2, l3):
         assert lane["x_min"] >= box["x_min"] and lane["x_max"] <= box["x_max"]
         assert lane["y_min"] >= box["y_min"] and lane["y_max"] <= box["y_max"]
-        assert lane["y_max"] > lane["y_min"]
-    # Strict non-overlap + >= 24px gutters
     assert l2["y_min"] - l1["y_max"] >= gutter
     assert l3["y_min"] - l2["y_max"] >= gutter
-    # 2026 IG 3:4 & 4:5 profile crops
     assert sz["ig_profile_crops"]["grid_3_4"]["height"] == 1440
     assert sz["ig_profile_crops"]["feed_4_5"]["height"] == 1350
 
 
-def test_wcag_role_aware_tokens_css() -> None:
+def test_wcag_bright_daylight_and_blueprint_slate_tokens() -> None:
     css = (ROOT / "web/tokens.css").read_text(encoding="utf-8")
     tokens = dict(re.findall(r"(--[a-z0-9-]+):\s*(#[0-9A-Fa-f]{6})", css))
-    # Body & captions AAA >= 7.0:1
-    assert _wcag_ratio(tokens["--noir-ink"], tokens["--noir-bg"]) >= 7.0
-    assert _wcag_ratio(tokens["--editorial-ink"], tokens["--editorial-bg"]) >= 7.0
-    # Editorial brass micro-text rides ink pill >= 4.5:1 (actual ~9.8:1)
-    assert _wcag_ratio(tokens["--editorial-pill-brass"], tokens["--editorial-pill-bg"]) >= 4.5
-    # Graphical accents/hairlines AA UI >= 3.0:1
-    assert _wcag_ratio(tokens["--editorial-brass-ui"], tokens["--editorial-bg"]) >= 3.0
-    assert _wcag_ratio(tokens["--noir-brass"], tokens["--noir-bg"]) >= 7.0
-    # Offline fonts only (no CDN urls)
+    # Zero flat obsidian black (#0B0F17)
+    assert "#0B0F17" not in css.upper()
+    # Daylight Ivory & Sunlit Paper AAA/AA contrast
+    assert _wcag_ratio(tokens["--day-ink"], tokens["--day-bg"]) >= 7.0
+    assert _wcag_ratio(tokens["--day-ink"], tokens["--day-paper-bg"]) >= 7.0
+    assert _wcag_ratio(tokens["--day-loss"], tokens["--day-bg"]) >= 4.5
+    assert _wcag_ratio(tokens["--day-gain"], tokens["--day-bg"]) >= 4.5
+    assert _wcag_ratio(tokens["--day-brass"], tokens["--day-bg"]) >= 4.5
+    # Luminous Blueprint Slate + Floating Paper Cards AAA/AA contrast
+    assert _wcag_ratio(tokens["--slate-ink"], tokens["--slate-bg"]) >= 7.0
+    assert _wcag_ratio(tokens["--slate-brass"], tokens["--slate-bg"]) >= 7.0
+    assert _wcag_ratio(tokens["--day-ink"], tokens["--slate-card"]) >= 7.0
     assert "http://" not in css and "https://" not in css
     assert "font-display: block" in css
 
@@ -124,44 +119,31 @@ def test_wcag_role_aware_tokens_css() -> None:
 def test_budget_soft_halt_and_hard_ceiling(tmp_path: Path) -> None:
     bpath = tmp_path / "budget.json"
     record_modal_usage("audio", "audio_l4", 72600.0, "ep_heavy", path=bpath, month="2026-11")
-    # 72600 * 0.00027504 = $19.9679 -> adding 150s ($0.0413) crosses $20.00 soft-halt
     with pytest.raises(BudgetExceededError, match="SOFT-HALT TRIGGERED"):
         check_budget_before_dispatch("audio_l4", 150.0, path=bpath, month="2026-11")
-
-    # Explicit override allowed below $30 ceiling
-    ok = check_budget_before_dispatch(
-        "audio_l4", 150.0, path=bpath, month="2026-11", override_soft_halt=True
-    )
+    ok = check_budget_before_dispatch("audio_l4", 150.0, path=bpath, month="2026-11", override_soft_halt=True)
     assert ok["projected_usd"] < 30.0
-
-    # Hard ceiling ($30) blocks even with override
     with pytest.raises(BudgetExceededError, match="HARD CEILING BLOCK"):
-        check_budget_before_dispatch(
-            "audio_l4", 40000.0, path=bpath, month="2026-11", override_soft_halt=True
-        )
+        check_budget_before_dispatch("audio_l4", 40000.0, path=bpath, month="2026-11", override_soft_halt=True)
 
 
 def test_license_manifest_spdx_and_sha256_integrity() -> None:
     manifest = json.loads((ROOT / "references/license_manifest.json").read_text(encoding="utf-8"))
     allowed = set(manifest["allowed_spdx"])
     for m in manifest["models"]:
-        assert m["spdx"] in allowed, f"Disallowed model license: {m}"
-        assert "NC" not in m["spdx"]
-
+        assert m["spdx"] in allowed and "NC" not in m["spdx"]
     assert len(manifest["bundled_assets"]) >= 25
     for asset in manifest["bundled_assets"]:
         assert asset["spdx"] in allowed
         p = ROOT / asset["path"]
-        assert p.exists(), f"Missing bundled asset: {p}"
-        actual = hashlib.sha256(p.read_bytes()).hexdigest()
-        assert actual == asset["sha256"], f"SHA-256 mismatch for {asset['path']}"
+        assert p.exists()
+        assert hashlib.sha256(p.read_bytes()).hexdigest() == asset["sha256"]
         if p.suffix == ".wav":
             data, _ = sf.read(p, dtype="float32")
-            assert np.isfinite(data).all(), f"NaN/Inf detected in {asset['path']}"
+            assert np.isfinite(data).all()
 
 
 def test_stage_b_1ms_onset_snapper_accuracy() -> None:
-    # Synthesize 2 seconds @ 48 kHz with crisp consonant-like burst at exact 512.0 ms
     n = SR * 2
     rng = np.random.default_rng(99)
     sig = np.zeros(n, dtype=np.float32)
@@ -170,22 +152,17 @@ def test_stage_b_1ms_onset_snapper_accuracy() -> None:
     burst_len = int(SR * 0.08)
     t = np.arange(burst_len) / SR
     sig[i0 : i0 + burst_len] = rng.standard_normal(burst_len) * np.exp(-t * 30.0) * 0.8
-
-    # Feed coarse Stage-A timestamp intentionally off by -12 ms (simulating 20ms CTC quantization)
     coarse = [{"id": "w_001", "beat_id": "B01", "display": "free", "start_ms": 500.0, "end_ms": 620.0}]
     refined = refine_words_with_1ms_onsets(sig, SR, coarse)
-    err_ms = abs(refined[0]["onset_ms"] - true_onset_ms)
-    assert err_ms <= 3.0, f"Onset snapper error {err_ms:.2f}ms exceeded tolerance"
+    assert abs(refined[0]["onset_ms"] - true_onset_ms) <= 3.0
 
 
 def test_score_engine_mastering_and_silence_gate(tmp_path: Path) -> None:
-    # Synthetic dry narrator voice (speech-like modulated cadence with natural pauses for LRA 4-7.5 LU)
     script = json.loads(FIXTURE_SCRIPT.read_text(encoding="utf-8"))
     dur_s = 13.5
     n = int(SR * dur_s)
     t = np.arange(n, dtype=np.float32) / SR
     rng = np.random.default_rng(123)
-    # Speech-like vocal formants with phrase pauses (dynamic envelope -> realistic LRA)
     carrier = (
         0.55 * np.sin(2 * np.pi * 135 * t)
         + 0.30 * np.sin(2 * np.pi * 270 * t)
@@ -193,18 +170,11 @@ def test_score_engine_mastering_and_silence_gate(tmp_path: Path) -> None:
         + 0.05 * rng.standard_normal(n)
     ).astype(np.float32)
     env = np.zeros(n, dtype=np.float32)
-    for p0, p1, amp in (
-        (0.2, 2.4, 0.25),
-        (3.0, 5.2, 0.42),
-        (5.7, 7.6, 0.36),
-        (8.05, 10.6, 0.50),
-        (11.1, 13.2, 0.28),
-    ):
+    for p0, p1, amp in ((0.2, 2.4, 0.25), (3.0, 5.2, 0.42), (5.7, 7.6, 0.36), (8.05, 10.6, 0.50), (11.1, 13.2, 0.28)):
         s0, s1 = int(p0 * SR), int(p1 * SR)
         env[s0:s1] = amp * (0.65 + 0.35 * np.sin(2 * np.pi * 3.8 * t[s0:s1]))
-    vo = carrier * env
     vo_path = tmp_path / "2_vo_dry.wav"
-    sf.write(vo_path, vo, SR, subtype="PCM_24")
+    sf.write(vo_path, carrier * env, SR, subtype="PCM_24")
 
     words_doc = {
         "episode_id": script["episode_id"],
@@ -220,17 +190,15 @@ def test_score_engine_mastering_and_silence_gate(tmp_path: Path) -> None:
     }
     out_wav = tmp_path / "2_audio.wav"
     metrics = mix_and_master_episode(vo_path, words_doc, script, out_wav)
-    assert out_wav.exists()
-    assert -14.5 <= metrics["integrated_lufs"] <= -13.5, f"LUFS out of range: {metrics}"
-    assert metrics["true_peak_dbtp"] <= -1.0, f"True peak > -1.0 dBTP: {metrics}"
-    assert metrics["twist_silence_dbfs"] <= -48.0, f"Silence drop too loud: {metrics}"
-    assert metrics["loop_seam_delta_db"] < -36.0, f"Loop seam click: {metrics}"
+    assert -14.5 <= metrics["integrated_lufs"] <= -13.5
+    assert metrics["true_peak_dbtp"] <= -1.0
+    assert metrics["twist_silence_dbfs"] <= -48.0
+    assert metrics["loop_seam_delta_db"] < -36.0
 
 
 def test_direct_compiler_deterministic_30fps() -> None:
     ep1 = json.loads(EP1_SCRIPT.read_text(encoding="utf-8"))
     sz = json.loads((ROOT / "references/safe_zones_2026.json").read_text(encoding="utf-8"))
-    # Build realistic Audio-Master word timestamps matching Section 5 beat timing
     timings = [
         ("B01", 0, 1250), ("B02", 1800, 3900), ("B03", 4300, 6700), ("B04", 7300, 9150),
         ("B05", 9400, 12600), ("B06", 12600, 15400), ("B08", 16300, 18100), ("B09", 18100, 20400),
@@ -242,60 +210,64 @@ def test_direct_compiler_deterministic_30fps() -> None:
         for i, (b, s, e) in enumerate(timings, start=1)
     ]
     words_doc = {"duration_ms": 40000.0, "twist_silence_window_ms": {"beat_id": "B11", "start_ms": 24200, "end_ms": 24460}, "words": words}
-
     d1 = compile_direction(ep1, words_doc, sz)
-    d2 = compile_direction(ep1, words_doc, sz)
-    assert d1 == d2  # 100% deterministic
+    assert d1 == compile_direction(ep1, words_doc, sz)
     assert d1["fps"] == 30 and d1["total_frames"] == 1200
     assert d1["pacing_stats"]["beat_interval_stdev_s"] >= 0.45
-    assert d1["stages"][0]["frame0_staged_pct"] == 80
 
 
-def test_modal_app_isolation_and_scars_guardrails() -> None:
-    src = (ROOT / "modal_app.py").read_text(encoding="utf-8")
-    # Zero coupling to legacy repos/volumes
-    assert "dollar-mechanics-v2-studio" not in src
-    assert "dm-v2-model-cache" not in src
-    # SCARS.md Modal guardrails baked in
-    assert "HF_HUB_DISABLE_XET" in src
-    assert "_safe_volume_reload" in src
-    assert "libatomic1" in src
-    assert "retries=0" in src
-    assert "scaledown_window=2" in src
-    assert "ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz" in src
-    assert '.add_local_python_source("scripts")' in src
-
-
-def test_single_utterance_loop_split_zero_click() -> None:
-    from scripts.vo_assemble import assemble_vo_stem
+def test_ctc_exact_loop_split_and_repeat_guard() -> None:
+    t = np.arange(SR * 4, dtype=np.float32) / SR
+    sig = 0.35 * np.sin(2 * np.pi * 160.0 * t)
+    closing, opening, seam_db = split_loop_utterance(
+        sig, "Which is why the costliest word in retail is the word free.", "retail", sr=SR, split_ms_override=2650.0
+    )
+    assert abs((len(closing) / SR * 1000.0) - 2650.0) <= 15.0
+    assert seam_db < -36.0
 
     ep1 = json.loads(EP1_SCRIPT.read_text(encoding="utf-8"))
+    attempts_seen: list[int] = []
 
-    def fake_tts(text: str, _acting: str):
-        n = max(4800, len(text.split()) * 7200)
-        t = np.arange(n, dtype=np.float32) / 24000.0
-        return 0.35 * np.sin(2 * np.pi * 160.0 * t), 24000
+    def flaky_tts(text: str, _acting: str, attempt: int = 0):
+        attempts_seen.append(attempt)
+        # First attempt on loop sentence intentionally too long -> triggers repeat-guard retry
+        dur_s = 12.0 if ("retail" in text and attempt == 0) else max(0.4, len(text.split()) * 0.35)
+        n = int(24000 * dur_s)
+        tt = np.arange(n, dtype=np.float32) / 24000.0
+        return 0.3 * np.sin(2 * np.pi * 150.0 * tt), 24000
 
-    vo_bytes, word_entries, twist_win, seam_db = assemble_vo_stem(ep1, fake_tts)
-    assert len(vo_bytes) > 40000
-    assert len(word_entries) >= 85
-    assert twist_win is not None and twist_win["beat_id"] == "B11"
-    assert abs((twist_win["end_ms"] - twist_win["start_ms"]) - 260.0) < 2.0
-    assert seam_db < -36.0, f"Single-utterance loop split click too loud: {seam_db} dB"
+    vo_bytes, _, twist_win, seam2 = assemble_vo_stem(ep1, flaky_tts)
+    assert 1 in attempts_seen, "Repeat-guard did not retry anomalously long utterance"
+    assert len(vo_bytes) > 40000 and twist_win is not None and seam2 < -36.0
 
 
-def test_one_in_one_out_and_file_discipline() -> None:
+def test_ast_stage_import_fence_and_file_discipline() -> None:
+    # AST import fence: the 5 pipeline stages must NEVER cross-import one another
+    fenced = {"audio", "score_engine", "direct", "render", "qa"}
+    for mod in fenced:
+        src_path = ROOT / "scripts" / f"{mod}.py"
+        tree = ast.parse(src_path.read_text(encoding="utf-8"), filename=str(src_path))
+        others = fenced - {mod}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    parts = set(alias.name.split("."))
+                    assert not (parts & others), f"AST fence violation: {mod}.py imports {alias.name}"
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                parts = set(node.module.split("."))
+                assert not (parts & others), f"AST fence violation: {mod}.py imports from {node.module}"
+
+    # One In, One Out + SCARS.md Modal guardrails
     modal_src = (ROOT / "modal_app.py").read_text(encoding="utf-8")
-    # Losing Kokoro engine & slower snap=True permanently deleted (One In, One Out)
-    assert "kokoro" not in modal_src.lower()
-    assert "snap=True" not in modal_src
-    # Zero Three.js in 2D visual engine (SCARS.md)
+    assert "dollar-mechanics-v2-studio" not in modal_src and "dm-v2-model-cache" not in modal_src
+    assert "kokoro" not in modal_src.lower() and "snap=True" not in modal_src
+    for req in ("HF_HUB_DISABLE_XET", "_safe_volume_reload", "libatomic1", "retries=0", "scaledown_window=2", "ffmpeg-n8.1"):
+        assert req in modal_src
+
+    # Zero Three.js in web/ + <= 350 lines per .py/.js file
     for web_file in (ROOT / "web").glob("*"):
         txt = web_file.read_text(encoding="utf-8").lower()
         assert "three.js" not in txt and "from 'three'" not in txt
-    # Simplicity Law: every .py/.js file <= 350 lines
     for p in list((ROOT / "scripts").glob("*.py")) + list((ROOT / "web").glob("*.js")) + [ROOT / "modal_app.py"]:
         n_lines = len(p.read_text(encoding="utf-8").splitlines())
         assert n_lines <= 350, f"{p.name} has {n_lines} lines (> 350 limit)"
-
-

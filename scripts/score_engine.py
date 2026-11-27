@@ -9,9 +9,10 @@ and authoritative FFmpeg ebur128=peak=true verification (-14.0 +/- 0.5 LUFS, <= 
 """
 from __future__ import annotations
 
+import argparse
+import json
 import math
-import re
-import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,8 @@ from typing import Any
 import numpy as np
 import soundfile as sf
 from scipy.signal import butter, fftconvolve, filtfilt, iirpeak, resample_poly
+
+from scripts.ffmpeg_metrics import measure_ebur128_ffmpeg
 
 ROOT = Path(__file__).resolve().parent.parent
 SR = 48000
@@ -200,32 +203,6 @@ def apply_hard_silence_gate(
     return out
 
 
-def measure_ebur128_ffmpeg(wav_path: Path, ffmpeg_bin: str = "ffmpeg") -> dict[str, float]:
-    """Authoritative ITU-R BS.1770-4 measurement via FFmpeg ebur128=peak=true."""
-    cmd = [
-        ffmpeg_bin,
-        "-hide_banner",
-        "-nostats",
-        "-i",
-        str(wav_path),
-        "-af",
-        "ebur128=peak=true",
-        "-f",
-        "null",
-        "-",
-    ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=True)
-    log = proc.stderr
-    m_i = re.findall(r"I:\s*(-?\d+(?:\.\d+)?)\s*LUFS", log)
-    m_lra = re.findall(r"LRA:\s*(-?\d+(?:\.\d+)?)\s*LU", log)
-    m_tp = re.findall(r"Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS", log)
-    return {
-        "integrated_lufs": float(m_i[-1]) if m_i else -70.0,
-        "lra_lu": float(m_lra[-1]) if m_lra else 0.0,
-        "true_peak_dbtp": float(m_tp[-1]) if m_tp else 0.0,
-    }
-
-
 def mix_and_master_episode(
     vo_dry_path: Path,
     words_doc: dict[str, Any],
@@ -335,3 +312,24 @@ def mix_and_master_episode(
     seam_delta = float(np.max(np.abs(mastered[0] - mastered[-1])))
     metrics["loop_seam_delta_db"] = round(20.0 * math.log10(max(seam_delta, 1e-6)), 2)
     return metrics
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Mix dry 2_vo_dry.wav + CC0 score + Foley -> 2_audio.wav ($0).")
+    parser.add_argument("script_path", type=Path)
+    args = parser.parse_args()
+    sp = args.script_path.resolve()
+    ep_dir = sp.parent
+    vo_path, words_path = ep_dir / "2_vo_dry.wav", ep_dir / "2_words.json"
+    if not vo_path.exists() or not words_path.exists():
+        raise FileNotFoundError(f"Missing {vo_path} or {words_path}; run audio.py first.")
+    script = json.loads(sp.read_text(encoding="utf-8"))
+    words_doc = json.loads(words_path.read_text(encoding="utf-8"))
+    metrics = mix_and_master_episode(vo_path, words_doc, script, ep_dir / "2_audio.wav")
+    print(json.dumps({"mode": "score_engine_local", "cost_usd": 0.0, "master_metrics": metrics}, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+

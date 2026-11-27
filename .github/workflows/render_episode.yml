@@ -1,4 +1,4 @@
-name: Render & 5-Gate QA Episode (Modal 4-CPU)
+name: Render & 5-Gate QA Episode (Modal T4/4-CPU)
 
 on:
   workflow_dispatch:
@@ -8,9 +8,9 @@ on:
         required: false
         default: "ep001_free_shipping_tax"
       reuse_audition_run_id:
-        description: "Optional Phase 0 GitHub Run ID to reuse Ryan 2_vo_dry.wav at $0 GPU cost"
+        description: "Optional prior GitHub Run ID to reuse 2_vo_dry.wav at $0 GPU (empty = fresh anti-repeat T4 synth)"
         required: false
-        default: "46027312027"
+        default: ""
       carousel:
         description: "Also render 6-slide 1080x1350 carousel"
         required: false
@@ -28,7 +28,7 @@ concurrency:
 jobs:
   render-and-qa:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - uses: actions/checkout@v4
@@ -43,10 +43,10 @@ jobs:
           sudo apt-get install -y -qq ffmpeg libsndfile1
           pip install -q pytest numpy scipy soundfile modal requests
 
-      - name: Run offline contract tests (fail-fast)
+      - name: Run offline contract, WCAG & AST import-fence tests (fail-fast)
         run: pytest tests/test_contracts.py -v
 
-      - name: Stage locked Ryan 2_vo_dry.wav + 2_words.json & remix locally at $0 GPU
+      - name: Stage 1A/1B Audio (Modal T4 Qwen3 Ryan + local $0 score_engine) & Stage 2 Direct
         env:
           GH_TOKEN: ${{ github.token }}
           EPISODE_ID: ${{ inputs.episode_id }}
@@ -59,28 +59,15 @@ jobs:
           if [ -n "$RUN_ID" ]; then
             mkdir -p /tmp/aud_reuse
             gh run download "$RUN_ID" -D /tmp/aud_reuse
-            cp "/tmp/aud_reuse/phase0-audition-${EPISODE_ID}/episodes/${EPISODE_ID}/phase0_audition/ryan_vo_dry.wav" "${EP_DIR}/2_vo_dry.wav"
-            python3 - <<'PY'
-          import hashlib, json, os
-          from pathlib import Path
-          ep = Path("episodes") / os.environ["EPISODE_ID"]
-          src = Path("/tmp/aud_reuse") / f"phase0-audition-{ep.name}" / ep / "phase0_audition" / "ryan_words.json"
-          words = json.loads(src.read_text())
-          words["$schema"] = "reel-maker/words-v1.json"
-          words["loop_seam_delta_db"] = -120.0
-          words["input_hashes"] = {
-              "script_sha256": hashlib.sha256((ep / "1_script.json").read_bytes()).hexdigest(),
-              "vo_dry_sha256": hashlib.sha256((ep / "2_vo_dry.wav").read_bytes()).hexdigest(),
-          }
-          (ep / "2_words.json").write_text(json.dumps(words, indent=2) + "\n")
-          PY
-            python3 -m scripts.audio "${EP_DIR}/1_script.json" --remix-only
+            cp "/tmp/aud_reuse/episode-render-${EPISODE_ID}/episodes/${EPISODE_ID}/2_vo_dry.wav" "${EP_DIR}/2_vo_dry.wav"
+            cp "/tmp/aud_reuse/episode-render-${EPISODE_ID}/episodes/${EPISODE_ID}/2_words.json" "${EP_DIR}/2_words.json"
           else
             python3 -m scripts.audio "${EP_DIR}/1_script.json" --gpu T4
           fi
+          python3 -m scripts.score_engine "${EP_DIR}/1_script.json"
           python3 -m scripts.direct "${EP_DIR}/1_script.json"
 
-      - name: Render 4_video.mp4 + 4_cover.png on Modal 4-CPU
+      - name: Stage 3 Render 4_video.mp4 + 4_cover.png on Modal 4-CPU
         env:
           MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
           MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
@@ -92,7 +79,7 @@ jobs:
           if [ "$CAROUSEL" = "true" ]; then CAROUSEL_FLAG="--carousel"; fi
           python3 -m scripts.render "episodes/${EPISODE_ID}/1_script.json" $CAROUSEL_FLAG
 
-      - name: Run All 5 Automated QA Gates on Modal 4-CPU (5_qa.json)
+      - name: Stage 4 Run All 5 Automated QA Gates on Modal 4-CPU (5_qa.json)
         id: qa_step
         continue-on-error: true
         env:
@@ -103,12 +90,13 @@ jobs:
           set -euo pipefail
           python3 -m scripts.qa "episodes/${EPISODE_ID}/1_script.json"
 
-      - name: Upload Episode Artifacts (4_video.mp4, 4_cover.png, 2_audio.wav, 5_qa.json)
+      - name: Upload Episode Artifacts (2_vo_dry.wav, 2_audio.wav, 4_video.mp4, 4_cover.png, 5_qa.json)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: episode-render-${{ inputs.episode_id }}
           path: |
+            episodes/${{ inputs.episode_id }}/2_vo_dry.wav
             episodes/${{ inputs.episode_id }}/2_audio.wav
             episodes/${{ inputs.episode_id }}/2_words.json
             episodes/${{ inputs.episode_id }}/3_direction.json

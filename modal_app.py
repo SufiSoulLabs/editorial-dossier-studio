@@ -126,15 +126,32 @@ def _run_qwen3_core(script: dict[str, Any], speakers: list[str]) -> dict[str, An
     results: dict[str, Any] = {}
     for spk in speakers:
         ts = time.perf_counter()
+        call_idx = [0]
 
-        def synth(text: str, acting: str):
+        def synth(text: str, acting: str, attempt: int = 0):
+            call_idx[0] += 1
+            seed = 202611 + call_idx[0] * 31 + attempt * 97
+            torch.manual_seed(seed)
+            if torch.cuda.is_available():
+                torch.cuda.manual_seed_all(seed)
             instruct = f"{persona} {acting}".strip()
             wavs, sr = model.generate_custom_voice(
                 text=text, language="English", speaker=spk, instruct=instruct
             )
             return np.asarray(wavs[0], dtype=np.float32), int(sr)
 
-        vo_bytes, word_entries, twist_win, seam_db = assemble_vo_stem(script, synth)
+        def find_split_ms(loop_48k: np.ndarray, sr: int, full_sent: str, split_word: str) -> float | None:
+            entries = [{"beat_id": "LOOP", "text": t.strip(".,?!'\"")} for t in full_sent.split() if t.strip(".,?!'\"")]
+            aligned, _ = align_wav2vec2_and_snap(loop_48k, sr, entries, device=device, cache_dir=f"{CACHE_MOUNT}/hf")
+            target = split_word.lower()
+            for i, w in enumerate(aligned[:-1]):
+                if target in w["display"].lower():
+                    mid = 0.5 * (float(w["end_ms"]) + float(aligned[i + 1]["start_ms"]))
+                    print(f"[reel-maker:loop_split] CTC-exact split after '{w['display']}' at {mid:.1f}ms", flush=True)
+                    return mid
+            return None
+
+        vo_bytes, word_entries, twist_win, seam_db = assemble_vo_stem(script, synth, find_split_ms=find_split_ms)
         arr, sr = sf.read(io.BytesIO(vo_bytes), dtype="float32")
         aligned_words, align_meta = align_wav2vec2_and_snap(
             arr, sr, word_entries, device=device, cache_dir=f"{CACHE_MOUNT}/hf"

@@ -25,12 +25,12 @@
     "eyebrow": "DOSSIER 000 // SMOKE TEST",
     "headline": "The 2% Fee Compounding Drag",
     "hero_stat": "2.0% -> -38%",
-    "world": "noir"
+    "world": "daylight"
   },
   "stages": [
     {
       "stage_id": "S1",
-      "world": "noir",
+      "world": "daylight",
       "archetype": "serrated_receipt",
       "eyebrow": "EXHIBIT A // ADVISORY FEE",
       "wit_label": "COMPOUNDING IN REVERSE",
@@ -64,7 +64,7 @@
     },
     {
       "stage_id": "S2",
-      "world": "editorial",
+      "world": "slate",
       "archetype": "ledger_diff",
       "eyebrow": "EXHIBIT B // 30-YEAR DRAG",
       "wit_label": "SILENT PARTNER",
@@ -99,7 +99,7 @@
     },
     {
       "stage_id": "S3",
-      "world": "noir",
+      "world": "daylight",
       "archetype": "dossier_stamp",
       "eyebrow": "EXHIBIT C // TAKEAWAY",
       "wit_label": "CHECK THE EXPENSE RATIO",

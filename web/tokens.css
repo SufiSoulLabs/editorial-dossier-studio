@@ -1,6 +1,6 @@
-/* reel-maker locked design tokens — Minimalist Analog-Noir Editorial
+/* reel-maker v2 locked design tokens — Bright Daylight Editorial + Deep Blueprint Slate
  * Single CSS SSOT shared by 4_video.mp4, 4_cover.png, and 4_carousel_*.png.
- * All fonts are bundled offline (SIL OFL 1.1) — zero runtime CDN calls.
+ * Luminous bright palette (all color pairs verified WCAG AA/AAA).
  */
 
 @font-face {
@@ -61,29 +61,29 @@
 }
 
 :root {
-  /* Noir World (Body/Caption AAA >= 7.0:1; #F3ECDC on #0B0F17 = 16.3:1) */
-  --noir-bg: #0B0F17;
-  --noir-surface: #111622;
-  --noir-ink: #F3ECDC;
-  --noir-ink-muted: #B9B2A3;
-  --noir-brass: #E6B85C;
-  --noir-loss: #FF523E;
-  --noir-gain: #2DD4BF;
-  --noir-rule: #2A3244;
+  /* Bright Daylight Ivory & Sunlit Paper (Primary 75% of episode + Cover) */
+  --day-bg: #F7F3EA;
+  --day-paper-bg: #EFE9DC;
+  --day-card: #FFFFFF;
+  --day-surface: #F2ECE0;
+  --day-ink: #161F30;          /* 14.90:1 AAA on #F7F3EA */
+  --day-ink-muted: #434E63;    /*  7.56:1 AAA on #F7F3EA */
+  --day-brass: #8C5E08;        /*  5.10:1 AA  on #F7F3EA */
+  --day-loss: #C62828;         /*  5.08:1 AA  on #F7F3EA */
+  --day-gain: #0B7A6E;         /*  4.71:1 AA  on #F7F3EA */
+  --day-rule: #D3CBB8;
 
-  /* Warm Editorial World (Body/Caption AAA >= 7.0:1; #111622 on #F3EFE6 = 15.8:1) */
-  --editorial-bg: #F3EFE6;
-  --editorial-surface: #EAE3D5;
-  --editorial-ink: #111622;
-  --editorial-ink-muted: #454A56;
-  /* Graphical accents/hairlines >= 3.0:1 (#94660D on #F3EFE6 = 4.39:1) */
-  --editorial-brass-ui: #94660D;
-  /* Small Editorial brass text rides ink pill (#E6B85C on #111622 = 9.8:1) */
-  --editorial-pill-bg: #111622;
-  --editorial-pill-brass: #E6B85C;
-  --editorial-loss: #BE2617;
-  --editorial-gain: #0D7A6F;
-  --editorial-rule: #C8C0B0;
+  /* Luminous Blueprint Slate (Twist Stage — zero flat black) */
+  --slate-bg: #1E2A42;
+  --slate-glow: #27344E;       /* Delta-RGB <= 12 from #1E2A42 -> 0px HUD spill */
+  --slate-card: #FAF7F0;       /* Floating white paper cards (15.42:1 AAA) */
+  --slate-panel: #25334F;
+  --slate-ink: #F8F5EE;        /* 13.16:1 AAA on #1E2A42 */
+  --slate-ink-muted: #B8C4D8;
+  --slate-brass: #F2C56B;      /*  8.86:1 AAA on #1E2A42 */
+  --slate-loss: #FF6B57;       /*  5.11:1 AA  on #1E2A42 */
+  --slate-gain: #38DFC9;       /*  8.58:1 AAA on #1E2A42 */
+  --slate-rule: #3A4B6C;
 
   /* Locked 2026 3-Lane Safe Geometry (1080x1920) */
   --canvas-w: 1080px;
@@ -109,9 +109,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-.editorial-brass-pill {
-  background-color: var(--editorial-pill-bg);
-  color: var(--editorial-pill-brass);
-  padding: 4px 10px;
-  border-radius: 2px;
+.ink-pill {
+  background-color: var(--slate-bg);
+  color: var(--slate-brass);
+  padding: 4px 11px;
+  border-radius: 3px;
 }

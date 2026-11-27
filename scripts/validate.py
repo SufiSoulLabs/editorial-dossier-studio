@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-ALLOWED_WORLDS = {"noir", "editorial"}
+ALLOWED_WORLDS = {"daylight", "paper", "slate"}
 ALLOWED_ARCHETYPES = {
     "serrated_receipt",
     "hairline_chart",

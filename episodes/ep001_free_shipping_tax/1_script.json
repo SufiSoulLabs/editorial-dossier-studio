@@ -24,12 +24,12 @@
     "eyebrow": "DOSSIER 014 // RETAIL ECONOMICS",
     "headline": "The $1,420 Free Shipping Lie",
     "hero_stat": "$0.00 -> $1,420",
-    "world": "noir"
+    "world": "daylight"
   },
   "stages": [
     {
       "stage_id": "S1",
-      "world": "noir",
+      "world": "daylight",
       "archetype": "serrated_receipt",
       "eyebrow": "EXHIBIT A // CHECKOUT SUMMARY",
       "wit_label": "CONVENIENCE TAX: COMPLIMENTARY",
@@ -85,7 +85,7 @@
     },
     {
       "stage_id": "S2",
-      "world": "editorial",
+      "world": "paper",
       "archetype": "hairline_chart",
       "eyebrow": "EXHIBIT B // THRESHOLD CREEP",
       "wit_label": "FIG 2. GRAVITY, FOR CART MINIMUMS.",
@@ -149,7 +149,7 @@
     },
     {
       "stage_id": "S3",
-      "world": "noir",
+      "world": "slate",
       "archetype": "ledger_diff",
       "eyebrow": "EXHIBIT C // ANNUAL HOUSEHOLD AUDIT",
       "wit_label": "PAID IN FULL (BY YOU)",
@@ -198,7 +198,7 @@
     },
     {
       "stage_id": "S4",
-      "world": "editorial",
+      "world": "daylight",
       "archetype": "scale_comparison",
       "eyebrow": "EXHIBIT D // CHECKOUT PROTOCOL",
       "wit_label": "REF: YOUR LAST TUESDAY",

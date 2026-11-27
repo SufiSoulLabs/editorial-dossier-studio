@@ -294,14 +294,18 @@ def run_all_5_gates(
         seam_db = round(20.0 * math.log10(max(seam_delta, 1e-6)), 2)
         cov_img = Image.open(cov_p).convert("RGB")
         crops_ok = {}
+        cov_cfg = script.get("cover", {})
+        hl_tokens = [t for t in re.findall(r"[a-z0-9]{4,}", str(cov_cfg.get("headline", "")).lower()) if t not in {"this", "that", "with", "from"}]
+        stat_tokens = [t for t in re.findall(r"[a-z0-9]{2,}", str(cov_cfg.get("hero_stat", "")).lower().replace(",", ""))]
         for crop_name, rect in safe_zones["ig_profile_crops"].items():
             cropped = cov_img.crop((rect["x"], rect["y"], rect["x"] + rect["width"], rect["y"] + rect["height"]))
             cp = tmp / f"cover_{crop_name}.png"
             cropped.save(cp)
             cres, _ = ocr(str(cp))
             joined = " ".join(item[1] for item in (cres or [])).lower()
-            has_stat = "1,420" in joined or "1420" in joined
-            has_hl = "shipping" in joined or "free" in joined
+            norm_joined = joined.replace(",", "").replace("o%", "0%")
+            has_stat = any(tok in norm_joined for tok in stat_tokens) if stat_tokens else True
+            has_hl = any(tok in norm_joined for tok in hl_tokens) if hl_tokens else True
             crops_ok[crop_name] = {"pass": bool(has_stat and has_hl), "ocr_text": joined}
 
         gate5 = {

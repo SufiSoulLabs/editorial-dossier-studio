@@ -107,9 +107,9 @@
     // Footer status
     ctx.strokeStyle = "rgba(22,31,48,0.24)"; ctx.setLineDash([5, 5]);
     ctx.beginPath(); ctx.moveTo(x + 22, y + 258); ctx.lineTo(x + w - 22, y + 258); ctx.stroke(); ctx.setLineDash([]);
-    ctx.textAlign = "left"; ctx.fillStyle = "#161F30"; ctx.font = '700 20px "IBM Plex Mono", monospace';
-    ctx.fillText(opts.footerLabel || "ORIGINAL FILE", x + 24, y + 300);
-    ctx.textAlign = "right"; ctx.fillStyle = "#C62828"; ctx.font = '700 26px "IBM Plex Mono", monospace';
+    ctx.textAlign = "left"; ctx.fillStyle = "#161F30"; ctx.font = '700 18px "IBM Plex Mono", monospace';
+    ctx.fillText(opts.footerLabel || "ORIGINAL", x + 24, y + 300);
+    ctx.textAlign = "right"; ctx.fillStyle = "#C62828"; ctx.font = '700 21px "IBM Plex Mono", monospace';
     ctx.fillText(opts.footerVal || "MODIFIED", x + w - 24, y + 300);
 
     // Archival barcode

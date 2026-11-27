@@ -104,7 +104,7 @@
       "beats": [
         {
           "beat_id": "B05",
-          "text": "In two-thousand, scientists proved recall unlocks a memory.",
+          "text": "In two-thousand, brain research proved that remembering unlocks a memory.",
           "acting": "Journalistic clarity, calm authority.",
           "emphasis_words": ["two-thousand", "unlocks"],
           "action": { "op": "draw_series", "target": "confidence_curve" },
@@ -171,7 +171,7 @@
       "beats": [
         {
           "beat_id": "B10",
-          "text": "Pull a childhood summer, mix today's mood, and save—",
+          "text": "Pull up a childhood summer, blend in today's mood, and save—",
           "acting": "Measured, tightening enumeration.",
           "emphasis_words": ["childhood", "today's", "save"],
           "action": { "op": "reveal_rows_sequential", "targets": ["step_pull", "step_mix", "step_save"] },

@@ -135,10 +135,11 @@
     }
     ctx.restore();
 
+    let colCp = 0;
     if (stRel < 6) A.drawDiagonalWipe(ctx, 0.5 + stRel / 12, "#EFE9DC", "#C62828");
     if (colIdx >= 0) {
-      const cp = A.clamp01((colRel - 10) / Math.max(12, stage.end_frame - stage.beats[colIdx].start_frame - 10));
-      A.drawSlateCurtain(ctx, cp);
+      colCp = A.clamp01((colRel - 10) / Math.max(12, stage.end_frame - stage.beats[colIdx].start_frame - 10));
+      A.drawSlateCurtain(ctx, colCp);
       ctx.save(); ctx.globalAlpha = 0.24 * A.clamp01(colRel / 8);
       M.drawArchivalCard(ctx, 476, 730, 0.85, { width: 340, height: 370, flipP: 1, footerVal: "RE-SAVING" });
       ctx.restore();
@@ -156,7 +157,7 @@
       : colIdx >= 0
         ? `<div class="hud-safe wit-banner dark" style="top:86px;opacity:${A.clamp01(colRel / 10).toFixed(2)};"><div class="wb-hl" style="color:#F8F5EE;font-size:64px;">Every recall opens a 6-hour edit window.</div></div>`
         : `<div class="hud-safe stat-pair" style="top:10px;"><div class="sp-box"><div class="sp-k tabular">SUBJECTIVE CONFIDENCE</div><div class="sp-n tabular" style="color:var(--day-brass);">${confV}%</div></div>${b6Idx >= 0 ? `<div class="sp-box hot"><div class="sp-k tabular">3-YEAR FACTUAL DRIFT</div><div class="sp-n tabular" style="color:var(--day-loss);">-${driftV}%</div></div>` : ""}</div>`;
-    return { worldOverride: colIdx >= 0 && colRel > 22 ? "slate" : null, cam, overlayHtml: html };
+    return { worldOverride: colIdx >= 0 && A.aeEase(colCp) > 0.65 ? "slate" : null, cam, overlayHtml: html };
   }
 
   function stageS3(ctx, stage, frame, dir) {

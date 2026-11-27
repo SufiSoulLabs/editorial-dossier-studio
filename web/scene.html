@@ -2,176 +2,143 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>reel-maker v3 Hybrid Illustrated Cinema</title>
+<meta name="viewport" content="width=1080, initial-scale=1" />
+<title>reel-maker v4 — True 2.5D After Effects Motion Graphics Compositor</title>
 <link rel="stylesheet" href="tokens.css" />
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--day-bg); -webkit-font-smoothing: antialiased; }
-  body.mode-carousel { width: 1080px; height: 1350px; }
-  #stage-root { position: relative; width: 100%; height: 100%; overflow: hidden; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--day-bg); }
+  body.mode-carousel { height: 1350px; }
 
-  /* Full-bleed 1080x1920 2.5D Parallax Art Plate Layer */
-  #plate-layer {
-    position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px);
-    z-index: 1; transform-origin: center center;
-  }
-  #bg-plate { width: 100%; height: 100%; object-fit: cover; display: block; }
-  #vignette {
-    position: absolute; inset: 0; z-index: 3; pointer-events: none;
-    background: radial-gradient(ellipse at 50% 48%, transparent 45%, rgba(22, 31, 48, 0.14) 100%);
-  }
-  .world-slate #vignette {
-    background: radial-gradient(ellipse at 50% 48%, transparent 38%, rgba(12, 18, 30, 0.42) 100%);
-  }
-  #focus-scrim { position: absolute; inset: 0; z-index: 4; pointer-events: none; background: rgba(247, 243, 234, 0.72); opacity: 0; }
-  .world-slate #focus-scrim { background: rgba(20, 30, 48, 0.72); }
+  #stage-root { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+  body.mode-carousel #stage-root { height: 1350px; }
+
+  #ae-canvas { position: absolute; inset: 0; width: 1080px; height: 1920px; z-index: 1; display: block; }
   #grain-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; image-rendering: pixelated; }
 
   /* Readable HUD-Safe Lanes (x in [64, 888] = 824px, y in [270, 1375], 24px gutters) */
-  .lane { position: absolute; left: 64px; width: 824px; z-index: 15; }
-  #lane-1 { top: 270px; height: 84px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; }
-  #lane-2 { top: 378px; height: 828px; }
+  .lane { position: absolute; left: 64px; width: 824px; z-index: 10; }
+  #lane-1 { top: 270px; height: 84px; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+  #lane-2 { top: 378px; height: 828px; position: absolute; }
   #lane-3 { top: 1230px; height: 145px; display: flex; align-items: center; justify-content: center; }
+  body.mode-carousel #lane-1 { top: 72px; }
+  body.mode-carousel #lane-2 { top: 180px; height: 860px; }
+  body.mode-carousel #lane-3 { top: 1064px; height: 140px; }
 
-  /* Minimal Sleek Lane 1 Chrome */
+  /* Minimal Top Chrome */
   .chrome-bar { display: flex; justify-content: space-between; align-items: center; }
   .chrome-eyebrow {
-    font-size: 17px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
-    background: var(--glass-slate); color: var(--slate-brass); padding: 6px 14px; border-radius: 4px;
-    box-shadow: var(--shadow-soft);
+    font-size: 19px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+    padding: 6px 14px; border-radius: 5px; background: var(--slate-bg); color: var(--slate-brass);
   }
-  .chrome-idx { font-size: 16px; font-weight: 700; color: var(--day-ink); background: var(--glass-light); padding: 5px 11px; border-radius: 4px; }
-  .chrome-bar.slate .chrome-idx { background: var(--glass-slate); color: var(--slate-ink); }
-  .progress-track { width: 100%; height: 4px; background: rgba(22, 31, 48, 0.18); border-radius: 2px; overflow: hidden; }
-  .world-slate .progress-track { background: rgba(248, 245, 238, 0.22); }
-  .progress-fill { height: 4px; background: var(--day-loss); border-radius: 2px; }
+  .chrome-bar.slate .chrome-eyebrow { background: rgba(242,197,107,0.16); color: var(--slate-brass); border: 1px solid rgba(242,197,107,0.4); }
+  .chrome-idx { font-size: 19px; font-weight: 700; padding: 5px 12px; border-radius: 5px; background: var(--glass-light); color: var(--day-ink); }
+  .chrome-bar.slate .chrome-idx { background: rgba(255,255,255,0.1); color: #F8F5EE; }
+  .progress-track { width: 100%; height: 4px; background: rgba(22,31,48,0.14); border-radius: 2px; overflow: hidden; }
+  .world-slate .progress-track { background: rgba(248,245,238,0.18); }
+  .progress-fill { height: 100%; background: var(--day-loss); }
   .world-slate .progress-fill { background: var(--slate-brass); }
 
-  /* Lane 2 Floating Cinema Overlays (Zero Heavy Dashboard Boxes!) */
-  .leader-svg { position: absolute; inset: 0; width: 824px; height: 828px; pointer-events: none; z-index: 12; }
-  .hero-cluster {
-    position: absolute; left: 12px; right: 12px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;
+  /* Track-Matte Clip Wrapper */
+  .tm-clip { overflow: hidden; }
+  .tm-head { position: absolute; left: 0; right: 0; text-align: center; }
+  .mega-serif { font-family: var(--font-display); font-size: 158px; line-height: 0.92; color: var(--day-ink); }
+
+  /* Stage 1 Overlays & B04 Kinetic Type Intercut */
+  .badge-strip { position: absolute; left: 0; right: 0; text-align: center; }
+  .pill-gain { display: inline-block; padding: 10px 24px; border-radius: 7px; background: var(--day-gain); color: #FFF; font-size: 22px; font-weight: 700; letter-spacing: 0.1em; box-shadow: var(--shadow-soft); }
+  .pill-dark { display: inline-block; padding: 10px 24px; border-radius: 7px; background: var(--slate-bg); color: var(--slate-brass); font-size: 21px; font-weight: 700; letter-spacing: 0.12em; }
+  .top-diff {
+    position: absolute; left: 16px; right: 16px; display: flex; align-items: center; justify-content: center; gap: 18px;
+    background: var(--glass-light); border: 2.5px solid var(--day-ink); border-radius: 12px; padding: 14px 22px; box-shadow: var(--shadow-float);
   }
-  .mega-serif {
-    font-family: var(--font-display); font-size: 158px; line-height: 0.9; color: var(--day-ink);
-    text-shadow: 0 8px 26px rgba(247, 243, 234, 0.9);
-  }
-  .hero-badge {
-    font-size: 28px; font-weight: 700; letter-spacing: 0.08em; padding: 11px 24px;
-    border-radius: 6px; box-shadow: var(--shadow-float);
-  }
-  .hero-badge.gain { background: var(--day-gain); color: #FFFFFF; }
-  .hi-ribbon {
-    font-size: 19px; font-weight: 700; letter-spacing: 0.1em; color: var(--day-ink);
-    background: linear-gradient(90deg, rgba(242,197,107,0.92), rgba(242,197,107,0.75));
-    padding: 8px 18px; border-radius: 4px; box-shadow: var(--shadow-soft);
+  .td-old { font-size: 40px; font-weight: 600; color: var(--day-ink-muted); text-decoration: line-through; text-decoration-color: var(--day-loss); text-decoration-thickness: 5px; }
+  .td-arr { font-size: 32px; color: var(--day-ink); font-weight: 700; }
+  .td-new { font-size: 56px; font-weight: 700; color: var(--day-loss); }
+  .td-tag { font-size: 16px; font-weight: 700; letter-spacing: 0.1em; background: var(--slate-bg); color: var(--slate-brass); padding: 6px 12px; border-radius: 5px; }
+
+  .kt-block { position: absolute; left: 14px; right: 14px; text-align: center; }
+  .kt-sm { font-family: var(--font-mono); font-size: 26px; font-weight: 700; letter-spacing: 0.14em; color: var(--slate-brass); margin-bottom: 14px; }
+  .kt-big { font-family: var(--font-display); font-size: 118px; line-height: 0.94; color: #FFFFFF; }
+  .kt-pill {
+    display: inline-block; margin-top: 26px; padding: 12px 26px; border-radius: 7px;
+    background: var(--day-loss); color: #FFFFFF; font-size: 26px; font-weight: 700; letter-spacing: 0.08em;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.4);
   }
 
-  .price-callout {
-    position: absolute; background: var(--glass-light); border: 2.5px solid var(--day-ink);
-    border-radius: 10px; padding: 18px 24px; box-shadow: var(--shadow-float);
-  }
-  .pc-k { font-size: 16px; font-weight: 700; letter-spacing: 0.1em; color: var(--day-ink-muted); margin-bottom: 6px; }
-  .pc-row { display: flex; align-items: baseline; gap: 14px; }
-  .pc-old { font-size: 40px; font-weight: 700; color: var(--day-ink-muted); text-decoration: line-through; text-decoration-color: var(--day-loss); text-decoration-thickness: 5px; }
-  .pc-arr { font-size: 36px; font-weight: 700; color: var(--day-ink); }
-  .pc-new { font-size: 62px; font-weight: 700; color: var(--day-loss); }
-
-  .delta-slam {
-    position: absolute; left: 42px; right: 42px; text-align: center;
-    background: var(--glass-light); border: 3.5px solid var(--day-loss); border-radius: 12px;
-    padding: 30px 28px; box-shadow: var(--shadow-float);
-  }
-  .ds-k { font-size: 20px; font-weight: 700; letter-spacing: 0.12em; color: var(--day-ink); }
-  .ds-v { font-size: 126px; font-weight: 700; color: var(--day-loss); line-height: 1.02; margin: 6px 0; }
-  .ds-sub { font-size: 21px; font-weight: 700; letter-spacing: 0.12em; color: var(--day-ink-muted); }
-
-  /* S2 Sky Chart Floating Cleanly Above Cardboard Boxes */
-  .sky-chart { position: absolute; left: 10px; right: 10px; top: 10px; }
-  .sc-stats { display: flex; gap: 16px; margin-bottom: 10px; }
-  .sc-stat {
-    flex: 1; background: var(--glass-light); border: 2px solid var(--day-rule);
-    border-radius: 10px; padding: 14px 20px; box-shadow: var(--shadow-soft);
-  }
-  .sc-stat.focus { border: 3px solid var(--day-loss); }
-  .sc-k { font-size: 15px; font-weight: 700; letter-spacing: 0.1em; color: var(--day-ink-muted); }
-  .sc-v { font-size: 64px; font-weight: 700; line-height: 1.05; margin-top: 2px; }
-  .sky-svg { width: 100%; height: 210px; display: block; background: rgba(252,249,242,0.72); border-radius: 10px; padding: 8px; }
-
-  .wit-callout {
-    position: absolute; background: var(--glass-light); border: 2.5px solid var(--day-ink);
-    border-radius: 10px; padding: 20px 26px; box-shadow: var(--shadow-float); max-width: 640px;
-  }
-  .wc-hl { font-family: var(--font-display); font-size: 64px; line-height: 1.0; color: var(--day-ink); }
-  .wc-sub { font-size: 17px; font-weight: 700; letter-spacing: 0.08em; color: var(--day-loss); margin-top: 8px; }
-
-  /* S3 Slate Twist: Elevated Physical Paper Slips & Explosive $1,420 Hero */
-  .slips-stack { position: absolute; left: 16px; right: 16px; display: flex; flex-direction: column; gap: 12px; }
-  .paper-slip {
-    background: var(--slate-card); color: var(--day-ink); padding: 18px 24px; border-radius: 6px;
-    display: flex; justify-content: space-between; align-items: baseline; box-shadow: var(--shadow-float);
-  }
-  .ps-lbl { font-size: 21px; font-weight: 700; letter-spacing: 0.04em; }
-  .ps-val { font-size: 36px; font-weight: 700; }
-  .vacuum-line { position: absolute; left: 24px; right: 24px; height: 4px; background: var(--slate-brass); box-shadow: 0 0 24px var(--slate-brass); }
-  .twist-cinema {
-    position: absolute; left: 16px; right: 16px; text-align: center;
-    background: var(--glass-slate); border: 3px solid var(--slate-brass); border-radius: 14px;
-    padding: 36px 28px; box-shadow: 0 28px 70px rgba(0, 0, 0, 0.45);
-  }
-  .tc-eyebrow { font-size: 19px; font-weight: 700; letter-spacing: 0.14em; color: var(--slate-brass); }
-  .tc-mega { font-size: 136px; font-weight: 700; color: #FFFFFF; line-height: 1.02; margin: 10px 0 18px; }
-  .tc-yr { font-size: 46px; color: var(--slate-ink-muted); }
-  .tc-stamp {
-    display: inline-block; padding: 10px 22px; border: 4px solid var(--slate-loss); color: var(--slate-loss);
-    font-size: 26px; font-weight: 700; letter-spacing: 0.12em; border-radius: 4px;
-  }
-  .tc-coda { margin-top: 18px; font-size: 19px; font-weight: 700; letter-spacing: 0.12em; color: var(--slate-brass); }
-
-  /* S4 Sunlit Balance Scale Pills & Pull Quote */
-  .scale-pills { position: absolute; left: 10px; right: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-  .sp-card {
-    background: var(--glass-light); border-radius: 12px; padding: 22px 22px; box-shadow: var(--shadow-float);
-    border: 2.5px solid var(--day-rule); text-align: center;
-  }
-  .sp-card.loss { border-color: var(--day-loss); }
-  .sp-card.gain { border-color: var(--day-gain); border-width: 3.5px; }
-  .sp-k { font-size: 16px; font-weight: 700; letter-spacing: 0.1em; color: var(--day-ink-muted); }
-  .sp-v { font-size: 62px; font-weight: 700; color: var(--day-ink); margin: 6px 0; }
-  .sp-card.gain .sp-v { color: var(--day-gain); }
-  .sp-sub { font-size: 18px; color: var(--day-ink-muted); }
-  .sp-badge { display: inline-block; margin-top: 4px; padding: 6px 14px; background: var(--day-gain); color: #FFFFFF; font-size: 20px; font-weight: 700; border-radius: 5px; }
-
-  .thesis-cinema {
+  /* Stage 2 Stat Cards & Wit Banner */
+  .stat-pair { position: absolute; left: 12px; right: 12px; display: flex; gap: 16px; }
+  .sp-box { flex: 1; background: var(--glass-light); border: 2px solid var(--day-rule); border-radius: 11px; padding: 14px 18px; box-shadow: var(--shadow-soft); }
+  .sp-box.hot { border-color: var(--day-loss); border-width: 3px; }
+  .sp-k { font-size: 15px; font-weight: 700; letter-spacing: 0.1em; color: var(--day-ink-muted); }
+  .sp-n { font-size: 58px; font-weight: 700; line-height: 1.05; margin-top: 2px; }
+  .wit-banner {
     position: absolute; left: 20px; right: 20px; text-align: center;
-    background: var(--glass-light); border-radius: 14px; padding: 40px 28px; box-shadow: var(--shadow-float);
+    background: var(--glass-light); border: 2.5px solid var(--day-ink); border-radius: 12px; padding: 20px 24px; box-shadow: var(--shadow-float);
   }
-  .th-line { font-family: var(--font-display); font-size: 92px; line-height: 1.04; color: var(--day-ink); }
-  .th-line.muted { color: var(--day-ink-muted); margin-top: 18px; }
-  .th-ul { display: inline-block; border-bottom: 6px solid var(--day-loss); padding-bottom: 6px; }
-  .th-ref { margin-top: 24px; font-size: 18px; font-weight: 700; letter-spacing: 0.12em; color: var(--day-ink-muted); }
+  .wit-banner.dark { background: rgba(23,34,54,0.92); border-color: var(--slate-brass); }
+  .wb-hl { font-family: var(--font-display); font-size: 70px; line-height: 1.0; color: var(--day-ink); }
+  .wb-sub { font-size: 18px; font-weight: 700; letter-spacing: 0.1em; color: var(--day-loss); margin-top: 8px; }
+
+  /* Stage 3 Invoice Slips & $1,420 Hero Slam */
+  .slips-wrap { position: absolute; left: 14px; right: 14px; display: flex; flex-direction: column; gap: 18px; }
+  .ae-slip {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--slate-card); color: var(--day-ink); padding: 22px 26px; border-radius: 7px;
+    font-size: 23px; font-weight: 700; box-shadow: 0 18px 40px rgba(0,0,0,0.42);
+  }
+  .vacuum-bar { position: absolute; left: 260px; right: 260px; height: 4px; background: var(--slate-brass); }
+  .slam-card {
+    position: relative; width: 100%; text-align: center;
+    background: rgba(20,30,48,0.94); border: 3px solid var(--slate-brass); border-radius: 14px;
+    padding: 34px 24px; box-shadow: 0 28px 70px rgba(0,0,0,0.5);
+  }
+  .sc-eye { font-size: 19px; font-weight: 700; letter-spacing: 0.14em; color: var(--slate-brass); }
+  .sc-num { font-size: 136px; font-weight: 700; color: #FFFFFF; line-height: 1.02; margin: 10px 0 18px; }
+  .sc-yr { font-size: 46px; color: var(--slate-ink-muted); }
+  .sc-stamp {
+    display: inline-block; padding: 10px 22px; border: 4.5px solid var(--slate-loss); color: var(--slate-loss);
+    font-size: 26px; font-weight: 700; letter-spacing: 0.12em; border-radius: 5px;
+  }
+  .yr-ticker {
+    margin: 22px auto 0; max-width: 560px; overflow: hidden; white-space: nowrap;
+    padding: 8px 0; border-top: 1px solid rgba(242,197,107,0.35); color: var(--slate-brass); font-size: 22px; font-weight: 700; letter-spacing: 0.12em;
+  }
+
+  /* Stage 4 Scale Comparison Cards & Thesis Wipe */
+  .scale-cards { position: absolute; left: 10px; right: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .sc-p { background: var(--glass-light); border-radius: 12px; padding: 20px 18px; text-align: center; box-shadow: var(--shadow-float); border: 2.5px solid var(--day-rule); }
+  .sc-p.loss { border-color: var(--day-loss); }
+  .sc-p.gain { border-color: var(--day-gain); border-width: 3.5px; }
+  .sp-v { font-size: 60px; font-weight: 700; color: var(--day-ink); margin: 4px 0; }
+  .sc-p.gain .sp-v { color: var(--day-gain); }
+  .sp-s { font-size: 18px; color: var(--day-ink-muted); }
+  .sp-b { display: inline-block; margin-top: 6px; padding: 6px 14px; background: var(--day-gain); color: #FFF; font-size: 20px; font-weight: 700; border-radius: 5px; }
+
+  .thesis-ae {
+    position: absolute; left: 20px; right: 20px; text-align: center;
+    background: var(--glass-light); border-radius: 14px; padding: 38px 28px; box-shadow: var(--shadow-float);
+  }
+  .th-l1 { font-family: var(--font-display); font-size: 96px; line-height: 1.0; color: var(--day-ink); }
+  .th-bar { height: 7px; background: var(--day-loss); margin: 12px auto 16px; border-radius: 3px; }
+  .th-l2 { font-family: var(--font-display); font-size: 88px; line-height: 1.0; color: var(--day-ink-muted); }
+  .th-sub { margin-top: 22px; font-size: 18px; font-weight: 700; letter-spacing: 0.12em; color: var(--day-ink-muted); }
 
   /* Centered 3-4 Word Kinetic Editorial Captions (Lane 3) */
   .cap-pill {
-    display: inline-block; max-width: 800px; text-align: center;
-    padding: 16px 26px; border-radius: 12px;
-    font-family: var(--font-editorial); font-size: 46px; font-weight: 700; line-height: 1.18;
-    box-shadow: var(--shadow-float);
+    display: inline-block; max-width: 800px; text-align: center; padding: 16px 26px; border-radius: 12px;
+    font-family: var(--font-editorial); font-size: 46px; font-weight: 700; line-height: 1.18; box-shadow: var(--shadow-float);
   }
-  .cap-pill.day { background: var(--glass-light); color: var(--day-ink); border: 1.5px solid rgba(22,31,48,0.12); }
-  .cap-pill.slate { background: var(--glass-slate); color: #FFFFFF; border: 1.5px solid rgba(242,197,107,0.35); }
+  .cap-pill.day { background: var(--glass-light); color: var(--day-ink); border: 1.5px solid rgba(22,31,48,0.14); }
+  .cap-pill.slate { background: var(--glass-slate); color: #FFFFFF; border: 1.5px solid rgba(242,197,107,0.38); }
   .cap-w { display: inline-block; margin: 0 4px; }
   .cap-pill.day .cap-w.active { color: var(--day-loss); }
   .cap-pill.slate .cap-w.active { color: var(--slate-brass); }
 
-  /* Full-Bleed Bright Swiss Cover (3:4 & 4:5 IG Safe) */
-  .cover-scrim {
-    position: absolute; inset: 0; z-index: 6;
-    background: linear-gradient(180deg, rgba(247,243,234,0.88) 0%, rgba(247,243,234,0.42) 55%, rgba(247,243,234,0.85) 100%);
-  }
+  /* Full-Bleed AE Swiss Cover (3:4 & 4:5 IG Safe) */
   .cover-wrap {
-    position: absolute; left: 74px; right: 74px; top: 360px; bottom: 520px;
-    display: flex; flex-direction: column; justify-content: flex-start; gap: 24px; z-index: 15;
+    position: absolute; left: 74px; right: 74px; top: 350px; bottom: 540px;
+    display: flex; flex-direction: column; justify-content: flex-start; gap: 22px; z-index: 15;
   }
   .cover-hl { font-family: var(--font-display); font-size: 112px; line-height: 0.94; color: var(--day-ink); }
   .cover-stat {
@@ -183,27 +150,26 @@
 </head>
 <body>
 <div id="stage-root" class="world-daylight">
-  <div id="plate-layer"><img id="bg-plate" alt="" /></div>
-  <div id="vignette"></div>
-  <div id="focus-scrim"></div>
+  <canvas id="ae-canvas" width="1080" height="1920"></canvas>
   <div id="lane-1" class="lane"></div>
   <div id="lane-2" class="lane"></div>
   <div id="lane-3" class="lane"></div>
   <div id="cover-layer" style="display:none;"></div>
   <canvas id="grain-canvas"></canvas>
 </div>
+<script src="ae_core.js"></script>
+<script src="ae_props_desk.js"></script>
+<script src="ae_props_mech.js"></script>
 <script src="grain.js"></script>
 <script src="kinetic_widgets.js"></script>
+<script src="stages_ab.js"></script>
 <script src="archetypes.js"></script>
 <script>
 (function () {
   "use strict";
   let DIR = null;
-
-  function plateUrl(name) {
-    const ep = DIR?.episode_id || "ep001_free_shipping_tax";
-    return `../assets/plates/${ep}/${name}`;
-  }
+  const canvas = document.getElementById("ae-canvas");
+  const ctx = canvas.getContext("2d");
 
   function findStageAndBeat(frame) {
     const stages = DIR.stages || [];
@@ -222,9 +188,6 @@
   window.renderFrame = function renderFrame(frameIdx) {
     if (!DIR) throw new Error("initDirection() required");
     const root = document.getElementById("stage-root");
-    const plateLayer = document.getElementById("plate-layer");
-    const bgImg = document.getElementById("bg-plate");
-    const focusScrim = document.getElementById("focus-scrim");
     const l1 = document.getElementById("lane-1"), l2 = document.getElementById("lane-2"), l3 = document.getElementById("lane-3");
     document.getElementById("cover-layer").style.display = "none";
     l1.style.display = "flex"; l2.style.display = "block"; l3.style.display = "flex";
@@ -233,23 +196,16 @@
     const isLoopLock = frameIdx >= total - 8;
     const { st, stIdx, bt } = isLoopLock ? { st: DIR.stages[0], stIdx: 0, bt: DIR.stages[0].beats[0] } : findStageAndBeat(frameIdx);
     const renderIdx = isLoopLock ? 0 : frameIdx;
-    const world = st.world || "daylight";
+
+    ctx.clearRect(0, 0, 1080, 1920);
+    const scene = window.renderAEStage(ctx, st, renderIdx, DIR);
+    const world = scene.worldOverride || st.world || "daylight";
+    const isSlate = world === "slate";
     root.className = `world-${world}`;
 
-    const scene = window.renderCinemaStage(st, renderIdx, DIR);
-    const desiredSrc = plateUrl(scene.plate);
-    if (bgImg.getAttribute("src") !== desiredSrc) bgImg.setAttribute("src", desiredSrc);
-
-    // 8-frame whip-pan entrance on stage transitions (S2, S3, S4)
-    const stageRel = Math.max(0, renderIdx - st.start_frame);
-    const whip = stIdx > 0 && stageRel < 8 ? (1 - window.KineticWidgets.easeOutCubic(stageRel / 8)) * 90 : 0;
-    const cam = scene.cam || { zoom: 1.04, panX: 0, panY: 0, blur: 0, tilt: 0 };
-    plateLayer.style.transform = `translate3d(${(cam.panX + whip).toFixed(1)}px, ${cam.panY.toFixed(1)}px, 0) scale(${cam.zoom.toFixed(4)}) rotate(${(cam.tilt || 0).toFixed(2)}deg)`;
-    focusScrim.style.opacity = Math.min(1, (cam.blur || 0) / 5.5).toFixed(2);
-
-    l1.innerHTML = window.KineticWidgets.renderMinimalChrome(st, stIdx, DIR.stages.length, renderIdx, total);
+    l1.innerHTML = window.KineticWidgets.renderMinimalChrome(st, stIdx, DIR.stages.length, renderIdx, total, isSlate);
     l2.innerHTML = scene.overlayHtml;
-    l3.innerHTML = isLoopLock ? "" : window.KineticWidgets.renderCenteredCaptions(bt, frameIdx, DIR.fps, world === "slate");
+    l3.innerHTML = isLoopLock ? "" : window.KineticWidgets.renderCenteredCaptions(bt, frameIdx, DIR.fps, isSlate);
     window.renderGrain(document.getElementById("grain-canvas"), renderIdx, world);
     return true;
   };
@@ -268,16 +224,14 @@
     if (!DIR) throw new Error("initDirection() required");
     const c = DIR.cover || {};
     document.getElementById("stage-root").className = "world-daylight";
-    document.getElementById("bg-plate").setAttribute("src", plateUrl("S1.webp"));
-    document.getElementById("plate-layer").style.transform = "scale(1.06)";
-    document.getElementById("focus-scrim").style.opacity = "0";
+    ctx.clearRect(0, 0, 1080, 1920);
+    window.renderAECoverScene(ctx, DIR);
     document.getElementById("lane-1").style.display = "none";
     document.getElementById("lane-2").style.display = "none";
     document.getElementById("lane-3").style.display = "none";
     const cl = document.getElementById("cover-layer");
     cl.style.display = "block";
     cl.innerHTML = `
-      <div class="cover-scrim"></div>
       <div class="cover-wrap">
         <div class="hud-safe chrome-eyebrow tabular" style="align-self:flex-start;">${c.eyebrow || "DOSSIER"}</div>
         <div class="hud-safe cover-hl">${c.headline || ""}</div>

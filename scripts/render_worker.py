@@ -79,22 +79,12 @@ async def render_all_assets_async(
             )
             context = await browser.new_context(viewport={"width": 1080, "height": 1920}, device_scale_factor=1)
             pages = []
-            ep_id = direction.get("episode_id", "ep001_free_shipping_tax")
-            plate_names = [f"S{i}.webp" for i in range(1, 5) if (repo_root / "assets/plates" / ep_id / f"S{i}.webp").exists()]
             for _ in range(num_tabs):
                 page = await context.new_page()
                 page.on("pageerror", lambda err: errors.append(f"pageerror: {err}"))
                 page.on("console", lambda msg: errors.append(f"console.error: {msg.text}") if msg.type == "error" else None)
                 await page.goto(url, wait_until="networkidle")
                 await page.evaluate("() => document.fonts.ready")
-                await page.evaluate(
-                    """async (urls) => {
-                        await Promise.all(urls.map(u => new Promise(res => {
-                            const im = new Image(); im.onload = res; im.onerror = res; im.src = u;
-                        })));
-                    }""",
-                    [f"../assets/plates/{ep_id}/{n}" for n in plate_names],
-                )
                 await page.evaluate("(d) => window.initDirection(d)", direction)
                 pages.append(page)
 

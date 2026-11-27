@@ -1,0 +1,226 @@
+/* v4 Articulated Desk Props — Swinging Tag, Ceramic Mug + Steam, Thermal Receipt (<= 260 lines). */
+(function () {
+  "use strict";
+  const AE = () => window.AECore;
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawPendulumTag(ctx, ax, ay, angleRad, scale = 1.0) {
+    ctx.save();
+    ctx.translate(ax, ay);
+    ctx.rotate(angleRad);
+    ctx.scale(scale, scale);
+
+    ctx.strokeStyle = "#8C5E08";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.moveTo(0, -140); ctx.lineTo(0, 14); ctx.stroke();
+
+    ctx.save();
+    ctx.shadowColor = "rgba(22,31,48,0.22)";
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 12;
+    ctx.fillStyle = "#0B7A6E";
+    ctx.beginPath();
+    ctx.moveTo(-110, 44); ctx.lineTo(-42, 0); ctx.lineTo(42, 0); ctx.lineTo(110, 44);
+    ctx.lineTo(110, 178); ctx.lineTo(-110, 178); ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = "#F2C56B";
+    ctx.beginPath(); ctx.arc(0, 26, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#F7F3EA";
+    ctx.beginPath(); ctx.arc(0, 26, 6.5, 0, Math.PI * 2); ctx.fill();
+
+    ctx.strokeStyle = "rgba(255,255,255,0.38)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 5]);
+    roundRect(ctx, -94, 52, 188, 110, 6);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.textAlign = "center";
+    ctx.font = '700 46px "IBM Plex Mono", monospace';
+    ctx.fillText("$0.00", 0, 114);
+    ctx.font = '600 17px "IBM Plex Mono", monospace';
+    ctx.fillStyle = "#D4F5EE";
+    ctx.fillText("2-DAY SHIPPING", 0, 146);
+    ctx.restore();
+  }
+
+  function drawCeramicMug(ctx, cx, cy, scale, tiltRad, frame) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(tiltRad);
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = "rgba(22,31,48,0.14)";
+    ctx.beginPath();
+    ctx.ellipse(24, 96, 98, 26, -0.06, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,255,255,0.58)";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    for (let i = 0; i < 3; i++) {
+      const sx = -26 + i * 26;
+      const ph = frame * 0.09 + i * 1.9;
+      ctx.beginPath();
+      ctx.moveTo(sx, -96);
+      ctx.bezierCurveTo(sx + Math.sin(ph) * 14, -126, sx - Math.cos(ph) * 14, -152, sx + Math.sin(ph + 1) * 10, -182);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.strokeStyle = "#B85537";
+    ctx.lineWidth = 20;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(72, 2, 42, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.stroke();
+    ctx.strokeStyle = "#DE8767";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(72, 2, 46, -Math.PI * 0.35, Math.PI * 0.25);
+    ctx.stroke();
+
+    const bodyG = ctx.createLinearGradient(-74, 0, 74, 0);
+    bodyG.addColorStop(0, "#A9482C"); bodyG.addColorStop(0.28, "#D57452");
+    bodyG.addColorStop(0.7, "#C25D3D"); bodyG.addColorStop(1, "#8D3B23");
+    ctx.fillStyle = bodyG;
+    roundRect(ctx, -74, -84, 148, 178, 22);
+    ctx.fill();
+
+    const baseG = ctx.createLinearGradient(-74, 0, 74, 0);
+    baseG.addColorStop(0, "#D9CEBC"); baseG.addColorStop(0.35, "#F6F0E4"); baseG.addColorStop(1, "#C5B8A3");
+    ctx.fillStyle = baseG;
+    ctx.beginPath();
+    ctx.moveTo(-74, 48); ctx.lineTo(74, 48); ctx.lineTo(74, 72);
+    ctx.arcTo(74, 94, 52, 94, 22); ctx.lineTo(-52, 94);
+    ctx.arcTo(-74, 94, -74, 72, 22); ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#E6977A";
+    ctx.beginPath(); ctx.ellipse(0, -82, 74, 20, 0, 0, Math.PI * 2); ctx.fill();
+    const inG = ctx.createRadialGradient(-10, -80, 6, 0, -80, 64);
+    inG.addColorStop(0, "#3D2118"); inG.addColorStop(1, "#6C3424");
+    ctx.fillStyle = inG;
+    ctx.beginPath(); ctx.ellipse(0, -81, 63, 14, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = "rgba(255,248,238,0.22)";
+    roundRect(ctx, -50, -52, 16, 86, 8);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawThermalReceipt(ctx, cx, topY, feedP, opts = {}) {
+    const t = AE().easeOutExpo(feedP);
+    const w = opts.width || 370;
+    const maxH = opts.height || 430;
+    const curH = Math.max(18, maxH * t);
+    const left = cx - w / 2;
+
+    ctx.save();
+    const slotG = ctx.createLinearGradient(left - 24, topY - 18, left - 24, topY + 14);
+    slotG.addColorStop(0, "#2B3A57"); slotG.addColorStop(0.5, "#161F30"); slotG.addColorStop(1, "#0E1420");
+    ctx.fillStyle = slotG;
+    roundRect(ctx, left - 24, topY - 18, w + 48, 30, 8); ctx.fill();
+    ctx.fillStyle = "#080C14";
+    roundRect(ctx, left - 8, topY - 2, w + 16, 8, 3); ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left - 30, topY + 4, w + 60, curH + 60);
+    ctx.clip();
+
+    ctx.save();
+    ctx.shadowColor = "rgba(22,31,48,0.18)";
+    ctx.shadowBlur = 28;
+    ctx.shadowOffsetY = 14;
+    ctx.fillStyle = "#FFFDFA";
+    ctx.beginPath();
+    ctx.moveTo(left, topY + 4); ctx.lineTo(left + w, topY + 4); ctx.lineTo(left + w, topY + curH);
+    const teeth = 16, tw = w / teeth;
+    for (let i = teeth - 1; i >= 0; i--) {
+      ctx.lineTo(left + i * tw + tw * 0.5, topY + curH - 10);
+      ctx.lineTo(left + i * tw, topY + curH);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = "rgba(22,31,48,0.12)";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(left, topY + 4, w, curH - 8);
+
+    const cy = topY + curH - maxH + 4;
+    ctx.fillStyle = "#161F30"; ctx.textAlign = "center";
+    ctx.font = '700 18px "IBM Plex Mono", monospace';
+    ctx.fillText("EVERYTHING STORE #409", cx, cy + 48);
+    ctx.font = '500 14px "IBM Plex Mono", monospace'; ctx.fillStyle = "#5A6578";
+    ctx.fillText("ORDER AUDIT // VERIFIED", cx, cy + 72);
+
+    ctx.strokeStyle = "#D3CBB8"; ctx.setLineDash([6, 5]);
+    ctx.beginPath(); ctx.moveTo(left + 22, cy + 94); ctx.lineTo(left + w - 22, cy + 94); ctx.stroke();
+    ctx.setLineDash([]);
+
+    if ((opts.hiP || 0) > 0.01) {
+      AE().drawHighlighter(ctx, left + 18, cy + 196, w - 36, 44, opts.hiP, "rgba(11,122,110,0.18)");
+    }
+
+    const mugVal = opts.mugPrice || "$14.00";
+    const flipP = opts.flipP || 0;
+    ctx.textAlign = "left"; ctx.font = '600 19px "IBM Plex Mono", monospace'; ctx.fillStyle = "#161F30";
+    ctx.fillText("CERAMIC MUG", left + 26, cy + 150);
+    ctx.textAlign = "right"; ctx.font = '700 26px "IBM Plex Mono", monospace';
+    ctx.fillStyle = flipP > 0.15 ? "#C62828" : "#161F30";
+    ctx.fillText(mugVal, left + w - 26, cy + 152);
+
+    if (flipP > 0.02 && flipP < 0.7) {
+      const sp = AE().clamp01(flipP / 0.45);
+      ctx.strokeStyle = "#C62828"; ctx.lineWidth = 4.5; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(left + w - 132, cy + 152); ctx.lineTo(left + w - 132 + 112 * sp, cy + 132); ctx.stroke();
+    }
+    if (flipP > 0.35) {
+      AE().drawMarkerCircle(ctx, left + w - 76, cy + 143, 66, 26, (flipP - 0.35) / 0.65, "#C62828");
+    }
+
+    ctx.textAlign = "left"; ctx.font = '600 19px "IBM Plex Mono", monospace'; ctx.fillStyle = "#0B7A6E";
+    ctx.fillText("2-DAY SHIPPING", left + 26, cy + 225);
+    ctx.textAlign = "right"; ctx.font = '700 26px "IBM Plex Mono", monospace';
+    ctx.fillText("$0.00", left + w - 26, cy + 227);
+
+    ctx.strokeStyle = "#D3CBB8"; ctx.setLineDash([6, 5]);
+    ctx.beginPath(); ctx.moveTo(left + 22, cy + 268); ctx.lineTo(left + w - 22, cy + 268); ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.textAlign = "left"; ctx.font = '700 19px "IBM Plex Mono", monospace'; ctx.fillStyle = "#161F30";
+    ctx.fillText(opts.footerLabel || "CHECKOUT TOTAL", left + 26, cy + 318);
+    ctx.textAlign = "right"; ctx.font = '700 30px "IBM Plex Mono", monospace';
+    ctx.fillStyle = flipP > 0.2 ? "#C62828" : "#161F30";
+    ctx.fillText(opts.footerVal || mugVal, left + w - 26, cy + 320);
+
+    ctx.fillStyle = "#161F30";
+    for (let i = 0; i < 34; i++) {
+      const bw = AE().hash(i * 17 + 5) > 0.5 ? 4 : 2;
+      ctx.fillRect(left + 44 + i * 8.2, cy + 350, bw, 38);
+    }
+    ctx.restore();
+  }
+
+  window.AEProps = Object.assign(window.AEProps || {}, {
+    roundRect,
+    drawPendulumTag,
+    drawCeramicMug,
+    drawThermalReceipt,
+  });
+})();

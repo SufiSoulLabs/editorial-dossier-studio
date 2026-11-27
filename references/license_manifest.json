@@ -255,34 +255,6 @@
       "spdx": "CC0-1.0",
       "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
       "sha256": "bdd653d0c5932515fd0d8b1c3dd787f960b2dc8f2dc75884b9bb16af567ce120"
-    },
-    {
-      "path": "assets/plates/ep001_free_shipping_tax/S1.webp",
-      "category": "editorial_art_plate",
-      "spdx": "CC0-1.0",
-      "source": "reel-maker original bespoke editorial art plate",
-      "sha256": "0bd18d872d683eda3a5288e50018007a1bfbc6e846658993345be4d3be3d8b7c"
-    },
-    {
-      "path": "assets/plates/ep001_free_shipping_tax/S2.webp",
-      "category": "editorial_art_plate",
-      "spdx": "CC0-1.0",
-      "source": "reel-maker original bespoke editorial art plate",
-      "sha256": "c1fd612381af8fdc02707ed18c911c21c2e7466877e26bcf3e0b4007a78f2d73"
-    },
-    {
-      "path": "assets/plates/ep001_free_shipping_tax/S3.webp",
-      "category": "editorial_art_plate",
-      "spdx": "CC0-1.0",
-      "source": "reel-maker original bespoke editorial art plate",
-      "sha256": "69b6cc41c772824d6084e257122cee769c39f572ce2af0c8f11c928b83d3cbda"
-    },
-    {
-      "path": "assets/plates/ep001_free_shipping_tax/S4.webp",
-      "category": "editorial_art_plate",
-      "spdx": "CC0-1.0",
-      "source": "reel-maker original bespoke editorial art plate",
-      "sha256": "b8d770057ebf94486d45f6d85224020164b6151c496d8857d590b0be82473a9c"
     }
   ]
 }

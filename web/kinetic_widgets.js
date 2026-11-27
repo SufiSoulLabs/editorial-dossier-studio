@@ -1,29 +1,18 @@
-/* Hybrid Illustrated Cinema Motion & Caption Primitives (strictly deterministic, <= 190 lines).
- * Unified Vox-disciplined easing, 2.5D camera parallax math, animated curved SVG leader arrows,
- * rolling tabular odometers, and centered 3-4 word kinetic editorial captions.
+/* v4 After Effects Motion Chrome & Track-Matte Kinetic Captions (<= 140 lines).
+ * Minimal top dossier progress bar + 3-4 word kinetic captions with baseline track-matte
+ * slide-up per chunk and active-word scale pop at -33ms anticipation.
  */
 (function () {
   "use strict";
 
   const clamp01 = (x) => Math.max(0, Math.min(1, x));
   const easeOutCubic = (x) => 1 - Math.pow(1 - clamp01(x), 3);
-  const easeInOut = (x) => {
-    const t = clamp01(x);
-    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  };
 
   function esc(str) {
     return String(str ?? "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;");
-  }
-
-  function spring(t, durFrames) {
-    const p = clamp01(t / Math.max(1, durFrames));
-    if (p >= 1) return 1;
-    const zeta = 0.72, wn = 9.8, wd = wn * Math.sqrt(1 - zeta * zeta);
-    return 1 - Math.exp(-zeta * wn * p) * (Math.cos(wd * p) + (zeta / Math.sqrt(1 - zeta * zeta)) * Math.sin(wd * p));
   }
 
   function beatState(stage, frame) {
@@ -49,27 +38,8 @@
     return val.toFixed(1);
   }
 
-  function renderCurvedArrow(x1, y1, cx, cy, x2, y2, progress, color) {
-    const p = easeOutCubic(progress);
-    if (p <= 0.02) return "";
-    const len = 520;
-    const ang = Math.atan2(y2 - cy, x2 - cx);
-    const ah = 16;
-    const a1x = x2 - ah * Math.cos(ang - 0.52);
-    const a1y = y2 - ah * Math.sin(ang - 0.52);
-    const a2x = x2 - ah * Math.cos(ang + 0.52);
-    const a2y = y2 - ah * Math.sin(ang + 0.52);
-    return `
-      <svg class="leader-svg" viewBox="0 0 824 828" preserveAspectRatio="none">
-        <path d="M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}" fill="none" stroke="${color}" stroke-width="5"
-              stroke-linecap="round" stroke-dasharray="${len}" stroke-dashoffset="${((1 - p) * len).toFixed(1)}"/>
-        ${p > 0.82 ? `<polygon points="${x2},${y2} ${a1x.toFixed(1)},${a1y.toFixed(1)} ${a2x.toFixed(1)},${a2y.toFixed(1)}" fill="${color}"/>` : ""}
-      </svg>`;
-  }
-
-  function renderMinimalChrome(stage, stIdx, totalStages, frameIdx, totalFrames) {
+  function renderMinimalChrome(stage, stIdx, totalStages, frameIdx, totalFrames, isSlate) {
     const pct = Math.min(100, Math.max(0, (frameIdx / Math.max(1, totalFrames - 1)) * 100));
-    const isSlate = stage.world === "slate";
     return `
       <div class="hud-safe chrome-bar ${isSlate ? "slate" : "day"}">
         <span class="chrome-eyebrow tabular">${esc(stage.eyebrow)}</span>
@@ -85,7 +55,6 @@
     let cur = 0;
     for (let i = 0; i < words.length; i++) if (ms >= words[i].start_ms - 33) cur = i;
 
-    // Smart 3-4 word kinetic chunks (zero 1-word orphans, zero 8-word clunky paragraphs)
     let chunks = [];
     const n = words.length;
     if (n <= 4) {
@@ -100,9 +69,13 @@
     }
     const [s0, s1] = chunks.find(([a, b]) => cur >= a && cur < b) || chunks[chunks.length - 1];
     const slice = words.slice(s0, s1);
+    const chunkStartMs = (slice[0]?.start_ms || 0) - 33;
+    const chunkRelF = Math.max(0, ((ms - chunkStartMs) / 1000.0) * 30.0);
+    const slideY = (1 - easeOutCubic(chunkRelF / 5)) * 22;
+
     const activeW = words[cur] || slice[0];
-    const popRel = Math.max(0, (ms - (activeW.start_ms - 33)) / 1000.0 * 30.0);
-    const popScale = 1.0 + 0.055 * (1 - clamp01(popRel / 6));
+    const popRel = Math.max(0, ((ms - (activeW.start_ms - 33)) / 1000.0) * 30.0);
+    const popScale = 1.0 + 0.08 * (1 - clamp01(popRel / 5));
 
     const spans = slice
       .map((w, i) => {
@@ -111,19 +84,16 @@
         return `<span class="cap-w${isAct ? " active" : ""}" ${st}>${esc(w.display)}</span>`;
       })
       .join(" ");
-    return `<div class="hud-safe cap-pill ${isSlate ? "slate" : "day"}">${spans}</div>`;
+    return `<div class="hud-safe tm-clip"><div class="cap-pill ${isSlate ? "slate" : "day"}" style="transform:translateY(${slideY.toFixed(1)}px);">${spans}</div></div>`;
   }
 
   window.KineticWidgets = {
     clamp01,
     easeOutCubic,
-    easeInOut,
     esc,
-    spring,
     beatState,
     hasOp,
     animateNumber,
-    renderCurvedArrow,
     renderMinimalChrome,
     renderCenteredCaptions,
   };

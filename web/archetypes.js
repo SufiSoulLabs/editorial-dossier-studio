@@ -1,140 +1,14 @@
-/* Hybrid Illustrated Cinema Stage Directors (4 bespoke full-bleed art scenes + fallbacks, <= 320 lines).
- * Every stage returns { plate, cam, overlayHtml } so scene.html drives full-bleed 2.5D parallax,
- * macro punch-ins onto physical art subjects, depth-of-field blur, and whip-pan transitions
- * while keeping 100% of readable .hud-safe elements strictly inside x in [64, 888], y in [270, 1375].
- */
+/* v4 AE Stage Choreographers C & D + Cover & Router (<= 200 lines). */
 (function () {
   "use strict";
+  const AE = () => window.AECore;
+  const P = () => window.AEProps;
   const KW = () => window.KineticWidgets;
 
-  function stageS1MugDesk(stage, frame) {
-    const W = KW();
-    const { activeIdx, rel } = W.beatState(stage, frame);
-    const stampIdx = W.hasOp(stage, activeIdx, "stamp_reveal");
-    const hiIdx = W.hasOp(stage, activeIdx, "highlight_row");
-    const flipIdx = W.hasOp(stage, activeIdx, "strike_and_flip");
-    const dimIdx = W.hasOp(stage, activeIdx, "dim_except_delta");
-
-    const stampP = stampIdx >= 0 ? W.spring(frame - stage.beats[stampIdx].start_frame, 10) : 1;
-    const hiP = hiIdx >= 0 ? W.clamp01((frame - stage.beats[hiIdx].start_frame) / 14) : 0;
-    const flipRel = flipIdx >= 0 ? frame - stage.beats[flipIdx].start_frame : 0;
-    const flipP = flipIdx >= 0 ? W.clamp01(flipRel / 18) : 0;
-    const dimP = dimIdx >= 0 ? W.spring(frame - stage.beats[dimIdx].start_frame, 10) : 0;
-
-    // Dynamic 2.5D Camera Grammar across B01 -> B04 (pattern interrupt every ~2.5s)
-    let zoom = 1.07 - 0.04 * W.easeOutCubic(frame / 45);
-    let panX = 0, panY = 0, blur = 0, tilt = 0;
-    if (hiIdx >= 0 && flipIdx < 0) {
-      const p = W.easeInOut(rel / 60);
-      zoom = 1.03 + 0.05 * p; panX = -16 * p; panY = 10 * p;
-    } else if (flipIdx >= 0 && dimIdx < 0) {
-      // Macro punch-in directly onto the terracotta ceramic mug!
-      const p = W.easeOutCubic(flipRel / 24);
-      zoom = 1.08 + 0.22 * p; panX = -58 * p; panY = -12 * p; tilt = -0.8 * p;
-    } else if (dimIdx >= 0) {
-      zoom = 1.18 - 0.08 * dimP; panX = -24; panY = 0; blur = 3.5 * dimP;
-    }
-
-    const livePrice = flipIdx >= 0 ? W.animateNumber(14.0, 19.5, flipP, "usd_cents") : "$14.00";
-    let html = "";
-    if (flipIdx < 0) {
-      // B01 & B02: Explosive Frame-0 silent-scroll stopper over sunlit upper desk
-      html = `
-        <div class="hud-safe hero-cluster" style="top:18px;transform:scale(${(0.94 + 0.06 * stampP).toFixed(3)});">
-          <div class="mega-serif">“FREE”</div>
-          <div class="hero-badge gain tabular">2-DAY SHIPPING · $0.00</div>
-          ${hiIdx >= 0 ? `<div class="hi-ribbon tabular" style="opacity:${hiP.toFixed(2)};transform:translateY(${((1 - hiP) * 10).toFixed(1)}px);">CONVENIENCE TAX: COMPLIMENTARY</div>` : ""}
-        </div>`;
-    } else if (dimIdx < 0) {
-      // B03: Giant price tag with curved crimson SVG arrow pointing right at the ceramic mug!
-      html = `
-        <div class="hud-safe price-callout" style="top:28px;left:24px;transform:scale(${(0.9 + 0.1 * W.spring(flipRel, 10)).toFixed(3)});">
-          <div class="pc-k tabular">SAME CERAMIC MUG</div>
-          <div class="pc-row">
-            <span class="pc-old tabular">$14.00</span>
-            <span class="pc-arr">→</span>
-            <span class="pc-new tabular">${livePrice}</span>
-          </div>
-        </div>
-        ${W.renderCurvedArrow(360, 185, 515, 215, 575, 365, flipP, "#C62828")}`;
-    } else {
-      // B04: Punchy hidden-delta reveal right before whip-pan transition
-      html = `
-        <div class="hud-safe delta-slam" style="top:190px;transform:scale(${(0.88 + 0.12 * dimP).toFixed(3)});opacity:${dimP.toFixed(2)};">
-          <div class="ds-k tabular">YOU DIDN'T SKIP SHIPPING</div>
-          <div class="ds-v tabular">+$5.50</div>
-          <div class="ds-sub tabular">EMBEDDED IN THE MUG</div>
-        </div>`;
-    }
-    return { plate: "S1.webp", cam: { zoom, panX, panY, blur, tilt }, overlayHtml: html };
-  }
-
-  function stageS2CardboardTower(stage, frame) {
-    const W = KW();
-    const { activeIdx, rel } = W.beatState(stage, frame);
-    const draw0 = W.hasOp(stage, activeIdx, "draw_series");
-    const draw1 = activeIdx >= 1 ? 1 : -1;
-    const retIdx = W.hasOp(stage, activeIdx, "reticle_lock");
-    const noteIdx = W.hasOp(stage, activeIdx, "type_footnote");
-    const colIdx = W.hasOp(stage, activeIdx, "collapse_to_rules");
-
-    const p0 = draw0 >= 0 ? W.clamp01((frame - stage.beats[draw0].start_frame) / 28) : 0;
-    const p1 = draw1 >= 0 ? W.clamp01((frame - stage.beats[draw1].start_frame) / 28) : 0;
-    const retP = retIdx >= 0 ? W.spring(frame - stage.beats[retIdx].start_frame, 10) : 0;
-    const noteP = noteIdx >= 0 ? W.clamp01((frame - stage.beats[noteIdx].start_frame) / 18) : 0;
-
-    // Camera choreography across the sunlit cardboard tower
-    let zoom = 1.04 + 0.06 * W.easeInOut(p0);
-    let panX = 0, panY = 26 - 24 * p0, blur = 0, tilt = 0;
-    if (retIdx >= 0 && noteIdx < 0) {
-      zoom = 1.14; panY = 8;
-    } else if (noteIdx >= 0) {
-      // Punch down onto the brown cardboard boxes for the deadpan joke!
-      zoom = 1.24; panX = -20 * noteP; panY = -55 * noteP; tilt = 0.7 * noteP;
-    }
-    if (colIdx >= 0) {
-      const cp = W.clamp01((frame - stage.beats[colIdx].start_frame) / 18);
-      zoom = 1.24 + 0.16 * cp; blur = 4 * cp;
-    }
-
-    const len = 620;
-    const pct0 = W.animateNumber(0, 40, p0, "pct0");
-    const pct1 = W.animateNumber(0, 19.4, p1, "pct1");
-
-    const html =
-      noteIdx >= 0
-        ? `
-          <div class="hud-safe wit-callout" style="top:42px;left:36px;opacity:${noteP.toFixed(2)};transform:translateY(${((1 - noteP) * 14).toFixed(1)}px);">
-            <div class="wc-hl">Not exotic cardboard.</div>
-            <div class="wc-sub tabular">FIG 2. GRAVITY, FOR CART MINIMUMS.</div>
-          </div>
-          ${W.renderCurvedArrow(320, 195, 480, 235, 515, 365, noteP, "#C62828")}`
-        : `
-          <div class="hud-safe sky-chart">
-            <div class="sc-stats">
-              <div class="sc-stat">
-                <div class="sc-k tabular">FREE-SHIP MINIMUM</div>
-                <div class="sc-v tabular" style="color:var(--day-brass);">${pct0}</div>
-              </div>
-              ${draw1 >= 0 ? `<div class="sc-stat focus" style="transform:scale(${(1 + 0.08 * retP).toFixed(3)});"><div class="sc-k tabular">STAPLE PRICES</div><div class="sc-v tabular" style="color:var(--day-loss);">${pct1}</div></div>` : ""}
-            </div>
-            <svg class="sky-svg" viewBox="0 0 740 210">
-              <line x1="20" y1="185" x2="720" y2="185" stroke="rgba(22,31,48,0.28)" stroke-width="2" stroke-dasharray="6 6"/>
-              <path d="M 40 175 L 260 142 L 480 112 L 690 78" fill="none" stroke="#8C5E08" stroke-width="5.5" stroke-linecap="round"
-                    stroke-dasharray="${len}" stroke-dashoffset="${((1 - p0) * len).toFixed(1)}"/>
-              ${draw1 >= 0 ? `<path d="M 40 155 L 260 114 L 480 68 L 690 22" fill="none" stroke="#C62828" stroke-width="6" stroke-linecap="round" stroke-dasharray="${len}" stroke-dashoffset="${((1 - p1) * len).toFixed(1)}"/>` : ""}
-              ${p0 > 0.85 ? `<circle cx="690" cy="78" r="8" fill="#8C5E08"/><text x="680" y="108" fill="#161F30" font-family="IBM Plex Mono" font-size="20" font-weight="700" text-anchor="end">$25 → $35</text>` : ""}
-              ${p1 > 0.85 ? `<circle cx="690" cy="22" r="9" fill="#C62828"/>` : ""}
-            </svg>
-          </div>`;
-    return { plate: "S2.webp", cam: { zoom, panX, panY, blur, tilt }, overlayHtml: html };
-  }
-
-  function stageS3SlateAudit(stage, frame, dir) {
-    const W = KW();
+  function stageS3(ctx, stage, frame, dir) {
+    const A = AE(), Pr = P(), W = KW();
     const { activeIdx } = W.beatState(stage, frame);
-    const pay = stage.payload || {};
-    const rows = pay.rows || [];
+    const rows = stage.payload?.rows || [];
     const seqIdx = W.hasOp(stage, activeIdx, "reveal_rows_sequential");
     const heroIdx = W.hasOp(stage, activeIdx, "hero_lock_and_stamp");
     const glowIdx = W.hasOp(stage, activeIdx, "glow_pin");
@@ -142,90 +16,161 @@
     const tw = dir.twist_silence_window_ms;
     const ms = (frame / 30.0) * 1000.0;
     const inVacuum = tw && ms >= tw.start_ms && ms <= tw.end_ms;
-
     const seqRel = seqIdx >= 0 ? Math.max(0, frame - stage.beats[seqIdx].start_frame) : 0;
     const seqDur = seqIdx >= 0 ? Math.max(24, stage.beats[seqIdx].end_frame - stage.beats[seqIdx].start_frame) : 80;
     const heroRel = heroIdx >= 0 ? Math.max(0, frame - stage.beats[heroIdx].start_frame) : 0;
-    const heroP = heroIdx >= 0 ? W.spring(heroRel, 10) : 0;
 
-    // Dramatic camera push + damped 6px stamp recoil on $1,420 twist!
-    const recoilY = heroIdx >= 0 && heroRel < 12 ? Math.sin(heroRel * 1.5) * (1 - heroRel / 12) * 7 : 0;
-    const zoom = heroIdx >= 0 ? 1.15 + 0.04 * W.easeOutCubic(heroRel / 35) : 1.02 + 0.10 * W.clamp01(seqRel / seqDur);
-    const blur = heroIdx >= 0 ? 4.5 * heroP : inVacuum ? 2.5 : 0;
+    const cam = A.computeCamera(frame, {
+      zoom: heroIdx >= 0 ? 1.0 + 0.04 * A.easeOutExpo(heroRel / 25) : 1.0 + 0.05 * A.clamp01(seqRel / seqDur),
+      shakeRel: heroIdx >= 0 ? heroRel : 99,
+      shakeAmp: heroIdx >= 0 ? 12 : 0,
+      rgbSplit: heroIdx >= 0 ? 9 : 0,
+    });
 
-    const rots = [-1.4, 1.1, -0.7];
-    const slips = rows
-      .map((r, i) => {
-        const thresh = Math.floor((i / Math.max(1, rows.length)) * seqDur * 0.65);
-        const vis = seqIdx >= 0 && seqRel >= thresh;
-        const p = vis ? W.spring(seqRel - thresh, 9) : 0;
-        const col = r.accent === "loss" ? "var(--day-loss)" : "var(--day-ink)";
-        return `
-          <div class="paper-slip" style="opacity:${p.toFixed(2)};transform:translateY(${((1 - p) * -22).toFixed(1)}px) rotate(${rots[i]}deg);">
-            <span class="ps-lbl tabular">${W.esc(r.label)}</span>
-            <span class="ps-val tabular" style="color:${col};">${W.esc(r.value)}</span>
-          </div>`;
-      })
-      .join("");
+    A.drawSlateStudio(ctx, frame, cam, inVacuum ? 1 : 0);
+    ctx.save();
+    A.applyCam(ctx, cam, 1.0);
 
-    const shownTotal = heroIdx >= 0 ? W.animateNumber(887, 1420, heroRel / 12, "usd_int") : "$1,420";
+    if (heroIdx >= 0) {
+      Pr.drawShockwaveAndSplatter(ctx, 476, 790, heroRel);
+    } else if (!inVacuum && seqIdx >= 0) {
+      const pBar = A.clamp01(seqRel / (seqDur * 0.85));
+      const barW = 740, barX = 106, barY = 980;
+      ctx.fillStyle = "rgba(255,255,255,0.08)";
+      Pr.roundRect(ctx, barX, barY, barW, 38, 8); ctx.fill();
+      const segs = [
+        { frac: 139 / 1420, col: "#F2C56B" },
+        { frac: 748 / 1420, col: "#FF6B57" },
+        { frac: 533 / 1420, col: "#C62828" },
+      ];
+      let curX = barX;
+      segs.forEach((s, i) => {
+        const sp = A.easeOutExpo(A.clamp01((pBar - i * 0.28) / 0.32));
+        const sw = barW * s.frac * sp;
+        if (sw > 1) { ctx.fillStyle = s.col; ctx.fillRect(curX, barY, sw, 38); curX += sw; }
+      });
+      const runTot = Math.round(1420 * A.easeOutExpo(pBar));
+      ctx.fillStyle = "#F8F5EE"; ctx.font = '700 44px "IBM Plex Mono", monospace'; ctx.textAlign = "center";
+      ctx.fillText(`RUNNING ANNUAL TOTAL: $${runTot.toLocaleString("en-US")}`, 476, barY + 96);
+    }
+    ctx.restore();
+
     let html = "";
     if (heroIdx >= 0) {
+      const hP = A.dampedSpring(heroRel, 12, 0.52);
+      const stP = A.dampedSpring(heroRel - 7, 10, 0.5);
+      const shown = W.animateNumber(887, 1420, heroRel / 10, "usd_int");
+      const rgb = cam.rgbSplit > 0.4 ? `text-shadow:-${cam.rgbSplit.toFixed(1)}px 0 rgba(255,90,90,.8),${cam.rgbSplit.toFixed(1)}px 0 rgba(56,223,201,.8);` : "";
+      const tickX = glowIdx >= 0 ? -((frame - stage.beats[glowIdx].start_frame) * 3.2) % 360 : 0;
       html = `
-        <div class="hud-safe twist-cinema" style="top:135px;transform:translateY(${recoilY.toFixed(1)}px) scale(${(0.9 + 0.1 * heroP).toFixed(3)});opacity:${heroP.toFixed(2)};">
-          <div class="tc-eyebrow tabular">TRUE ANNUAL COST OF “FREE”</div>
-          <div class="tc-mega tabular">${shownTotal}<span class="tc-yr">/yr</span></div>
-          <div class="tc-stamp tabular" style="transform:rotate(-4deg) scale(${(1.22 - 0.22 * heroP).toFixed(3)});">PAID IN FULL (BY YOU)</div>
-          ${glowIdx >= 0 ? `<div class="tc-coda tabular">● RECURRING EVERY SINGLE YEAR</div>` : ""}
+        <div class="hud-safe" style="position:absolute;left:12px;right:12px;top:135px;">
+          <div class="slam-card" style="transform:translate(${cam.shakeX.toFixed(1)}px,${cam.shakeY.toFixed(1)}px) scale(${(1.55 - 0.55 * hP).toFixed(3)});">
+            <div class="sc-eye tabular">TRUE ANNUAL COST OF “FREE”</div>
+            <div class="sc-num tabular" style="${rgb}">${shown}<span class="sc-yr">/yr</span></div>
+            <div class="sc-stamp tabular" style="opacity:${A.clamp01((heroRel - 6) / 4).toFixed(2)};transform:rotate(-4.5deg) scale(${(1.6 - 0.6 * stP).toFixed(3)});">PAID IN FULL (BY YOU)</div>
+            ${glowIdx >= 0 ? `<div class="yr-ticker tabular"><div style="transform:translateX(${tickX.toFixed(1)}px);">2026 · 2027 · 2028 · 2029 · 2030 · 2026 · 2027 · 2028 · 2029</div></div>` : ""}
+          </div>
         </div>`;
     } else if (inVacuum) {
-      html = `<div class="hud-safe vacuum-line" style="top:350px;"></div>`;
+      html = `<div class="hud-safe vacuum-bar" style="top:380px;"></div>`;
     } else {
-      html = `<div class="hud-safe slips-stack" style="top:22px;">${slips}</div>`;
-    }
-    return { plate: "S3.webp", cam: { zoom, panX: 0, panY: recoilY, blur, tilt: 0 }, overlayHtml: html };
-  }
-
-  function stageS4BalanceScale(stage, frame) {
-    const W = KW();
-    const { activeIdx, rel } = W.beatState(stage, frame);
-    const quoteIdx = W.hasOp(stage, activeIdx, "dim_and_quote");
-    const qRel = quoteIdx >= 0 ? frame - stage.beats[quoteIdx].start_frame : 0;
-    const qP = quoteIdx >= 0 ? W.spring(qRel, 12) : 0;
-    const enterP = W.spring(rel, 12);
-
-    const zoom = quoteIdx >= 0 ? 1.12 - 0.04 * W.easeOutCubic(qRel / 45) : 1.02 + 0.08 * W.easeOutCubic(rel / 55);
-    const blur = quoteIdx >= 0 ? 5.5 * qP : 0;
-
-    const html =
-      quoteIdx >= 0
-        ? `
-          <div class="hud-safe thesis-cinema" style="top:180px;opacity:${qP.toFixed(2)};transform:translateY(${((1 - qP) * 18).toFixed(1)}px);">
-            <div class="th-line"><span class="th-ul">IN DAYLIGHT</span></div>
-            <div class="th-line muted">&gt; IN THE DARK</div>
-            <div class="th-ref tabular">CHECK DIRECT BEFORE CHECKOUT</div>
-          </div>`
-        : `
-          <div class="hud-safe scale-pills" style="top:40px;opacity:${enterP.toFixed(2)};transform:translateY(${((1 - enterP) * 16).toFixed(1)}px);">
-            <div class="sp-card loss">
-              <div class="sp-k tabular">PLATFORM “FREE”</div>
-              <div class="sp-v tabular">$19.50</div>
-              <div class="sp-sub tabular">$19.50 + $0.00</div>
-            </div>
-            <div class="sp-card gain">
-              <div class="sp-k tabular">DIRECT CHECKOUT</div>
-              <div class="sp-v tabular">$17.90</div>
-              <div class="sp-badge tabular">SAVE $1.60</div>
-            </div>
+      const slips = rows
+        .map((r, i) => {
+          const thresh = Math.floor((i / Math.max(1, rows.length)) * seqDur * 0.62);
+          const rRel = seqRel - thresh;
+          const p = rRel >= 0 ? A.dampedSpring(rRel, 12, 0.58) : 0;
+          const dirX = i % 2 === 0 ? -1 : 1;
+          const rot = [-1.4, 1.2, -0.8][i];
+          const col = r.accent === "loss" ? "var(--day-loss)" : "var(--day-ink)";
+          return `<div class="ae-slip" style="opacity:${A.clamp01(rRel / 5).toFixed(2)};transform:translateX(${((1 - p) * dirX * 260).toFixed(1)}px) rotate(${rot}deg);">
+            <span class="tabular">${W.esc(r.label)}</span><span class="tabular" style="color:${col};font-size:38px;">${W.esc(r.value)}</span>
           </div>`;
-    return { plate: "S4.webp", cam: { zoom, panX: 0, panY: 0, blur, tilt: 0 }, overlayHtml: html };
+        })
+        .join("");
+      html = `<div class="hud-safe slips-wrap" style="top:42px;">${slips}</div>`;
+    }
+    return { worldOverride: null, overlayHtml: html };
   }
 
-  window.renderCinemaStage = function renderCinemaStage(stage, frame, dir) {
-    if (stage.archetype === "serrated_receipt") return stageS1MugDesk(stage, frame);
-    if (stage.archetype === "hairline_chart") return stageS2CardboardTower(stage, frame);
-    if (stage.archetype === "ledger_diff") return stageS3SlateAudit(stage, frame, dir);
-    if (stage.archetype === "scale_comparison") return stageS4BalanceScale(stage, frame);
-    return stageS1MugDesk(stage, frame);
+  function stageS4(ctx, stage, frame) {
+    const A = AE(), Pr = P(), W = KW();
+    const { activeIdx } = W.beatState(stage, frame);
+    const stRel = frame - stage.start_frame;
+    const quoteIdx = W.hasOp(stage, activeIdx, "dim_and_quote");
+    const loopPrimeIdx = W.hasOp(stage, activeIdx, "stage_loop_prime");
+    const qRel = quoteIdx >= 0 ? frame - stage.beats[quoteIdx].start_frame : -1;
+    const lpRel = loopPrimeIdx >= 0 ? frame - stage.beats[loopPrimeIdx].start_frame : -1;
+
+    const cam = A.computeCamera(frame, { zoom: 1.0 + 0.03 * A.clamp01(stRel / 90) });
+    A.drawDraftingPaper(ctx, frame, cam, "daylight");
+
+    ctx.save();
+    A.applyCam(ctx, cam, 1.0);
+    if (loopPrimeIdx >= 0) {
+      const feedP = A.clamp01(lpRel / 24);
+      Pr.drawThermalReceipt(ctx, 476, 520, feedP, {
+        width: 390, height: 390, mugPrice: "$19.50", footerLabel: "COSTLIEST WORD", footerVal: "“FREE”",
+      });
+    } else if (quoteIdx >= 0) {
+      const wipeX = 1080 * A.aeEase(A.clamp01(qRel / 18));
+      ctx.fillStyle = "#172236";
+      ctx.fillRect(wipeX, 0, 1080 - wipeX, 1920);
+      ctx.fillStyle = "#F2C56B";
+      ctx.fillRect(wipeX - 4, 0, 8, 1920);
+    } else {
+      const leftDrop = A.clamp01((stRel - 6) / 18);
+      const rightDrop = A.clamp01((stRel - 34) / 18);
+      const tiltL = -0.22 * A.dampedSpring(Math.max(0, stRel - 12), 20, 0.45);
+      const tiltR = 0.28 * A.dampedSpring(Math.max(0, stRel - 40), 22, 0.48);
+      Pr.drawBalanceScale(ctx, 476, 910, tiltL + tiltR, leftDrop, rightDrop);
+    }
+    ctx.restore();
+
+    if (stRel < 11) A.drawIrisWipe(ctx, stRel / 11, "#172236");
+
+    let html = "";
+    if (loopPrimeIdx >= 0) {
+      html = `<div class="hud-safe badge-strip" style="top:20px;"><span class="pill-dark tabular">SEAMLESS AUDIT LOOP</span></div>`;
+    } else if (quoteIdx >= 0) {
+      const qP = A.dampedSpring(qRel - 6, 14);
+      const ulW = (A.easeOutExpo(A.clamp01((qRel - 10) / 18)) * 100).toFixed(1);
+      html = `
+        <div class="hud-safe thesis-ae" style="top:175px;opacity:${A.clamp01((qRel - 4) / 8).toFixed(2)};transform:translateY(${((1 - qP) * 24).toFixed(1)}px);">
+          <div class="th-l1">IN DAYLIGHT</div>
+          <div class="th-bar" style="width:${ulW}%;"></div>
+          <div class="th-l2">&gt; IN THE DARK</div>
+          <div class="th-sub tabular">CHECK DIRECT BEFORE CHECKOUT</div>
+        </div>`;
+    } else {
+      const pL = A.dampedSpring(stRel - 6, 12), pR = A.dampedSpring(stRel - 34, 12);
+      html = `
+        <div class="hud-safe scale-cards" style="top:16px;">
+          <div class="sc-p loss" style="opacity:${A.clamp01((stRel - 5) / 6).toFixed(2)};transform:translateY(${((1 - pL) * 22).toFixed(1)}px);">
+            <div class="sp-k tabular">PLATFORM “FREE”</div><div class="sp-v tabular">$19.50</div><div class="sp-s tabular">$19.50 + $0.00</div>
+          </div>
+          <div class="sc-p gain" style="opacity:${A.clamp01((stRel - 33) / 6).toFixed(2)};transform:translateY(${((1 - pR) * 22).toFixed(1)}px);">
+            <div class="sp-k tabular">DIRECT CHECKOUT</div><div class="sp-v tabular">$17.90</div><div class="sp-b tabular">SAVE $1.60</div>
+          </div>
+        </div>`;
+    }
+    return { worldOverride: null, overlayHtml: html };
+  }
+
+  function renderCoverScene(ctx) {
+    const A = AE(), Pr = P();
+    const cam = A.computeCamera(0, {});
+    A.drawDraftingPaper(ctx, 0, cam, "daylight");
+    Pr.drawThermalReceipt(ctx, 355, 955, 1.0, { width: 340, height: 420, hiP: 1, flipP: 1, mugPrice: "$19.50", footerVal: "$19.50" });
+    Pr.drawCeramicMug(ctx, 735, 1240, 1.25, -0.04, 12);
+    Pr.drawPendulumTag(ctx, 845, 760, 0.14, 0.85);
+  }
+
+  window.renderAEStage = function renderAEStage(ctx, stage, frame, dir) {
+    if (stage.archetype === "serrated_receipt") return window.AEStagesAB.stageS1(ctx, stage, frame);
+    if (stage.archetype === "hairline_chart") return window.AEStagesAB.stageS2(ctx, stage, frame);
+    if (stage.archetype === "ledger_diff") return stageS3(ctx, stage, frame, dir);
+    if (stage.archetype === "scale_comparison") return stageS4(ctx, stage, frame);
+    return window.AEStagesAB.stageS1(ctx, stage, frame);
   };
+  window.renderAECoverScene = renderCoverScene;
 })();

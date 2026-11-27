@@ -63,7 +63,6 @@ render_cpu_image = (
     .run_commands("playwright install chromium && playwright install-deps chromium")
     .add_local_dir("web", remote_path="/app/web")
     .add_local_dir("assets/fonts", remote_path="/app/assets/fonts")
-    .add_local_dir("assets/plates", remote_path="/app/assets/plates")
     .add_local_python_source("scripts")
 )
 

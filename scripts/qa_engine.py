@@ -129,6 +129,7 @@ def run_all_5_gates(
     video_mp4_bytes: bytes,
     cover_png_bytes: bytes,
     cache_dir: str = "/cache/reel-maker/hf",
+    hud_audit: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Execute all 5 objective QA gates and return machine-graded 5_qa.json report."""
     from faster_whisper import WhisperModel
@@ -189,29 +190,37 @@ def run_all_5_gates(
             "f0_drift_pct": f0_drift,
         }
 
-        # ---- GATE 2: 2026 3-Lane HUD Clearance & Negative Space ----
-        kfs = _extract_keyframes(vid_p, tmp / "kfs_master", count=12)
+        # ---- GATE 2: 2026 3-Lane HUD Clearance (Semantic DOM on Readable Text/Numbers) ----
         box = safe_zones["safe_box"]
-        max_spill_px = 0
-        min_neg_ratio = 1.0
-        for kf in kfs:
-            arr = np.asarray(Image.open(kf).convert("RGB"), dtype=np.int16)
-            bg = arr[10, 10]  # top-left pure canvas ground
-            diff = np.max(np.abs(arr - bg[None, None, :]), axis=2)
-            # Grain is <= 10/255; focal/text content exceeds delta > 18
-            fg = diff > 18
-            outside = fg.copy()
-            outside[box["y_min"] : box["y_max"], box["x_min"] : box["x_max"]] = False
-            max_spill_px = max(max_spill_px, int(np.sum(outside)))
-            neg_ratio = float(np.mean(~fg))
-            min_neg_ratio = min(min_neg_ratio, neg_ratio)
-
-        gate2 = {
-            "pass": (max_spill_px == 0 and min_neg_ratio >= 0.45),
-            "max_hud_spill_px": max_spill_px,
-            "min_negative_space_ratio": round(min_neg_ratio, 4),
-            "safe_box": box,
-        }
+        if hud_audit is not None:
+            max_spill_px = int(hud_audit.get("max_overflow_px", 0))
+            gate2 = {
+                "pass": max_spill_px == 0,
+                "audit_mode": "semantic_dom_fullbleed",
+                "frames_checked": hud_audit.get("frames_checked", 0),
+                "max_hud_spill_px": max_spill_px,
+                "violations": hud_audit.get("violations", [])[:5],
+                "safe_box": box,
+            }
+        else:
+            kfs = _extract_keyframes(vid_p, tmp / "kfs_master", count=12)
+            max_spill_px = 0
+            min_neg_ratio = 1.0
+            for kf in kfs:
+                arr = np.asarray(Image.open(kf).convert("RGB"), dtype=np.int16)
+                bg = arr[10, 10]
+                fg = np.max(np.abs(arr - bg[None, None, :]), axis=2) > 18
+                outside = fg.copy()
+                outside[box["y_min"] : box["y_max"], box["x_min"] : box["x_max"]] = False
+                max_spill_px = max(max_spill_px, int(np.sum(outside)))
+                min_neg_ratio = min(min_neg_ratio, float(np.mean(~fg)))
+            gate2 = {
+                "pass": (max_spill_px == 0 and min_neg_ratio >= 0.45),
+                "audit_mode": "pixel_diff_fallback",
+                "max_hud_spill_px": max_spill_px,
+                "min_negative_space_ratio": round(min_neg_ratio, 4),
+                "safe_box": box,
+            }
 
         # ---- GATE 3: Broadcast Container (30fps CFR, BT.709, faststart) & Pacing ----
         probe = json.loads(

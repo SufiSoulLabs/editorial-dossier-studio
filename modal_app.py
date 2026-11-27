@@ -63,6 +63,7 @@ render_cpu_image = (
     .run_commands("playwright install chromium && playwright install-deps chromium")
     .add_local_dir("web", remote_path="/app/web")
     .add_local_dir("assets/fonts", remote_path="/app/assets/fonts")
+    .add_local_dir("assets/plates", remote_path="/app/assets/plates")
     .add_local_python_source("scripts")
 )
 
@@ -254,6 +255,7 @@ def qa_episode_cpu(
     audio_wav_bytes: bytes,
     video_mp4_bytes: bytes,
     cover_png_bytes: bytes,
+    hud_audit: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Modal 4-CPU 5-gate QA worker (faster-whisper + static libvmaf + RapidOCR + ebur128)."""
     from scripts.qa_engine import run_all_5_gates
@@ -269,6 +271,7 @@ def qa_episode_cpu(
         video_mp4_bytes,
         cover_png_bytes,
         cache_dir=f"{CACHE_MOUNT}/hf",
+        hud_audit=hud_audit,
     )
     model_cache.commit()
     return report

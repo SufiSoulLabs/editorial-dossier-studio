@@ -33,6 +33,9 @@ def run_qa(script_path: Path, *, override_soft_halt: bool = False) -> dict[str, 
 
     check_budget_before_dispatch("cpu_4c_8g", 60.0, override_soft_halt=override_soft_halt)
 
+    hud_path = ep_dir / "4_hud_audit.json"
+    hud_audit = json.loads(hud_path.read_text(encoding="utf-8")) if hud_path.exists() else None
+
     with modal_app.app.run():
         report = modal_app.qa_episode_cpu.remote(
             script,
@@ -43,6 +46,7 @@ def run_qa(script_path: Path, *, override_soft_halt: bool = False) -> dict[str, 
             (ep_dir / "2_audio.wav").read_bytes(),
             (ep_dir / "4_video.mp4").read_bytes(),
             (ep_dir / "4_cover.png").read_bytes(),
+            hud_audit=hud_audit,
         )
 
     usage = record_modal_usage("qa", "cpu_4c_8g", float(report.get("elapsed_s", 30.0)) + 2.0, ep_id)

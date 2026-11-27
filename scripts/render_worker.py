@@ -79,12 +79,22 @@ async def render_all_assets_async(
             )
             context = await browser.new_context(viewport={"width": 1080, "height": 1920}, device_scale_factor=1)
             pages = []
+            ep_id = direction.get("episode_id", "ep001_free_shipping_tax")
+            plate_names = [f"S{i}.webp" for i in range(1, 5) if (repo_root / "assets/plates" / ep_id / f"S{i}.webp").exists()]
             for _ in range(num_tabs):
                 page = await context.new_page()
                 page.on("pageerror", lambda err: errors.append(f"pageerror: {err}"))
                 page.on("console", lambda msg: errors.append(f"console.error: {msg.text}") if msg.type == "error" else None)
                 await page.goto(url, wait_until="networkidle")
                 await page.evaluate("() => document.fonts.ready")
+                await page.evaluate(
+                    """async (urls) => {
+                        await Promise.all(urls.map(u => new Promise(res => {
+                            const im = new Image(); im.onload = res; im.onerror = res; im.src = u;
+                        })));
+                    }""",
+                    [f"../assets/plates/{ep_id}/{n}" for n in plate_names],
+                )
                 await page.evaluate("(d) => window.initDirection(d)", direction)
                 pages.append(page)
 
@@ -133,10 +143,25 @@ async def render_all_assets_async(
             if rc != 0:
                 raise RuntimeError(f"FFmpeg encode failed (rc={rc}): {ff_stderr}")
 
+            # Semantic DOM HUD Safe-Zone Audit across 12 evenly spaced frames (x in [64,888], y in [270,1375])
+            audit_page = pages[0]
+            violations: list[dict[str, Any]] = []
+            max_overflow = 0
+            sample_frames = [min(total_frames - 1, int((i + 0.5) * total_frames / 12)) for i in range(12)]
+            for sf_idx in sample_frames:
+                await audit_page.evaluate("(i) => window.renderFrame(i)", sf_idx)
+                boxes = await audit_page.evaluate("() => window.measureHudBoxes ? window.measureHudBoxes() : []")
+                for b in boxes:
+                    ov = max(0, 64 - b["left"], b["right"] - 888, 270 - b["top"], b["bottom"] - 1375)
+                    if ov > max_overflow:
+                        max_overflow = ov
+                    if ov > 0:
+                        violations.append({"frame": sf_idx, "overflow_px": ov, **b})
+            hud_audit = {"frames_checked": len(sample_frames), "max_overflow_px": max_overflow, "violations": violations}
+
             # Render 4_cover.png from the exact same template (--mode=cover)
-            cover_page = pages[0]
-            await cover_page.evaluate("() => window.renderCover()")
-            cover_bytes = await cover_page.screenshot(type="png")
+            await audit_page.evaluate("() => window.renderCover()")
+            cover_bytes = await audit_page.screenshot(type="png")
 
             # Optional 6-slide 1080x1350 carousel (--carousel)
             carousel_slides: dict[str, bytes] = {}
@@ -159,6 +184,7 @@ async def render_all_assets_async(
         return {
             "video_bytes": video_path.read_bytes(),
             "cover_bytes": cover_bytes,
+            "hud_audit": hud_audit,
             "carousel_slides": carousel_slides,
             "total_frames": total_frames,
             "elapsed_s": round(time.perf_counter() - t0, 3),

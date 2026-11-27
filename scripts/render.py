@@ -46,6 +46,8 @@ def run_render(
     usage = record_modal_usage("render", "cpu_4c_8g", float(res["elapsed_s"]) + 2.0, ep_id)
     (ep_dir / "4_video.mp4").write_bytes(res["video_bytes"])
     (ep_dir / "4_cover.png").write_bytes(res["cover_bytes"])
+    if res.get("hud_audit"):
+        (ep_dir / "4_hud_audit.json").write_text(json.dumps(res["hud_audit"], indent=2) + "\n", encoding="utf-8")
     written_carousel = []
     for fname, data in res.get("carousel_slides", {}).items():
         (ep_dir / fname).write_bytes(data)

@@ -1,6 +1,6 @@
-/* reel-maker v2 locked design tokens — Bright Daylight Editorial + Deep Blueprint Slate
+/* reel-maker v3 locked design tokens — Hybrid Illustrated Cinema (New Yorker x Vox)
  * Single CSS SSOT shared by 4_video.mp4, 4_cover.png, and 4_carousel_*.png.
- * Luminous bright palette (all color pairs verified WCAG AA/AAA).
+ * Luminous bright palette + atmospheric floating glass/paper tokens (all pairs WCAG AA/AAA).
  */
 
 @font-face {
@@ -73,10 +73,10 @@
   --day-gain: #0B7A6E;         /*  4.71:1 AA  on #F7F3EA */
   --day-rule: #D3CBB8;
 
-  /* Luminous Blueprint Slate (Twist Stage — zero flat black) */
+  /* Luminous Prussian Slate (Stage 3 Twist — zero flat black) */
   --slate-bg: #1E2A42;
-  --slate-glow: #27344E;       /* Delta-RGB <= 12 from #1E2A42 -> 0px HUD spill */
-  --slate-card: #FAF7F0;       /* Floating white paper cards (15.42:1 AAA) */
+  --slate-glow: #27344E;
+  --slate-card: #FAF7F0;       /* Floating white paper slips (15.42:1 AAA) */
   --slate-panel: #25334F;
   --slate-ink: #F8F5EE;        /* 13.16:1 AAA on #1E2A42 */
   --slate-ink-muted: #B8C4D8;
@@ -84,6 +84,12 @@
   --slate-loss: #FF6B57;       /*  5.11:1 AA  on #1E2A42 */
   --slate-gain: #38DFC9;       /*  8.58:1 AAA on #1E2A42 */
   --slate-rule: #3A4B6C;
+
+  /* Atmospheric Depth & Frosted Cinema Surfaces */
+  --glass-light: rgba(252, 249, 242, 0.92);
+  --glass-slate: rgba(24, 35, 56, 0.90);
+  --shadow-float: 0 20px 48px rgba(18, 26, 42, 0.20);
+  --shadow-soft: 0 10px 26px rgba(18, 26, 42, 0.14);
 
   /* Locked 2026 3-Lane Safe Geometry (1080x1920) */
   --canvas-w: 1080px;
@@ -107,11 +113,4 @@
 .tabular {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-}
-
-.ink-pill {
-  background-color: var(--slate-bg);
-  color: var(--slate-brass);
-  padding: 4px 11px;
-  border-radius: 3px;
 }

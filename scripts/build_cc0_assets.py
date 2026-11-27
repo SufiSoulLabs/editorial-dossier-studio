@@ -190,6 +190,17 @@ def build_license_manifest() -> Path:
             }
         )
 
+    for f in sorted((ROOT / "assets/plates").rglob("*.webp")):
+        assets_list.append(
+            {
+                "path": str(f.relative_to(ROOT)),
+                "category": "editorial_art_plate",
+                "spdx": "CC0-1.0",
+                "source": "reel-maker original bespoke editorial art plate",
+                "sha256": _sha256(f),
+            }
+        )
+
     manifest = {
         "schema": "reel-maker/license-manifest-v1",
         "allowed_spdx": [

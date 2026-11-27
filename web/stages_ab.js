@@ -24,14 +24,24 @@
     });
 
     if (dimIdx >= 0) {
-      A.drawDraftingPaper(ctx, frame, cam, "daylight");
+      A.drawDraftingPaper(ctx, frame, cam, "daylight", "01");
       ctx.save();
-      ctx.fillStyle = "#161F30";
-      ctx.fillRect(0, 0, 1080, 1920 * A.aeEase(Math.min(1, dimRel / 7)));
-      ctx.fillStyle = "#C62828";
+      const curtainH = 1920 * A.aeEase(Math.min(1, dimRel / 7));
+      ctx.fillStyle = "#162135";
+      ctx.fillRect(0, 0, 1080, curtainH);
+      // Architectural crimson editorial dossier band + brass leading separator rule
+      const cg = ctx.createLinearGradient(0, 1340, 0, 1920);
+      cg.addColorStop(0, "#B72424"); cg.addColorStop(1, "#8A1818");
+      ctx.fillStyle = cg;
       ctx.beginPath();
-      ctx.moveTo(0, 1460); ctx.lineTo(1080, 1340); ctx.lineTo(1080, 1920); ctx.lineTo(0, 1920);
+      ctx.moveTo(0, 1468); ctx.lineTo(1080, 1348); ctx.lineTo(1080, 1920); ctx.lineTo(0, 1920);
       ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "#F2C56B"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(0, 1468); ctx.lineTo(1080, 1348); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,0.08)"; ctx.lineWidth = 1;
+      for (let x = -200; x < 1200; x += 44) {
+        ctx.beginPath(); ctx.moveTo(x, 1480); ctx.lineTo(x + 260, 1920); ctx.stroke();
+      }
       ctx.restore();
       A.drawDiagonalWipe(ctx, A.clamp01(dimRel / 11), "#C62828", "#F2C56B");
 
@@ -42,15 +52,15 @@
       const p2 = A.dampedSpring(dimRel - 12, 12);
       const rgb = cam.rgbSplit > 0.3 ? `text-shadow:-${cam.rgbSplit.toFixed(1)}px 0 rgba(255,80,80,.75),${cam.rgbSplit.toFixed(1)}px 0 rgba(56,223,201,.75);` : "";
       const html = `
-        <div class="hud-safe kt-block" style="top:150px;transform:translate(${cam.shakeX.toFixed(1)}px,${cam.shakeY.toFixed(1)}px);">
+        <div class="hud-safe kt-block" style="top:145px;transform:translate(${cam.shakeX.toFixed(1)}px,${cam.shakeY.toFixed(1)}px);">
           <div class="tm-clip"><div class="kt-sm" style="transform:translateY(${((1 - p1) * 110).toFixed(1)}%);">YOU NEVER SKIPPED SHIPPING</div></div>
-          <div class="tm-clip"><div class="kt-big" style="transform:translateY(${((1 - p2) * 110).toFixed(1)}%);${rgb}">YOU SWALLOWED IT.</div></div>
+          <div class="tm-clip"><div class="kt-big" style="transform:translateY(${((1 - p2) * 110).toFixed(1)}%);${rgb}">YOU <em class="serif-it">SWALLOWED</em> IT.</div></div>
           <div class="kt-pill tabular" style="opacity:${A.clamp01((dimRel - 14) / 8).toFixed(2)};transform:scale(${(0.85 + 0.15 * p2).toFixed(3)});">+$5.50 EMBEDDED IN THE MUG</div>
         </div>`;
       return { worldOverride: "slate", cam, overlayHtml: html };
     }
 
-    A.drawDraftingPaper(ctx, frame, cam, "daylight");
+    A.drawDraftingPaper(ctx, frame, cam, "daylight", "01");
     ctx.save();
     A.applyCam(ctx, cam, 1.0);
     if (hiIdx < 0) {
@@ -85,8 +95,8 @@
       const hookP = A.dampedSpring(Math.max(0, frame - 8), 11, 0.54);
       html = `
         <div class="hud-safe tm-head" style="top:12px;">
-          <div class="tm-clip"><div class="mega-serif" style="transform:translateY(${((1 - tP) * 105).toFixed(1)}%);">“FREE”</div></div>
-          <div class="hook-contra tabular" style="opacity:${A.clamp01((frame - 7) / 4).toFixed(2)};transform:scale(${(1.25 - 0.25 * hookP).toFixed(3)}) rotate(-1.5deg);">HIDDEN COST: $1,420/YR?</div>
+          <div class="tm-clip"><div class="mega-serif" style="transform:translateY(${((1 - tP) * 105).toFixed(1)}%);">“<em class="serif-it">FREE</em>”</div></div>
+          <div class="hook-contra tabular" style="opacity:${A.clamp01((frame - 7) / 4).toFixed(2)};transform:scale(${(1.25 - 0.25 * hookP).toFixed(3)}) rotate(-1.4deg);">HIDDEN COST: $1,420/YR?</div>
         </div>`;
     } else if (flipIdx < 0) {
       const tP = A.dampedSpring(hiRel, 14);
@@ -94,7 +104,7 @@
     } else {
       const tP = A.dampedSpring(flipRel, 12);
       const livePrice = W.animateNumber(14.0, 19.5, A.clamp01(flipRel / 22), "usd_cents");
-      html = `<div class="hud-safe top-diff" style="top:12px;transform:scale(${(0.92 + 0.08 * tP).toFixed(3)});"><span class="td-old tabular">$14.00</span><span class="td-arr">→</span><span class="td-new tabular">${livePrice}</span><span class="td-tag tabular">SAME MUG</span></div>`;
+      html = `<div class="hud-safe top-diff" style="top:12px;transform:scale(${(0.92 + 0.08 * tP).toFixed(3)});"><span class="fig-idx tabular">FIG. A1</span><span class="td-old tabular">$14.00</span><span class="td-arr">→</span><span class="td-new tabular">${livePrice}</span><span class="td-tag tabular">SAME MUG</span></div>`;
     }
     return { worldOverride: null, cam, overlayHtml: html };
   }
@@ -120,7 +130,7 @@
       y: noteIdx >= 0 ? 0 : 18 - 22 * p0,
     });
 
-    A.drawDraftingPaper(ctx, frame, cam, "paper");
+    A.drawDraftingPaper(ctx, frame, cam, "paper", "02");
     ctx.save();
     A.applyCam(ctx, cam, 1.0);
 
@@ -130,7 +140,7 @@
       ctx.save();
       ctx.translate(476, 865 + bob);
       ctx.rotate(Math.sin(noteRel * 0.12) * 0.05);
-      Pr.drawIsometricBox(ctx, 0, 55, 165 * boxP, (1 - boxP) * 0.6, boxP, true);
+      Pr.drawIsometricBox(ctx, 0, 55, 165 * boxP, (1 - boxP) * 0.6, boxP, true, false);
       ctx.restore();
 
       const dp = A.easeOutExpo(noteRel / 18);
@@ -166,7 +176,7 @@
           const curY = fallT < 1 ? A.lerp(targetY - 520, targetY, fallT * fallT) : targetY;
           const landRel = bRel - 11;
           const squash = landRel >= 0 && landRel < 10 ? Math.sin(landRel * 0.9) * Math.exp(-landRel * 0.35) : 0;
-          Pr.drawIsometricBox(ctx, c.x, curY, bSize, squash, bi === 0 ? fallT : 0, false);
+          Pr.drawIsometricBox(ctx, c.x, curY, bSize, squash, bi === 0 ? fallT : 0, false, bi > 0);
           if (landRel >= 0 && landRel < 16) Pr.drawDustPuffs(ctx, c.x, targetY + 8, landRel);
         }
         ctx.fillStyle = "#434E63"; ctx.font = '700 20px "IBM Plex Mono", monospace'; ctx.textAlign = "center";
@@ -175,21 +185,15 @@
         ctx.fillText(c.lbl, c.x, floorY - c.boxes * 54 - 46);
       });
 
-      // Secondary B05 payoff: +$4 / +$3 / +$3 step-jump micro-pills between columns
       if (stRel > 42) {
-        const jumps = [
-          { x: 295, y: 970, t: "+$4" },
-          { x: 475, y: 916, t: "+$3" },
-          { x: 655, y: 862, t: "+$3" },
-        ];
-        jumps.forEach((j, ji) => {
+        [{ x: 295, y: 970, t: "+$4" }, { x: 475, y: 916, t: "+$3" }, { x: 655, y: 862, t: "+$3" }].forEach((j, ji) => {
           const jp = A.dampedSpring(stRel - (42 + ji * 8), 10, 0.58);
           if (stRel < 42 + ji * 8) return;
           ctx.save();
           ctx.translate(j.x, j.y - (1 - jp) * 14);
           ctx.globalAlpha = A.clamp01((stRel - (42 + ji * 8)) / 5);
           ctx.fillStyle = "#8C5E08";
-          Pr.roundRect(ctx, -28, -15, 56, 28, 6); ctx.fill();
+          Pr.roundRect(ctx, -28, -15, 56, 28, 3); ctx.fill();
           ctx.fillStyle = "#FFFDF8"; ctx.font = '700 17px "IBM Plex Mono", monospace'; ctx.textAlign = "center";
           ctx.fillText(j.t, 0, 5);
           ctx.restore();
@@ -237,7 +241,6 @@
     if (colIdx >= 0) {
       const cp = A.clamp01((colRel - 10) / Math.max(12, stage.end_frame - stage.beats[colIdx].start_frame - 10));
       A.drawSlateCurtain(ctx, cp);
-      // B09 animated ghost receipt + sweeping crimson audit scanline bridging S2 -> S3
       const scanP = A.clamp01(colRel / 36);
       ctx.save();
       ctx.globalAlpha = 0.24 * A.clamp01(colRel / 8);
@@ -256,10 +259,10 @@
     const pct0 = W.animateNumber(0, 40, p0, "pct0"), pct1 = W.animateNumber(0, 19.4, p1, "pct1");
     const html =
       noteIdx >= 0 && colIdx < 0
-        ? `<div class="hud-safe wit-banner" style="top:18px;opacity:${A.clamp01(noteRel / 8).toFixed(2)};"><div class="wb-hl">Not exotic cardboard.</div><div class="wb-sub tabular">FIG 2. GRAVITY, FOR CART MINIMUMS.</div></div>`
+        ? `<div class="hud-safe wit-banner" style="top:18px;opacity:${A.clamp01(noteRel / 8).toFixed(2)};"><div class="wb-hl">Not <em class="serif-it">exotic</em> cardboard.</div><div class="wb-sub tabular">FIG. B2 · GRAVITY, FOR CART MINIMUMS.</div></div>`
         : colIdx >= 0
-          ? `<div class="hud-safe wit-banner dark" style="top:90px;opacity:${A.clamp01(colRel / 10).toFixed(2)};"><div class="wb-hl" style="color:#F8F5EE;">Free always hides on the receipt.</div></div>`
-          : `<div class="hud-safe stat-pair" style="top:10px;"><div class="sp-box"><div class="sp-k tabular">FREE-SHIP MINIMUM</div><div class="sp-n tabular" style="color:var(--day-brass);">${pct0}</div></div>${b6Idx >= 0 ? `<div class="sp-box hot"><div class="sp-k tabular">STAPLE PRICES</div><div class="sp-n tabular" style="color:var(--day-loss);">${pct1}</div></div>` : ""}</div>`;
+          ? `<div class="hud-safe wit-banner dark" style="top:90px;opacity:${A.clamp01(colRel / 10).toFixed(2)};"><div class="wb-hl" style="color:#F8F5EE;">Free always <em class="serif-it">hides</em> on the receipt.</div></div>`
+          : `<div class="hud-safe stat-pair" style="top:10px;"><div class="sp-box"><div class="sp-k tabular">FIG. B1 · FREE-SHIP MIN</div><div class="sp-n tabular" style="color:var(--day-brass);">${pct0}</div></div>${b6Idx >= 0 ? `<div class="sp-box hot"><div class="sp-k tabular">BASE STAPLE PRICES</div><div class="sp-n tabular" style="color:var(--day-loss);">${pct1}</div></div>` : ""}</div>`;
     return { worldOverride: colIdx >= 0 && colRel > 22 ? "slate" : null, cam, overlayHtml: html };
   }
 

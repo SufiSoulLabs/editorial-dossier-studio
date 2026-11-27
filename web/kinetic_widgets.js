@@ -1,6 +1,7 @@
-/* v4.2 Story-Arc Header & Smart Numeric Frameless Editorial Captions (<= 145 lines).
- * Converts TTS-spelled number phrases ("fourteen-twenty", "forty percent", "nineteen-fifty")
- * into crisp editorial numerals ("$1,420", "40%", "$19.50") while preserving -33ms CTC sync.
+/* v4.3 Story-Arc Header & 2-Tier Swiss Editorial Frameless Captions (<= 150 lines).
+ * Formats TTS-spelled number phrases into crisp numerals ($1,420, 40%, $19.50) and applies
+ * 2-tier emphasis: solid ink highlight block on content/numeric words, crisp underline on
+ * function connectors ("the", "to", "a", "is", "in") so filler words never shout.
  */
 (function () {
   "use strict";
@@ -17,6 +18,10 @@
     "fourteen-twenty": "$1,420",
   };
   const PCT_MAP = { forty: "40%", nineteen: "19%" };
+  const FN_WORDS = new Set([
+    "is", "the", "a", "an", "to", "of", "in", "on", "it", "and", "or",
+    "like", "since", "which", "why", "by", "for", "at", "from", "you", "because",
+  ]);
 
   function esc(str) {
     return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -110,19 +115,23 @@
     const slice = words.slice(s0, s1);
     const chunkStartMs = (slice[0]?.start_ms || 0) - 33;
     const chunkRelF = Math.max(0, ((ms - chunkStartMs) / 1000.0) * 30.0);
-    const slideY = (1 - easeOutCubic(chunkRelF / 5)) * 20;
+    const slideY = (1 - easeOutCubic(chunkRelF / 5)) * 18;
 
     const activeW = words[cur] || slice[0];
     const popRel = Math.max(0, ((ms - (activeW.start_ms - 33)) / 1000.0) * 30.0);
-    const popScale = 1.0 + 0.08 * (1 - clamp01(popRel / 5));
+    const popScale = 1.0 + 0.065 * (1 - clamp01(popRel / 5));
 
     const spans = slice
       .map((w, i) => {
         const isAct = s0 + i === cur;
-        const isNum = NUM_RE.test(w.display || "");
-        const cls = `cap-w${isAct ? " active" : ""}${isNum ? " num" : ""}`;
-        const st = isAct ? `style="transform:scale(${popScale.toFixed(3)});"` : "";
-        return `<span class="${cls}" ${st}>${esc(w.display)}</span>`;
+        const disp = String(w.display || "");
+        const cleanLow = disp.toLowerCase().replace(/[.,!?;:'"’”]+$/g, "");
+        const isNum = NUM_RE.test(disp);
+        const isFn = !isNum && FN_WORDS.has(cleanLow);
+        const tier = isAct ? (isFn ? " active fn" : " active punch") : "";
+        const cls = `cap-w${tier}${isNum ? " num" : ""}`;
+        const st = isAct && !isFn ? `style="transform:scale(${popScale.toFixed(3)});"` : "";
+        return `<span class="${cls}" ${st}>${esc(disp)}</span>`;
       })
       .join(" ");
     return `<div class="hud-safe tm-clip"><div class="cap-frameless ${isSlate ? "slate" : "day"}" style="transform:translateY(${slideY.toFixed(1)}px);">${spans}</div></div>`;

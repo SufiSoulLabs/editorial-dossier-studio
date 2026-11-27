@@ -1,6 +1,5 @@
-/* v4 After Effects 2.5D Motion Kernel (100% deterministic, zero Math.random, <= 240 lines).
- * Graph-editor curves, multi-plane 2.5D camera rig + damped impact shake + RGB split,
- * 4-tap CPU-fast directional motion blur, 12fps stop-motion paper boil, wipes & ink strokes.
+/* v4.3 After Effects 2.5D Math, Camera Rig & Ink Stroke Kernel (100% deterministic, <= 190 lines).
+ * Surface/lighting/Risograph/wipe FX live in web/ae_cinema_fx.js (loaded immediately after).
  */
 (function () {
   "use strict";
@@ -24,10 +23,9 @@
   };
 
   function computeCamera(frame, spec = {}) {
-    // Organic Lissajous handheld micro-drift so frame is never frozen
-    const driftX = Math.sin(frame * 0.055) * 3.2 + Math.cos(frame * 0.029) * 1.8;
-    const driftY = Math.cos(frame * 0.047) * 2.8 + Math.sin(frame * 0.023) * 1.5;
-    const driftRot = Math.sin(frame * 0.038) * 0.0022;
+    const driftX = Math.sin(frame * 0.055) * 3.0 + Math.cos(frame * 0.029) * 1.6;
+    const driftY = Math.cos(frame * 0.047) * 2.6 + Math.sin(frame * 0.023) * 1.4;
+    const driftRot = Math.sin(frame * 0.038) * 0.0020;
     const shakeRel = spec.shakeRel ?? 99;
     const shakeAmp = spec.shakeAmp ?? 0;
     const decay = shakeRel < 14 ? Math.exp(-shakeRel * 0.28) : 0;
@@ -72,108 +70,7 @@
     drawFn(ctx, 1.0);
   }
 
-  // Multi-plane sunlit architectural drafting paper + 12fps stop-motion paper boil
-  function drawDraftingPaper(ctx, frame, cam, world) {
-    const base = world === "paper" ? "#EFE9DC" : "#F7F3EA";
-    const bgGrad = ctx.createRadialGradient(460, 520, 80, 540, 960, 1280);
-    bgGrad.addColorStop(0, world === "paper" ? "#F7F2E6" : "#FFFDF8");
-    bgGrad.addColorStop(1, base);
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, 1080, 1920);
-
-    // Z = 0.55x Parallax drafting dot/line grid
-    ctx.save();
-    applyCam(ctx, cam, 0.55);
-    const step = 48;
-    ctx.strokeStyle = world === "paper" ? "rgba(22,31,48,0.065)" : "rgba(22,31,48,0.048)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = -96; x <= 1176; x += step) { ctx.moveTo(x, -96); ctx.lineTo(x, 2016); }
-    for (let y = -96; y <= 2016; y += step) { ctx.moveTo(-96, y); ctx.lineTo(1176, y); }
-    ctx.stroke();
-
-    // Subtle registration crosshairs & ruler ticks
-    ctx.strokeStyle = "rgba(140,94,8,0.22)";
-    ctx.lineWidth = 1.5;
-    for (let y = 180; y <= 1740; y += 240) {
-      ctx.beginPath();
-      ctx.moveTo(22, y); ctx.lineTo(38, y);
-      ctx.moveTo(1042, y); ctx.lineTo(1058, y);
-      ctx.stroke();
-    }
-
-    // Warm diagonal sunlit shaft drifting slowly
-    const sunShift = Math.sin(frame * 0.015) * 45;
-    const sun = ctx.createLinearGradient(120 + sunShift, 0, 920 + sunShift, 1500);
-    sun.addColorStop(0, "rgba(255,244,214,0.34)");
-    sun.addColorStop(0.5, "rgba(255,244,214,0.08)");
-    sun.addColorStop(1, "rgba(255,244,214,0.0)");
-    ctx.fillStyle = sun;
-    ctx.beginPath();
-    ctx.moveTo(-100, 0); ctx.lineTo(740 + sunShift, 0); ctx.lineTo(1180 + sunShift, 1600); ctx.lineTo(240, 1920);
-    ctx.closePath(); ctx.fill();
-    ctx.restore();
-
-    // 12fps Stop-Motion Vox/Johnny Harris Paper-Fiber Boil
-    const boilStep = Math.floor(frame / 2.5);
-    ctx.save();
-    ctx.fillStyle = "rgba(22,31,48,0.045)";
-    for (let i = 0; i < 65; i++) {
-      const px = hash(boilStep * 101 + i * 7) * 1080;
-      const py = hash(boilStep * 197 + i * 13) * 1920;
-      const r = 0.8 + hash(i * 31 + boilStep) * 1.6;
-      ctx.fillRect(px, py, r, r);
-    }
-    ctx.restore();
-
-    // Soft editorial vignette
-    const vig = ctx.createRadialGradient(540, 920, 380, 540, 960, 1180);
-    vig.addColorStop(0, "rgba(22,31,48,0)");
-    vig.addColorStop(1, "rgba(22,31,48,0.12)");
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, 1080, 1920);
-  }
-
-  // Prussian Slate Studio with swaying brass desk-lamp spotlight & golden dust motes
-  function drawSlateStudio(ctx, frame, cam, vacuumP = 0) {
-    ctx.fillStyle = "#172236";
-    ctx.fillRect(0, 0, 1080, 1920);
-
-    // Z = 0.5x blueprint ledger grid
-    ctx.save();
-    applyCam(ctx, cam, 0.5);
-    ctx.strokeStyle = "rgba(242,197,107,0.055)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = -96; x <= 1176; x += 64) { ctx.moveTo(x, -96); ctx.lineTo(x, 2016); }
-    for (let y = -96; y <= 2016; y += 64) { ctx.moveTo(-96, y); ctx.lineTo(1176, y); }
-    ctx.stroke();
-    ctx.restore();
-
-    // Swaying golden banker's-lamp volumetric spotlight cone
-    const sway = Math.sin(frame * 0.032) * 34;
-    const rad = lerp(640, 260, vacuumP);
-    const spot = ctx.createRadialGradient(485 + sway, 820, 40, 485 + sway, 880, rad);
-    spot.addColorStop(0, `rgba(242,197,107,${lerp(0.24, 0.34, vacuumP).toFixed(2)})`);
-    spot.addColorStop(0.55, `rgba(42,60,92,${lerp(0.35, 0.12, vacuumP).toFixed(2)})`);
-    spot.addColorStop(1, "rgba(18,26,42,0.72)");
-    ctx.fillStyle = spot;
-    ctx.fillRect(0, 0, 1080, 1920);
-
-    // Floating sunlit dust motes
-    ctx.save();
-    for (let i = 0; i < 36; i++) {
-      const bx = hash(i * 19 + 3) * 1080;
-      const by = (hash(i * 37 + 11) * 1920 - frame * (0.45 + hash(i) * 0.65) + 3840) % 1920;
-      const r = 1.2 + hash(i * 53) * 2.4;
-      const alpha = (0.12 + 0.22 * Math.sin(frame * 0.08 + i)) * (1 - vacuumP * 0.5);
-      ctx.fillStyle = `rgba(242,197,107,${Math.max(0.03, alpha).toFixed(3)})`;
-      ctx.beginPath(); ctx.arc(bx + Math.sin(frame * 0.03 + i) * 12, by, r, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  // Hand-drawn organic highlighter stroke (multiply feel)
+  // Hand-drawn organic highlighter stroke
   function drawHighlighter(ctx, x, y, w, h, p, color = "rgba(242,197,107,0.52)") {
     const t = easeOutExpo(p);
     if (t <= 0.01) return;
@@ -189,7 +86,7 @@
     ctx.restore();
   }
 
-  // Hand-drawn animated editorial marker circle (double-pass natural ink)
+  // Hand-drawn animated editorial marker circle
   function drawMarkerCircle(ctx, cx, cy, rx, ry, p, color = "#C62828") {
     const t = easeOutExpo(p);
     if (t <= 0.02) return;
@@ -211,7 +108,7 @@
     ctx.restore();
   }
 
-  // Animated curved dashed/solid red callout arrow
+  // Animated curved dashed crimson callout arrow
   function drawCurvedArrow(ctx, x1, y1, cx, cy, x2, y2, p, color = "#C62828") {
     const t = easeOutExpo(p);
     if (t <= 0.02) return;
@@ -246,99 +143,8 @@
     ctx.restore();
   }
 
-  // AE Solid Diagonal Whip-Wipe with speed streaks
-  function drawDiagonalWipe(ctx, p, colorA = "#C62828", colorB = "#1E2A42") {
-    if (p <= 0.001 || p >= 0.999) return;
-    const xLead = lerp(-420, 1520, aeEase(p));
-    ctx.save();
-    ctx.fillStyle = colorA;
-    ctx.beginPath();
-    ctx.moveTo(xLead, 0); ctx.lineTo(xLead + 340, 0); ctx.lineTo(xLead - 40, 1920); ctx.lineTo(xLead - 380, 1920);
-    ctx.closePath(); ctx.fill();
-    ctx.fillStyle = colorB;
-    ctx.beginPath();
-    ctx.moveTo(xLead - 260, 0); ctx.lineTo(xLead - 120, 0); ctx.lineTo(xLead - 500, 1920); ctx.lineTo(xLead - 640, 1920);
-    ctx.closePath(); ctx.fill();
-    ctx.restore();
-  }
-
-  // AE Top-Down Slate Curtain Wipe with glowing brass leading edge
-  function drawSlateCurtain(ctx, p) {
-    const t = aeEase(p);
-    if (t <= 0.005) return;
-    const h = 1920 * t;
-    ctx.save();
-    ctx.fillStyle = "#172236";
-    ctx.fillRect(0, 0, 1080, h);
-    ctx.fillStyle = "#F2C56B";
-    ctx.fillRect(0, h - 7, 1080, 7);
-    ctx.restore();
-  }
-
-  // AE Expanding Golden-Ring Iris Wipe (S3 -> S4 reveal)
-  function drawIrisWipe(ctx, p, outerColor = "#172236") {
-    if (p <= 0.001 || p >= 0.999) return;
-    const r = lerp(20, 1480, easeOutExpo(p));
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, 1080, 1920);
-    ctx.arc(480, 860, r, 0, Math.PI * 2, true);
-    ctx.fillStyle = outerColor;
-    ctx.fill("evenodd");
-    ctx.strokeStyle = "#F2C56B";
-    ctx.lineWidth = 10 * (1 - p);
-    ctx.beginPath(); ctx.arc(480, 860, r, 0, Math.PI * 2); ctx.stroke();
-    ctx.restore();
-  }
-
-  // Cached 180x180 paper-tooth pattern stamped in multiply over ALL props (<1ms/frame) + Z=1.22x editorial marks
-  let _paperPat = null;
-  function _getPaperPattern(ctx) {
-    if (_paperPat) return _paperPat;
-    const c = document.createElement("canvas");
-    c.width = 180; c.height = 180;
-    const g = c.getContext("2d");
-    const img = g.createImageData(180, 180);
-    for (let i = 0; i < img.data.length; i += 4) {
-      const n = 228 + Math.floor((hash(i * 0.17 + 9) - 0.5) * 44);
-      img.data[i] = n; img.data[i + 1] = n - 2; img.data[i + 2] = n - 6; img.data[i + 3] = 255;
-    }
-    g.putImageData(img, 0, 0);
-    _paperPat = ctx.createPattern(c, "repeat");
-    return _paperPat;
-  }
-
-  function applyPrintCraftPass(ctx, frame, cam, isSlate) {
-    // 1. Unified matte print-paper multiply over props so zero shapes read as plastic digital vector
-    const pat = _getPaperPattern(ctx);
-    const boil = Math.floor(frame / 2.5);
-    ctx.save();
-    ctx.globalCompositeOperation = isSlate ? "soft-light" : "multiply";
-    ctx.globalAlpha = isSlate ? 0.14 : 0.16;
-    ctx.translate((boil * 29) % 180, (boil * 47) % 180);
-    ctx.fillStyle = pat;
-    ctx.fillRect(-180, -180, 1440, 2280);
-    ctx.restore();
-
-    // 2. Foreground Z=1.22x editorial registration crop marks for tactile 2.5D depth
-    ctx.save();
-    applyCam(ctx, cam, 1.22);
-    ctx.strokeStyle = isSlate ? "rgba(242,197,107,0.22)" : "rgba(22,31,48,0.16)";
-    ctx.lineWidth = 2;
-    const marks = [[46, 248], [916, 248], [46, 1404], [916, 1404]];
-    marks.forEach(([mx, my]) => {
-      ctx.beginPath();
-      ctx.moveTo(mx - 10, my); ctx.lineTo(mx + 10, my);
-      ctx.moveTo(mx, my - 10); ctx.lineTo(mx, my + 10);
-      ctx.stroke();
-    });
-    ctx.restore();
-  }
-
   window.AECore = {
     clamp01, lerp, hash, easeOutExpo, easeInExpo, aeEase, overshoot, anticipate, dampedSpring,
-    computeCamera, applyCam, withMotionTrail, drawDraftingPaper, drawSlateStudio,
-    drawHighlighter, drawMarkerCircle, drawCurvedArrow, drawDiagonalWipe, drawSlateCurtain,
-    drawIrisWipe, applyPrintCraftPass,
+    computeCamera, applyCam, withMotionTrail, drawHighlighter, drawMarkerCircle, drawCurvedArrow,
   };
 })();

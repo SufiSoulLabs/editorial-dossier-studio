@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>reel-maker deterministic canvas</title>
+<link rel="stylesheet" href="tokens.css" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1080px; height: 1920px; overflow: hidden;
+    background: var(--noir-bg); color: var(--noir-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  body.mode-carousel { width: 1080px; height: 1350px; }
+  #stage-root {
+    position: relative; width: 100%; height: 100%; overflow: hidden;
+    background: var(--noir-bg); color: var(--noir-ink);
+  }
+  #stage-root.world-editorial { background: var(--editorial-bg); color: var(--editorial-ink); }
+  #grain-canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 50; image-rendering: pixelated;
+  }
+
+  /* Strict 2026 3-Lane Safe Layout: x in [64, 888] (824px), y in [270, 1375], 24px gutters */
+  .lane { position: absolute; left: 64px; width: 824px; overflow: hidden; z-index: 10; }
+  #lane-1 { top: 270px; height: 84px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; }
+  #lane-2 { top: 378px; height: 828px; display: flex; align-items: center; justify-content: center; }
+  #lane-3 { top: 1230px; height: 145px; display: flex; align-items: center; justify-content: flex-start; }
+
+  .l1-row { display: flex; justify-content: space-between; align-items: baseline; }
+  .eyebrow { font-family: var(--font-mono); font-size: 20px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--noir-brass); }
+  .world-editorial .eyebrow { background: var(--editorial-pill-bg); color: var(--editorial-pill-brass); padding: 4px 10px; border-radius: 2px; font-size: 18px; }
+  .stage-idx { font-family: var(--font-mono); font-size: 18px; color: var(--noir-ink-muted); }
+  .world-editorial .stage-idx { color: var(--editorial-ink-muted); }
+  .progress-track { width: 100%; height: 2px; background: var(--noir-rule); }
+  .world-editorial .progress-track { background: var(--editorial-rule); }
+  .progress-fill { height: 2px; background: var(--noir-brass); }
+  .world-editorial .progress-fill { background: var(--editorial-brass-ui); }
+
+  /* Proof Card Container — sized to preserve >= 45% canvas negative space */
+  .proof-wrap { width: 100%; display: flex; justify-content: center; transform-origin: center center; }
+  .proof-card {
+    width: 740px; padding: 34px 36px; border-radius: 4px;
+    border: 2px solid var(--noir-rule); background: var(--noir-surface);
+  }
+  .editorial-card { border-color: #111622; background: var(--editorial-surface); color: var(--editorial-ink); }
+  .serrated-edge { width: 100%; height: 12px; display: block; margin-bottom: 14px; }
+  .rcpt-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .rcpt-merchant { font-size: 22px; font-weight: 700; letter-spacing: 0.06em; color: var(--noir-ink); }
+  .rcpt-code { font-size: 16px; color: var(--noir-ink-muted); }
+  .rcpt-divider { border-top: 2px dashed var(--noir-rule); margin: 18px 0; }
+  .rcpt-body { display: flex; flex-direction: column; gap: 16px; }
+  .rcpt-row, .ledger-row { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 6px; border-radius: 2px; }
+  .rcpt-lbl, .ledger-lbl { font-family: var(--font-mono); font-size: 21px; color: var(--noir-ink); }
+  .rcpt-val, .ledger-val { font-size: 28px; font-weight: 700; }
+  .reticle-tag { font-size: 17px; color: var(--noir-brass); letter-spacing: 0.1em; padding-top: 4px; }
+  .rcpt-hero-row { display: flex; justify-content: space-between; align-items: center; }
+  .rcpt-hero-lbl { font-size: 18px; color: var(--noir-ink-muted); letter-spacing: 0.08em; }
+  .rcpt-hero-box { font-size: 58px; font-weight: 700; padding: 6px 18px; border: 3px solid var(--noir-gain); border-radius: 3px; }
+  .rcpt-wit { margin-top: 18px; font-size: 17px; letter-spacing: 0.1em; color: var(--noir-brass); text-align: right; }
+
+  .chart-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; }
+  .chart-title { font-family: var(--font-display); font-size: 38px; line-height: 1.08; color: var(--editorial-ink); }
+  .chart-svg { width: 100%; height: auto; display: block; }
+  .editorial-footnote { margin-top: 14px; font-size: 18px; font-weight: 600; color: var(--editorial-ink); letter-spacing: 0.06em; }
+
+  .ledger-head { font-size: 18px; letter-spacing: 0.12em; color: var(--noir-brass); margin-bottom: 18px; }
+  .ledger-rows { display: flex; flex-direction: column; gap: 12px; }
+  .ledger-rule-wrap { width: 100%; height: 3px; background: var(--noir-rule); margin: 22px 0; }
+  .ledger-rule { height: 3px; background: var(--noir-brass); }
+  .ledger-total { display: flex; flex-direction: column; gap: 10px; }
+  .ledger-total-lbl { font-size: 18px; letter-spacing: 0.1em; color: var(--noir-ink-muted); }
+  .ledger-hero { font-size: 72px; font-weight: 700; color: var(--noir-ink); border-bottom: 4px solid var(--noir-loss); padding-bottom: 6px; display: inline-block; }
+  .ledger-yr { font-size: 32px; color: var(--noir-ink-muted); }
+  .brass-pin { color: var(--noir-brass); font-size: 28px; margin-left: 12px; }
+  .rubber-stamp {
+    display: inline-block; align-self: flex-start; margin-top: 8px; padding: 8px 16px;
+    border: 3px solid var(--noir-loss); color: var(--noir-loss);
+    font-size: 24px; font-weight: 700; letter-spacing: 0.12em;
+  }
+  .ledger-vacuum { font-size: 20px; color: var(--noir-brass); letter-spacing: 0.12em; padding: 18px 0; }
+
+  .cmp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .cmp-col { padding: 22px; border: 2px solid var(--editorial-rule); border-radius: 3px; background: var(--editorial-bg); }
+  .cmp-win { border: 3px solid var(--editorial-gain); }
+  .cmp-tag { font-size: 19px; font-weight: 700; letter-spacing: 0.1em; }
+  .cmp-sub { font-size: 20px; color: var(--editorial-ink-muted); margin: 10px 0; }
+  .cmp-total { font-size: 52px; font-weight: 700; }
+  .cmp-delta { display: inline-block; margin-top: 10px; padding: 4px 12px; background: var(--editorial-gain); color: #F3EFE6; font-size: 22px; font-weight: 700; }
+  .pull-quote { margin-top: 24px; padding-top: 20px; border-top: 2px solid var(--editorial-ink); }
+  .quote-text { font-family: var(--font-display); font-size: 46px; line-height: 1.08; color: var(--editorial-ink); }
+  .quote-ref { margin-top: 10px; font-size: 17px; color: var(--editorial-ink-muted); letter-spacing: 0.1em; }
+  .dossier-hl { font-family: var(--font-display); font-size: 50px; line-height: 1.08; color: var(--noir-ink); margin-bottom: 18px; }
+  .dossier-list { padding-left: 26px; display: flex; flex-direction: column; gap: 12px; font-size: 22px; color: var(--noir-ink); }
+
+  /* Lane 3 Editorial Captions (AAA contrast >= 15.8:1) */
+  .caption-line {
+    font-family: var(--font-editorial); font-size: 40px; font-weight: 500;
+    line-height: 1.24; color: var(--noir-ink);
+  }
+  .world-editorial .caption-line { color: var(--editorial-ink); }
+  .caption-word.active { color: var(--noir-brass); font-weight: 700; }
+  .world-editorial .caption-word.active { text-decoration: underline; text-decoration-color: var(--editorial-loss); text-decoration-thickness: 3px; font-weight: 700; }
+
+  /* Cover Mode — centered strictly inside BOTH 3:4 (y:240..1680) and 4:5 (y:285..1635) */
+  .cover-wrap {
+    position: absolute; left: 84px; right: 84px; top: 430px; bottom: 430px;
+    display: flex; flex-direction: column; justify-content: center; gap: 34px; z-index: 10;
+  }
+  .cover-hl { font-family: var(--font-display); font-size: 104px; line-height: 0.98; color: var(--noir-ink); }
+  .cover-stat { font-family: var(--font-mono); font-size: 62px; font-weight: 700; color: var(--noir-brass); border-top: 3px solid var(--noir-rule); padding-top: 24px; }
+  .carousel-caption { position: absolute; left: 64px; right: 64px; bottom: 64px; font-family: var(--font-editorial); font-size: 34px; z-index: 10; }
+</style>
+</head>
+<body>
+<div id="stage-root">
+  <div id="lane-1" class="lane"></div>
+  <div id="lane-2" class="lane"></div>
+  <div id="lane-3" class="lane"></div>
+  <div id="cover-layer" style="display:none;"></div>
+  <canvas id="grain-canvas"></canvas>
+</div>
+<script src="grain.js"></script>
+<script src="archetypes.js"></script>
+<script>
+(function () {
+  "use strict";
+  let DIR = null;
+
+  function findStageAndBeat(frame) {
+    const stages = DIR.stages || [];
+    let st = stages[0];
+    let stIdx = 0;
+    for (let i = 0; i < stages.length; i++) {
+      if (frame >= stages[i].start_frame) { st = stages[i]; stIdx = i; }
+    }
+    let bt = st.beats[0];
+    for (let j = 0; j < st.beats.length; j++) {
+      if (frame >= st.beats[j].start_frame) bt = st.beats[j];
+    }
+    return { st, stIdx, bt };
+  }
+
+  function renderCaption(bt, frame) {
+    const words = bt.words || [];
+    if (!words.length) return "";
+    const ms = (frame / (DIR.fps || 30)) * 1000.0;
+    // Show clean rolling 6-word editorial window so Lane 3 never wraps past 2 lines
+    let cur = 0;
+    for (let i = 0; i < words.length; i++) {
+      if (ms >= words[i].start_ms - 33) cur = i;
+    }
+    const winStart = Math.floor(cur / 6) * 6;
+    const slice = words.slice(winStart, winStart + 6);
+    const spans = slice
+      .map((w, idx) => `<span class="caption-word ${winStart + idx === cur ? "active" : ""}">${w.display}</span>`)
+      .join(" ");
+    return `<div class="caption-line">${spans}</div>`;
+  }
+
+  window.initDirection = function initDirection(directionJson) {
+    DIR = directionJson;
+    return true;
+  };
+
+  window.renderFrame = function renderFrame(frameIdx) {
+    if (!DIR) throw new Error("initDirection() must be called before renderFrame()");
+    const root = document.getElementById("stage-root");
+    const l1 = document.getElementById("lane-1");
+    const l2 = document.getElementById("lane-2");
+    const l3 = document.getElementById("lane-3");
+    document.getElementById("cover-layer").style.display = "none";
+    l1.style.display = "flex"; l2.style.display = "flex"; l3.style.display = "flex";
+
+    // Seamless loop bridge: final 10 frames cross-lock back to Frame 0 Noir Stage 1 receipt
+    const total = DIR.total_frames || 1;
+    const isLoopLock = frameIdx >= total - 10;
+    const { st, stIdx, bt } = isLoopLock ? { st: DIR.stages[0], stIdx: 0, bt: DIR.stages[0].beats[0] } : findStageAndBeat(frameIdx);
+    const renderIdx = isLoopLock ? 0 : frameIdx;
+
+    root.className = st.world === "editorial" ? "world-editorial" : "world-noir";
+    const pct = Math.min(100, Math.max(0, (frameIdx / Math.max(1, total - 1)) * 100));
+    l1.innerHTML = `
+      <div class="l1-row">
+        <span class="eyebrow">${st.eyebrow}</span>
+        <span class="stage-idx tabular">0${stIdx + 1} / 0${DIR.stages.length}</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" style="width:${pct.toFixed(1)}%"></div></div>`;
+
+    const cam = bt.camera || { zoom_from: 1, zoom_to: 1, pan_y_px: 0 };
+    const bp = Math.min(1, Math.max(0, (frameIdx - bt.start_frame) / Math.max(1, bt.end_frame - bt.start_frame)));
+    const z = isLoopLock ? 1.0 : cam.zoom_from + (cam.zoom_to - cam.zoom_from) * bp;
+    const py = isLoopLock ? 0 : (cam.pan_y_px || 0) * bp;
+
+    l2.innerHTML = `<div class="proof-wrap" style="transform:scale(${z.toFixed(4)}) translateY(${py.toFixed(1)}px);">${window.renderArchetype(st, renderIdx, DIR)}</div>`;
+    l3.innerHTML = isLoopLock ? "" : renderCaption(bt, frameIdx);
+    window.renderGrain(document.getElementById("grain-canvas"), renderIdx, st.world);
+    return true;
+  };
+
+  window.renderCover = function renderCover() {
+    if (!DIR) throw new Error("initDirection() required");
+    const c = DIR.cover || {};
+    const root = document.getElementById("stage-root");
+    root.className = c.world === "editorial" ? "world-editorial" : "world-noir";
+    document.getElementById("lane-1").style.display = "none";
+    document.getElementById("lane-2").style.display = "none";
+    document.getElementById("lane-3").style.display = "none";
+    const cl = document.getElementById("cover-layer");
+    cl.style.display = "block";
+    cl.innerHTML = `
+      <div class="cover-wrap">
+        <div class="eyebrow">${c.eyebrow || "DOSSIER"}</div>
+        <div class="cover-hl">${c.headline || ""}</div>
+        <div class="cover-stat tabular">${c.hero_stat || ""}</div>
+      </div>`;
+    window.renderGrain(document.getElementById("grain-canvas"), 0, c.world || "noir");
+    return true;
+  };
+
+  window.renderCarouselSlide = function renderCarouselSlide(slide, scriptStages) {
+    document.body.classList.add("mode-carousel");
+    const root = document.getElementById("stage-root");
+    const l1 = document.getElementById("lane-1");
+    const l2 = document.getElementById("lane-2");
+    const l3 = document.getElementById("lane-3");
+    const cl = document.getElementById("cover-layer");
+    l1.style.display = "none"; l2.style.display = "none"; l3.style.display = "none";
+    cl.style.display = "block";
+
+    if (slide.kind === "cover") {
+      const c = DIR.cover || {};
+      root.className = "world-noir";
+      cl.innerHTML = `<div class="cover-wrap" style="top:180px;bottom:180px;"><div class="eyebrow">${c.eyebrow}</div><div class="cover-hl">${c.headline}</div><div class="cover-stat tabular">${c.hero_stat}</div></div>`;
+      window.renderGrain(document.getElementById("grain-canvas"), 0, "noir");
+      return true;
+    }
+    if (slide.kind === "stage") {
+      const st = (DIR.stages || []).find((s) => s.stage_id === slide.ref) || DIR.stages[0];
+      root.className = st.world === "editorial" ? "world-editorial" : "world-noir";
+      cl.innerHTML = `
+        <div style="position:absolute;left:64px;right:64px;top:90px;z-index:10;"><span class="eyebrow">${st.eyebrow}</span></div>
+        <div style="position:absolute;left:64px;right:64px;top:180px;bottom:180px;display:flex;align-items:center;justify-content:center;z-index:10;">${window.renderArchetype(st, st.end_frame, DIR)}</div>
+        <div class="carousel-caption">${slide.caption || ""}</div>`;
+      window.renderGrain(document.getElementById("grain-canvas"), 0, st.world);
+      return true;
+    }
+    root.className = "world-noir";
+    const fakeStage = { archetype: "dossier_stamp", eyebrow: "ACTION PROTOCOL", wit_label: "DOLLAR MECHANICS", payload: { headline: slide.headline, bullets: slide.bullets || [] }, beats: [{ start_frame: 0, end_frame: 30, action: { op: "stamp" } }] };
+    cl.innerHTML = `<div style="position:absolute;inset:120px 64px;display:flex;align-items:center;justify-content:center;z-index:10;">${window.renderArchetype(fakeStage, 15, DIR)}</div>`;
+    window.renderGrain(document.getElementById("grain-canvas"), 0, "noir");
+    return true;
+  };
+})();
+</script>
+</body>
+</html>

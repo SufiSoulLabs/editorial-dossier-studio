@@ -19,7 +19,7 @@ ALLOWED_ARCHETYPES = {
     "ledger_diff",
     "timeline_notch",
 }
-ALLOWED_VOICE_ENGINES = {"qwen3_custom", "kokoro_82m"}
+ALLOWED_VOICE_ENGINES = {"qwen3_custom"}
 BANNED_CTA_PATTERNS = [
     r"\blike\s+and\s+subscribe\b",
     r"\bsubscribe\b",

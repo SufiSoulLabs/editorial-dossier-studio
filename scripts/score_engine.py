@@ -292,11 +292,27 @@ def mix_and_master_episode(
         gain_lin = 10.0 ** (gain_db / 20.0)
         mastered = mix * gain_lin
 
-        # Gentle transparent peak limiter only if peaks exceed -1.3 dBFS
-        ceil = 10.0 ** (-1.3 / 20.0)
-        peak = float(np.max(np.abs(mastered)))
-        if peak > ceil:
-            mastered = np.tanh(mastered / ceil) * ceil
+        def _transparent_ceiling(sig: np.ndarray, ceil_lin: float = 0.86) -> np.ndarray:
+            knee = 0.78 * ceil_lin
+            mag = np.abs(sig)
+            over = mag > knee
+            if not np.any(over):
+                return sig
+            out = sig.copy()
+            excess = (mag[over] - knee) / (ceil_lin - knee)
+            out[over] = np.sign(sig[over]) * (knee + (ceil_lin - knee) * np.tanh(excess))
+            return out
+
+        ceil = 10.0 ** (-1.2 / 20.0)
+        mastered = _transparent_ceiling(mastered, ceil)
+
+        # 2nd-pass precision trim to land squarely on -14.0 +/- 0.1 LUFS
+        mid_wav = Path(td) / "mid_master.wav"
+        sf.write(mid_wav, mastered.astype(np.float32), SR, subtype="PCM_24")
+        mid = measure_ebur128_ffmpeg(mid_wav, ffmpeg_bin=ffmpeg_bin)
+        delta_db = -14.0 - mid["integrated_lufs"]
+        if abs(delta_db) > 0.05:
+            mastered = _transparent_ceiling(mastered * (10.0 ** (delta_db / 20.0)), ceil)
 
         # Re-zero exact silence window after any numerical operations
         if silence_win:

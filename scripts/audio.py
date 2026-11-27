@@ -48,26 +48,15 @@ def run_modal_audio(
     ep_id = script["episode_id"]
     ep_dir = script_path.parent
     voice_cfg = script["voice"]
-    engine = voice_cfg["engine"]
     speaker = voice_cfg["speaker"]
-
-    if engine == "kokoro_82m":
-        tier, est_s = "cpu_4c_8g", 25.0
-    else:
-        tier, est_s = ("audio_l4" if gpu.upper() == "L4" else "audio_t4"), 25.0
-
+    tier = "audio_l4" if gpu.upper() == "L4" else "audio_t4"
+    est_s = 35.0
     check_budget_before_dispatch(tier, est_s, override_soft_halt=override_soft_halt)
 
     with modal_app.app.run():
-        if engine == "kokoro_82m":
-            res = modal_app.synthesize_kokoro_cpu.remote(script, voice=speaker)
-            cand_key = f"kokoro_{speaker}"
-        elif gpu.upper() == "L4":
-            res = modal_app.synthesize_qwen3_l4_direct.remote(script, speakers=[speaker])
-            cand_key = speaker.lower()
-        else:
-            res = modal_app.synthesize_qwen3_t4.remote(script, speakers=[speaker])
-            cand_key = speaker.lower()
+        fn = modal_app.synthesize_qwen3_l4_direct if gpu.upper() == "L4" else modal_app.synthesize_qwen3_t4
+        res = fn.remote(script, speakers=[speaker])
+    cand_key = speaker.lower()
 
     billed_s = float(res.get("total_s", est_s)) + 2.0  # include scaledown_window=2s
     usage = record_modal_usage("audio", tier, billed_s, ep_id)

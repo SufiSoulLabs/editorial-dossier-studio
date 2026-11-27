@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Stage 3 Video/Cover/Carousel Dispatcher (budget-checked Modal 4-CPU streaming pipe)."""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.budget import check_budget_before_dispatch, record_modal_usage
+from scripts.validate import validate_script
+
+
+def run_render(
+    script_path: Path,
+    *,
+    carousel: bool = False,
+    override_soft_halt: bool = False,
+) -> dict[str, Any]:
+    import modal_app
+
+    script_path = script_path.resolve()
+    ep_dir = script_path.parent
+    dir_path = ep_dir / "3_direction.json"
+    aud_path = ep_dir / "2_audio.wav"
+    if not dir_path.exists() or not aud_path.exists():
+        raise FileNotFoundError(f"Missing {dir_path} or {aud_path}; run audio.py and direct.py first.")
+
+    script = json.loads(script_path.read_text(encoding="utf-8"))
+    validate_script(script)
+    direction = json.loads(dir_path.read_text(encoding="utf-8"))
+    ep_id = script["episode_id"]
+
+    check_budget_before_dispatch("cpu_4c_8g", 90.0, override_soft_halt=override_soft_halt)
+
+    with modal_app.app.run():
+        res = modal_app.render_episode_cpu.remote(
+            direction, script, aud_path.read_bytes(), render_carousel=carousel
+        )
+
+    usage = record_modal_usage("render", "cpu_4c_8g", float(res["elapsed_s"]) + 2.0, ep_id)
+    (ep_dir / "4_video.mp4").write_bytes(res["video_bytes"])
+    (ep_dir / "4_cover.png").write_bytes(res["cover_bytes"])
+    written_carousel = []
+    for fname, data in res.get("carousel_slides", {}).items():
+        (ep_dir / fname).write_bytes(data)
+        written_carousel.append(fname)
+
+    return {
+        "status": "OK",
+        "episode_id": ep_id,
+        "total_frames": res["total_frames"],
+        "video_bytes": len(res["video_bytes"]),
+        "cover_bytes": len(res["cover_bytes"]),
+        "carousel_files": written_carousel,
+        "elapsed_s": res["elapsed_s"],
+        "usage": usage,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Render 4_video.mp4 + 4_cover.png (+ optional --carousel).")
+    parser.add_argument("script_path", type=Path)
+    parser.add_argument("--carousel", action="store_true", help="Also render 6-slide 1080x1350 carousel")
+    parser.add_argument("--override-soft-halt", action="store_true")
+    args = parser.parse_args()
+    out = run_render(args.script_path, carousel=args.carousel, override_soft_halt=args.override_soft_halt)
+    print(json.dumps(out, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -283,3 +283,19 @@ def test_single_utterance_loop_split_zero_click() -> None:
     assert abs((twist_win["end_ms"] - twist_win["start_ms"]) - 260.0) < 2.0
     assert seam_db < -36.0, f"Single-utterance loop split click too loud: {seam_db} dB"
 
+
+def test_one_in_one_out_and_file_discipline() -> None:
+    modal_src = (ROOT / "modal_app.py").read_text(encoding="utf-8")
+    # Losing Kokoro engine & slower snap=True permanently deleted (One In, One Out)
+    assert "kokoro" not in modal_src.lower()
+    assert "snap=True" not in modal_src
+    # Zero Three.js in 2D visual engine (SCARS.md)
+    for web_file in (ROOT / "web").glob("*"):
+        txt = web_file.read_text(encoding="utf-8").lower()
+        assert "three.js" not in txt and "from 'three'" not in txt
+    # Simplicity Law: every .py/.js file <= 350 lines
+    for p in list((ROOT / "scripts").glob("*.py")) + list((ROOT / "web").glob("*.js")) + [ROOT / "modal_app.py"]:
+        n_lines = len(p.read_text(encoding="utf-8").splitlines())
+        assert n_lines <= 350, f"{p.name} has {n_lines} lines (> 350 limit)"
+
+

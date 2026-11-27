@@ -6,7 +6,7 @@
   "art_seed": 14,
   "voice": {
     "engine": "qwen3_custom",
-    "speaker": "aiden",
+    "speaker": "ryan",
     "base_persona": "Intimate, dryly sharp American editorial narrator. Close-mic studio delivery, understated deadpan cadence, crisp consonants, zero hype.",
     "target_wpm": 152
   },

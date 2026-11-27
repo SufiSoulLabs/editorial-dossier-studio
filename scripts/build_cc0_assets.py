@@ -205,15 +205,9 @@ def build_license_manifest() -> Path:
         "models": [
             {
                 "id": "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
-                "role": "Primary TTS (Phase 0 Audition Candidate A/B: Aiden & Ryan)",
+                "role": "Locked Narrator TTS (Phase 0 Winner: Ryan)",
                 "spdx": "Apache-2.0",
                 "provenance_note": "Apache-2.0 weights; proprietary Alibaba training manifest unpublished.",
-            },
-            {
-                "id": "hexgrad/Kokoro-82M",
-                "role": "Strict-Provenance CPU TTS (Phase 0 Audition Candidate C)",
-                "spdx": "Apache-2.0",
-                "provenance_note": "Apache-2.0 weights trained on documented public-domain/permissive speech.",
             },
             {
                 "id": "facebook/wav2vec2-base-960h",

@@ -5,3 +5,12 @@ __pycache__/
 *.wav.tmp
 *.mp4.tmp
 .env
+episodes/*/phase0_audition/
+episodes/*/2_vo_dry.wav
+episodes/*/2_audio.wav
+episodes/*/2_words.json
+episodes/*/3_direction.json
+episodes/*/4_video.mp4
+episodes/*/4_cover.png
+episodes/*/4_carousel_*.png
+episodes/*/5_qa.json

@@ -32,11 +32,43 @@
     A.applyCam(ctx, cam, 1.0);
 
     if (heroIdx >= 0) {
-      Pr.drawShockwaveAndSplatter(ctx, 476, 790, heroRel);
+      Pr.drawShockwaveAndSplatter(ctx, 476, 720, heroRel);
+      // B12 Viral Climax: Live 5-Year Compounding Drain Chart ($1,420 -> $7,100) filling lower half
+      if (glowIdx >= 0) {
+        const gRel = Math.max(0, frame - stage.beats[glowIdx].start_frame);
+        const yrs = [
+          { y: "2026", v: "$1.4K", h: 36 },
+          { y: "2027", v: "$2.8K", h: 66 },
+          { y: "2028", v: "$4.3K", h: 98 },
+          { y: "2029", v: "$5.7K", h: 130 },
+          { y: "2030", v: "$7,100", h: 164 },
+        ];
+        const baseY = 1140;
+        ctx.save();
+        ctx.fillStyle = "rgba(242,197,107,0.92)";
+        ctx.font = '700 20px "IBM Plex Mono", monospace';
+        ctx.textAlign = "center";
+        ctx.fillText("5-YEAR COMPOUNDING DRAIN  //  $7,100 LOST", 476, 945);
+        yrs.forEach((b, i) => {
+          const bp = A.dampedSpring(Math.max(0, gRel - i * 4), 11, 0.62);
+          if (gRel < i * 4) return;
+          const bx = 176 + i * 150;
+          const bh = b.h * bp;
+          ctx.fillStyle = i === 4 ? "#FF6B57" : "rgba(242,197,107,0.82)";
+          Pr.roundRect(ctx, bx - 44, baseY - bh, 88, Math.max(4, bh), 6);
+          ctx.fill();
+          ctx.fillStyle = i === 4 ? "#FFFFFF" : "#F2C56B";
+          ctx.font = '700 22px "IBM Plex Mono", monospace';
+          ctx.fillText(b.v, bx, baseY - bh - 10);
+          ctx.fillStyle = "#B8C4D8";
+          ctx.font = '600 18px "IBM Plex Mono", monospace';
+          ctx.fillText(b.y, bx, baseY + 28);
+        });
+        ctx.restore();
+      }
     } else if (!inVacuum && seqIdx >= 0) {
       const pBar = A.clamp01(seqRel / (seqDur * 0.85));
       const barW = 740, barX = 106, barY = 980;
-      // Crisp vertical brass sum-bracket connecting the 3 invoice slips down to the stacked bar
       ctx.strokeStyle = "rgba(242,197,107,0.55)"; ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(220, 882); ctx.lineTo(220, 912); ctx.lineTo(732, 912); ctx.lineTo(732, 882);
@@ -70,14 +102,14 @@
       const stP = A.dampedSpring(heroRel - 7, 10, 0.5);
       const shown = W.animateNumber(887, 1420, heroRel / 10, "usd_int");
       const rgb = cam.rgbSplit > 0.4 ? `text-shadow:-${cam.rgbSplit.toFixed(1)}px 0 rgba(255,90,90,.8),${cam.rgbSplit.toFixed(1)}px 0 rgba(56,223,201,.8);` : "";
-      const tickX = glowIdx >= 0 ? -((frame - stage.beats[glowIdx].start_frame) * 3.2) % 360 : 0;
+      const cardTop = glowIdx >= 0 ? 48 : 135;
       html = `
-        <div class="hud-safe" style="position:absolute;left:12px;right:12px;top:135px;">
+        <div class="hud-safe" style="position:absolute;left:12px;right:12px;top:${cardTop}px;">
           <div class="slam-card" style="transform:translate(${cam.shakeX.toFixed(1)}px,${cam.shakeY.toFixed(1)}px) scale(${(1.55 - 0.55 * hP).toFixed(3)});">
             <div class="sc-eye tabular">TRUE ANNUAL COST OF “FREE”</div>
             <div class="sc-num tabular" style="${rgb}">${shown}<span class="sc-yr">/yr</span></div>
             <div class="sc-stamp tabular" style="opacity:${A.clamp01((heroRel - 6) / 4).toFixed(2)};transform:rotate(-4.5deg) scale(${(1.6 - 0.6 * stP).toFixed(3)});">PAID IN FULL (BY YOU)</div>
-            ${glowIdx >= 0 ? `<div class="yr-ticker tabular"><div style="transform:translateX(${tickX.toFixed(1)}px);">2026 · 2027 · 2028 · 2029 · 2030 · 2026 · 2027 · 2028 · 2029</div></div>` : ""}
+            ${glowIdx >= 0 ? `<div class="yr-ticker tabular">2026 → 2027 → 2028 → 2029 → 2030</div>` : ""}
           </div>
         </div>`;
     } else if (inVacuum) {
@@ -117,8 +149,8 @@
     A.applyCam(ctx, cam, 1.0);
     if (loopPrimeIdx >= 0) {
       const feedP = A.clamp01(lpRel / 24);
-      Pr.drawThermalReceipt(ctx, 476, 520, feedP, {
-        width: 390, height: 390, mugPrice: "$19.50", footerLabel: "COSTLIEST WORD", footerVal: "“FREE”",
+      Pr.drawThermalReceipt(ctx, 476, 512, feedP, {
+        width: 390, height: 428, mugPrice: "$19.50", footerLabel: "COSTLIEST WORD", footerVal: "“FREE”",
       });
     } else if (quoteIdx >= 0) {
       const wipeX = 1080 * A.aeEase(A.clamp01(qRel / 18));
@@ -140,7 +172,7 @@
 
     let html = "";
     if (loopPrimeIdx >= 0) {
-      html = `<div class="hud-safe badge-strip" style="top:20px;"><span class="pill-dark tabular">SEAMLESS AUDIT LOOP</span></div>`;
+      html = `<div class="hud-safe badge-strip" style="top:18px;"><span class="pill-dark tabular">@DOLLARMECHANICS // AUDIT #014</span></div>`;
     } else if (quoteIdx >= 0) {
       const qP = A.dampedSpring(qRel - 6, 14);
       const ulW = (A.easeOutExpo(A.clamp01((qRel - 10) / 18)) * 100).toFixed(1);
@@ -171,7 +203,7 @@
     const A = AE(), Pr = P();
     const cam = A.computeCamera(0, {});
     A.drawDraftingPaper(ctx, 0, cam, "daylight");
-    Pr.drawThermalReceipt(ctx, 355, 955, 1.0, { width: 340, height: 420, hiP: 1, flipP: 1, mugPrice: "$19.50", footerVal: "$19.50" });
+    Pr.drawThermalReceipt(ctx, 355, 955, 1.0, { width: 340, height: 424, hiP: 1, flipP: 1, mugPrice: "$19.50", footerVal: "$19.50" });
     Pr.drawCeramicMug(ctx, 735, 1240, 1.25, -0.04, 12);
     Pr.drawPendulumTag(ctx, 845, 760, 0.14, 0.85);
     A.applyPrintCraftPass(ctx, 0, cam, false);

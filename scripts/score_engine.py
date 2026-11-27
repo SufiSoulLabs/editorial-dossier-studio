@@ -23,6 +23,7 @@ from scipy.signal import butter, fftconvolve, filtfilt, iirpeak, resample_poly
 
 from scripts.ffmpeg_metrics import measure_ebur128_ffmpeg
 from scripts.foley_timeline import build_foley_events
+from scripts.voice_dsp import apply_broadcast_voice_strip, synthesize_act2_pulse
 
 ROOT = Path(__file__).resolve().parent.parent
 SR = 48000
@@ -212,7 +213,7 @@ def mix_and_master_episode(
     ffmpeg_bin: str = "ffmpeg",
 ) -> dict[str, Any]:
     """Mix dry 48kHz VO + 3-Act CC0 Felt Score + Foley + Pre-Twist Silence -> Broadcast Master."""
-    vo_stereo = _load_48k_stereo(vo_dry_path)
+    vo_stereo = apply_broadcast_voice_strip(_load_48k_stereo(vo_dry_path), sr=SR)
     vo_mono = np.mean(vo_stereo, axis=1)
     n_samples = len(vo_stereo)
 
@@ -221,6 +222,8 @@ def mix_and_master_episode(
     bpm = float(script.get("audio_mood", {}).get("bpm", 68.0))
 
     score = synthesize_3act_score(n_samples, silence_win, bpm=bpm)
+    twist_s = (silence_win[0] / 1000.0) if silence_win else (n_samples / float(SR)) * 0.62
+    score += synthesize_act2_pulse(n_samples, (n_samples / float(SR)) * 0.24, twist_s, bpm=bpm, sr=SR)
     score = _apply_vocal_pocket_eq(score, vo_mono)
 
     # Layer visual-synced multi-hit stereo CC0 Foley (constant-power panning L/R)

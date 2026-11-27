@@ -291,3 +291,21 @@ def test_multi_hit_stereo_foley_timeline() -> None:
     assert {"whip_whoosh", "sub_boom", "box_thud", "heavy_ink_stamp"}.issubset(names)
     assert any(e["pan"] < -0.2 for e in events) and any(e["pan"] > 0.2 for e in events)
 
+
+def test_broadcast_voice_strip_and_act2_pulse() -> None:
+    import numpy as np
+    from scripts.voice_dsp import apply_broadcast_voice_strip, synthesize_act2_pulse
+
+    sr = 48000
+    t = np.arange(sr * 2, dtype=np.float32) / sr
+    vo = np.stack([0.15 * np.sin(2 * np.pi * 220 * t), 0.15 * np.sin(2 * np.pi * 220 * t)], axis=1)
+    cleaned = apply_broadcast_voice_strip(vo, sr=sr)
+    assert cleaned.shape == vo.shape and np.all(np.isfinite(cleaned))
+    assert float(np.sqrt(np.mean(cleaned**2))) > 0.05
+
+    pulse = synthesize_act2_pulse(sr * 20, act2_start_s=5.0, twist_start_s=14.0, bpm=68.0, sr=sr)
+    assert float(np.max(np.abs(pulse[: int(sr * 4.9)]))) == 0.0, "Pulse leaked before Act 2"
+    assert float(np.max(np.abs(pulse[int(sr * 14.0) :]))) == 0.0, "Pulse leaked into twist silence"
+    assert float(np.max(np.abs(pulse[int(sr * 6.0) : int(sr * 13.0)]))) > 0.02
+
+

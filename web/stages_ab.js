@@ -237,6 +237,20 @@
     if (colIdx >= 0) {
       const cp = A.clamp01((colRel - 10) / Math.max(12, stage.end_frame - stage.beats[colIdx].start_frame - 10));
       A.drawSlateCurtain(ctx, cp);
+      // B09 animated ghost receipt + sweeping crimson audit scanline bridging S2 -> S3
+      const scanP = A.clamp01(colRel / 36);
+      ctx.save();
+      ctx.globalAlpha = 0.24 * A.clamp01(colRel / 8);
+      Pr.drawThermalReceipt(ctx, 476, 730, 0.85, { width: 340, height: 370, hiP: 0, flipP: 1, mugPrice: "$19.50", footerVal: "$1,420" });
+      ctx.restore();
+      const scanY = A.lerp(750, 1080, A.aeEase(scanP));
+      ctx.save();
+      ctx.strokeStyle = "#FF6B57"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(270, scanY); ctx.lineTo(682, scanY); ctx.stroke();
+      const sg = ctx.createLinearGradient(0, scanY - 36, 0, scanY);
+      sg.addColorStop(0, "rgba(255,107,87,0)"); sg.addColorStop(1, "rgba(255,107,87,0.28)");
+      ctx.fillStyle = sg; ctx.fillRect(270, scanY - 36, 412, 36);
+      ctx.restore();
     }
 
     const pct0 = W.animateNumber(0, 40, p0, "pct0"), pct1 = W.animateNumber(0, 19.4, p1, "pct1");
@@ -244,7 +258,7 @@
       noteIdx >= 0 && colIdx < 0
         ? `<div class="hud-safe wit-banner" style="top:18px;opacity:${A.clamp01(noteRel / 8).toFixed(2)};"><div class="wb-hl">Not exotic cardboard.</div><div class="wb-sub tabular">FIG 2. GRAVITY, FOR CART MINIMUMS.</div></div>`
         : colIdx >= 0
-          ? `<div class="hud-safe wit-banner dark" style="top:230px;opacity:${A.clamp01(colRel / 10).toFixed(2)};"><div class="wb-hl" style="color:#F8F5EE;">Free always hides on the receipt.</div></div>`
+          ? `<div class="hud-safe wit-banner dark" style="top:90px;opacity:${A.clamp01(colRel / 10).toFixed(2)};"><div class="wb-hl" style="color:#F8F5EE;">Free always hides on the receipt.</div></div>`
           : `<div class="hud-safe stat-pair" style="top:10px;"><div class="sp-box"><div class="sp-k tabular">FREE-SHIP MINIMUM</div><div class="sp-n tabular" style="color:var(--day-brass);">${pct0}</div></div>${b6Idx >= 0 ? `<div class="sp-box hot"><div class="sp-k tabular">STAPLE PRICES</div><div class="sp-n tabular" style="color:var(--day-loss);">${pct1}</div></div>` : ""}</div>`;
     return { worldOverride: colIdx >= 0 && colRel > 22 ? "slate" : null, cam, overlayHtml: html };
   }

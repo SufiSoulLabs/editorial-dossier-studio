@@ -1,13 +1,22 @@
-/* v4.1 Story-Arc Open-Loop Header & Frameless Kinetic Editorial Captions (<= 135 lines).
- * 4-segment Zeigarnik progress bar (01 DECOY · 02 CREEP · 03 $1,420 · 04 FIX) +
- * frameless editorial captions with tight active-word highlight pill & auto-accented figures.
+/* v4.2 Story-Arc Header & Smart Numeric Frameless Editorial Captions (<= 145 lines).
+ * Converts TTS-spelled number phrases ("fourteen-twenty", "forty percent", "nineteen-fifty")
+ * into crisp editorial numerals ("$1,420", "40%", "$19.50") while preserving -33ms CTC sync.
  */
 (function () {
   "use strict";
 
   const clamp01 = (x) => Math.max(0, Math.min(1, x));
   const easeOutCubic = (x) => 1 - Math.pow(1 - clamp01(x), 3);
-  const NUM_RE = /(\$?\d[\d.,]*%?|\b(?:zero-dollar|fourteen-dollar|nineteen-fifty|twenty-nineteen|forty|nineteen|thirty-five|fourteen-twenty)\b)/i;
+  const NUM_RE = /(\$?\d[\d.,]*%?)/;
+  const SINGLE_MAP = {
+    "zero-dollar": "$0",
+    "fourteen-dollar": "$14",
+    "nineteen-fifty": "$19.50",
+    "twenty-nineteen": "2019",
+    "thirty-five": "$35",
+    "fourteen-twenty": "$1,420",
+  };
+  const PCT_MAP = { forty: "40%", nineteen: "19%" };
 
   function esc(str) {
     return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -34,6 +43,27 @@
     if (mode === "pct1") return `+${val.toFixed(1)}%`;
     if (mode === "pct0") return `+${Math.round(val)}%`;
     return val.toFixed(1);
+  }
+
+  function formatDisplayWords(rawWords) {
+    const out = [];
+    for (let i = 0; i < rawWords.length; i++) {
+      const w = rawWords[i];
+      const low = String(w.display || "").toLowerCase().replace(/[.,!?;:'"’”]+$/g, "");
+      const next = rawWords[i + 1];
+      const nextLow = next ? String(next.display || "").toLowerCase().replace(/[.,!?;:'"’”]+$/g, "") : "";
+      if (PCT_MAP[low] && nextLow === "percent") {
+        out.push({ display: PCT_MAP[low], start_ms: w.start_ms, end_ms: next.end_ms || w.end_ms });
+        i += 1;
+        continue;
+      }
+      if (SINGLE_MAP[low]) {
+        out.push({ display: SINGLE_MAP[low], start_ms: w.start_ms, end_ms: w.end_ms });
+        continue;
+      }
+      out.push(w);
+    }
+    return out;
   }
 
   function renderMinimalChrome(stage, stIdx, totalStages, frameIdx, totalFrames, isSlate, stages) {
@@ -63,8 +93,9 @@
   }
 
   function renderCenteredCaptions(bt, frameIdx, fps, isSlate) {
-    const words = bt.words || [];
-    if (!words.length) return "";
+    const raw = bt.words || [];
+    if (!raw.length) return "";
+    const words = formatDisplayWords(raw);
     const ms = (frameIdx / Math.max(1, fps || 30)) * 1000.0;
     let cur = 0;
     for (let i = 0; i < words.length; i++) if (ms >= words[i].start_ms - 33) cur = i;

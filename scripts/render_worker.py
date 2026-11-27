@@ -57,7 +57,7 @@ async def render_all_assets_async(
 
         ffmpeg_cmd = [
             "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-            "-f", "image2pipe", "-vcodec", "png", "-framerate", str(fps), "-i", "pipe:0",
+            "-f", "image2pipe", "-vcodec", "mjpeg", "-framerate", str(fps), "-i", "pipe:0",
             "-i", str(audio_path),
             "-vf", "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p",
             "-c:v", "libx264", "-profile:v", "high", "-level", "4.1",
@@ -118,7 +118,7 @@ async def render_all_assets_async(
                         while len(slots) >= max_inflight and f_idx > next_to_write + max_inflight:
                             await slot_cond.wait()
                     await page.evaluate("(i) => window.renderFrame(i)", f_idx)
-                    png_bytes = await page.screenshot(type="png", animations="disabled")
+                    png_bytes = await page.screenshot(type="jpeg", quality=97, animations="disabled")
                     async with slot_cond:
                         slots[f_idx] = png_bytes
                         slot_cond.notify_all()

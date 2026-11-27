@@ -23,6 +23,8 @@
   .world-slate #vignette {
     background: radial-gradient(ellipse at 50% 48%, transparent 38%, rgba(12, 18, 30, 0.42) 100%);
   }
+  #focus-scrim { position: absolute; inset: 0; z-index: 4; pointer-events: none; background: rgba(247, 243, 234, 0.72); opacity: 0; }
+  .world-slate #focus-scrim { background: rgba(20, 30, 48, 0.72); }
   #grain-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; image-rendering: pixelated; }
 
   /* Readable HUD-Safe Lanes (x in [64, 888] = 824px, y in [270, 1375], 24px gutters) */
@@ -183,6 +185,7 @@
 <div id="stage-root" class="world-daylight">
   <div id="plate-layer"><img id="bg-plate" alt="" /></div>
   <div id="vignette"></div>
+  <div id="focus-scrim"></div>
   <div id="lane-1" class="lane"></div>
   <div id="lane-2" class="lane"></div>
   <div id="lane-3" class="lane"></div>
@@ -221,6 +224,7 @@
     const root = document.getElementById("stage-root");
     const plateLayer = document.getElementById("plate-layer");
     const bgImg = document.getElementById("bg-plate");
+    const focusScrim = document.getElementById("focus-scrim");
     const l1 = document.getElementById("lane-1"), l2 = document.getElementById("lane-2"), l3 = document.getElementById("lane-3");
     document.getElementById("cover-layer").style.display = "none";
     l1.style.display = "flex"; l2.style.display = "block"; l3.style.display = "flex";
@@ -236,12 +240,12 @@
     const desiredSrc = plateUrl(scene.plate);
     if (bgImg.getAttribute("src") !== desiredSrc) bgImg.setAttribute("src", desiredSrc);
 
-    // 10-frame whip-pan entrance on stage transitions (S2, S3, S4)
+    // 8-frame whip-pan entrance on stage transitions (S2, S3, S4)
     const stageRel = Math.max(0, renderIdx - st.start_frame);
     const whip = stIdx > 0 && stageRel < 8 ? (1 - window.KineticWidgets.easeOutCubic(stageRel / 8)) * 90 : 0;
     const cam = scene.cam || { zoom: 1.04, panX: 0, panY: 0, blur: 0, tilt: 0 };
     plateLayer.style.transform = `translate3d(${(cam.panX + whip).toFixed(1)}px, ${cam.panY.toFixed(1)}px, 0) scale(${cam.zoom.toFixed(4)}) rotate(${(cam.tilt || 0).toFixed(2)}deg)`;
-    plateLayer.style.filter = cam.blur > 0.1 ? `blur(${cam.blur.toFixed(1)}px)` : "none";
+    focusScrim.style.opacity = Math.min(1, (cam.blur || 0) / 5.5).toFixed(2);
 
     l1.innerHTML = window.KineticWidgets.renderMinimalChrome(st, stIdx, DIR.stages.length, renderIdx, total);
     l2.innerHTML = scene.overlayHtml;
@@ -266,7 +270,7 @@
     document.getElementById("stage-root").className = "world-daylight";
     document.getElementById("bg-plate").setAttribute("src", plateUrl("S1.webp"));
     document.getElementById("plate-layer").style.transform = "scale(1.06)";
-    document.getElementById("plate-layer").style.filter = "none";
+    document.getElementById("focus-scrim").style.opacity = "0";
     document.getElementById("lane-1").style.display = "none";
     document.getElementById("lane-2").style.display = "none";
     document.getElementById("lane-3").style.display = "none";

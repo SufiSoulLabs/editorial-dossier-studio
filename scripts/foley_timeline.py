@@ -89,5 +89,21 @@ def build_foley_events(
                 add(onset_ms + (14 / 30.0) * 1000.0, "box_thud", gain=0.26, pan=-0.38)
                 add(onset_ms + (42 / 30.0) * 1000.0, "paper_flip_crisp", gain=0.25, pan=0.38)
 
+            # v5.1 Grammar-of-Motion verb-driven stereo Foley hits
+            for idx_v, bv in enumerate(beat.get("verbs") or []):
+                vname = bv.get("verb", "")
+                pan = -0.30 if idx_v % 2 == 0 else 0.30
+                if vname == "stamp_slam":
+                    add(onset_ms - 20.0, "sub_boom", gain=0.40, pan=0.0)
+                    add(onset_ms + 200.0, "heavy_ink_stamp", gain=0.32, pan=0.10)
+                elif vname == "drop_settle":
+                    add(onset_ms + 280.0, "box_thud", gain=0.24, pan=pan)
+                elif vname == "xray_laser_scan":
+                    add(onset_ms + 40.0, "mechanical_click", gain=0.22, pan=0.0)
+                elif vname == "ink_wipe":
+                    add(onset_ms + 20.0, "paper_flip_crisp", gain=0.22, pan=pan)
+                elif vname == "draw_trace":
+                    add(onset_ms + 60.0, "pen_underline", gain=0.20, pan=pan)
+
     events.sort(key=lambda e: e["trigger_s"])
     return events

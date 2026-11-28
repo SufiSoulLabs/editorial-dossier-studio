@@ -17,8 +17,12 @@
     "fourteen-twenty": "$1,420",
     "two-thousand": "2000",
     "six-hour": "6-hour",
+    "one-percent": "1%",
+    "twenty-eight": "28%",
+    "thirty-five": "35",
+    "three-hundred": "$300K",
   };
-  const PCT_MAP = { forty: "40%", nineteen: "19%", ninety: "90%" };
+  const PCT_MAP = { forty: "40%", nineteen: "19%", ninety: "90%", one: "1%", "twenty-eight": "28%", sixty: "60%" };
 
   function esc(str) {
     return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -118,7 +122,7 @@
     const popRel = Math.max(0, ((ms - (activeW.start_ms - 33)) / 1000.0) * 30.0);
     const popScale = 1.0 + 0.08 * (1 - clamp01(popRel / 5));
 
-    const STOP = new Set(["the", "a", "an", "in", "of", "to", "on", "is", "it", "and", "for"]);
+    const STOP = new Set(["the", "a", "an", "in", "of", "to", "on", "is", "it", "and", "for", "that", "you", "your", "why"]);
     const spans = slice
       .map((w, i) => {
         const rawLow = String(w.display || "").toLowerCase().replace(/[^a-z0-9]/g, "");

@@ -1,0 +1,160 @@
+/* v5.1 Layer 3: 6 Composable Motion Verbs (<= 160 lines).
+ * Supports single verb, parallel composition, or sequence composition on any actor:
+ *   drop_settle | ink_wipe | stamp_slam | xray_laser_scan | draw_trace | dim_spotlight
+ */
+(function () {
+  "use strict";
+
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  const easeOutExpo = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+  const aeEase = (t) => {
+    const x = clamp01(t);
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  };
+  const dampedSpring = (f, dur = 16, zeta = 0.56) => {
+    if (f <= 0) return 0;
+    const t = f / Math.max(1, dur);
+    if (t >= 2.2) return 1;
+    const w = 6.2;
+    return 1 - Math.exp(-zeta * w * t) * (Math.cos(w * t) + zeta * Math.sin(w * t));
+  };
+
+  function defaultState() {
+    return {
+      dx: 0,
+      dy: 0,
+      scale: 1,
+      rot: 0,
+      alpha: 1,
+      squash: 0,
+      vx: 0,
+      vy: 0,
+      clipProg: 1,
+      clipDir: "ltr",
+      xraySplit: 0,
+      traceProg: 1,
+      stampProg: 0,
+      dustRel: -1,
+      shakeAmp: 0,
+      shakeRel: 99,
+      rgbSplit: 0,
+    };
+  }
+
+  function applyOneVerb(state, spec, relFrame) {
+    if (!spec || !spec.verb) return;
+    const delay = Number(spec.delay_f || 0);
+    const dur = Math.max(4, Number(spec.dur_f || 18));
+    const f = relFrame - delay;
+    const p = clamp01(f / dur);
+    const v = spec.verb;
+
+    if (v === "drop_settle") {
+      const dist = Number(spec.distance_px || 260);
+      if (f < 0) {
+        state.alpha = 0;
+        state.dy -= dist;
+        return;
+      }
+      const fallF = Math.max(6, Math.round(dur * 0.55));
+      if (f < fallF) {
+        const ft = clamp01(f / fallF);
+        state.dy += -dist * (1 - ft * ft);
+        state.vy += (dist / fallF) * 2 * ft * 0.5;
+        state.alpha *= clamp01(f / 3);
+      } else {
+        const landF = f - fallF;
+        state.squash += landF < 12 ? Math.sin(landF * 0.85) * Math.exp(-landF * 0.32) : 0;
+        state.dustRel = landF;
+      }
+    } else if (v === "ink_wipe") {
+      state.clipDir = spec.dir || "ltr";
+      state.clipProg = f <= 0 ? 0 : easeOutExpo(p);
+      state.alpha *= f <= 0 ? 0 : 1;
+    } else if (v === "stamp_slam") {
+      if (f < 0) {
+        state.alpha = 0;
+        return;
+      }
+      const sp = dampedSpring(f, Math.min(14, dur), 0.52);
+      state.scale *= 1.52 - 0.52 * sp;
+      state.alpha *= clamp01(f / 3);
+      state.stampProg = clamp01((f - 5) / 6);
+      state.shakeAmp = Math.max(state.shakeAmp, Number(spec.shake_amp || 10));
+      state.shakeRel = Math.min(state.shakeRel, f);
+      state.rgbSplit = Math.max(state.rgbSplit, Number(spec.rgb_split || 7));
+    } else if (v === "xray_laser_scan") {
+      const scanDur = Math.max(12, Number(spec.dur_f || 32));
+      const sp = clamp01(f / scanDur);
+      state.xraySplit = Math.max(state.xraySplit, aeEase(sp));
+    } else if (v === "draw_trace") {
+      state.traceProg = f <= 0 ? 0 : easeOutExpo(p);
+    } else if (v === "dim_spotlight") {
+      const targetAlpha = spec.focus ? 1.0 : Number(spec.dim_alpha ?? 0.24);
+      const t = f <= 0 ? 0 : easeOutExpo(p);
+      state.alpha *= 1.0 + (targetAlpha - 1.0) * t;
+      if (spec.focus) state.scale *= 1.0 + 0.04 * t;
+    }
+  }
+
+  function evalVerbNode(state, node, relFrame) {
+    if (!node) return;
+    if (Array.isArray(node)) {
+      node.forEach((item) => evalVerbNode(state, item, relFrame));
+      return;
+    }
+    if (node.mode === "parallel" && Array.isArray(node.items)) {
+      node.items.forEach((item) => evalVerbNode(state, item, relFrame));
+      return;
+    }
+    if (node.mode === "sequence" && Array.isArray(node.items)) {
+      let offset = Number(node.delay_f || 0);
+      for (const item of node.items) {
+        evalVerbNode(state, item, relFrame - offset);
+        offset += Math.max(4, Number(item.dur_f || 14)) + Number(item.delay_f || 0);
+      }
+      return;
+    }
+    applyOneVerb(state, node, relFrame);
+  }
+
+  function evalActorVerbs(actor, stage, frame) {
+    const state = defaultState();
+    const beats = stage.beats || [];
+    const enterIdx = actor.enter_beat
+      ? Math.max(0, beats.findIndex((b) => b.beat_id === actor.enter_beat))
+      : 0;
+    const enterStart = beats[enterIdx]?.start_frame ?? stage.start_frame ?? 0;
+
+    if (frame < enterStart) {
+      state.alpha = 0;
+      return state;
+    }
+    if (actor.exit_beat) {
+      const exIdx = beats.findIndex((b) => b.beat_id === actor.exit_beat);
+      if (exIdx >= 0 && frame >= beats[exIdx].start_frame) {
+        state.alpha = 0;
+        return state;
+      }
+    }
+
+    if (actor.verbs) evalVerbNode(state, actor.verbs, frame - enterStart);
+
+    // Evaluate any beat-triggered verb overlays (allows persistent stage mutations across beats!)
+    for (const bt of beats) {
+      if (frame < bt.start_frame) continue;
+      const bVerbs = bt.verbs || bt.action?.verbs;
+      if (!Array.isArray(bVerbs)) continue;
+      for (const bv of bVerbs) {
+        if (bv.actor === actor.id || bv.actor === "*") {
+          evalVerbNode(state, bv, frame - bt.start_frame);
+        }
+      }
+    }
+    return state;
+  }
+
+  const api = { defaultState, evalVerbNode, evalActorVerbs };
+  if (typeof window !== "undefined") window.GrammarVerbs = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})();

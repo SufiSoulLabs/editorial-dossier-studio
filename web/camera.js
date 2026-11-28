@@ -1,0 +1,192 @@
+/* v5.1 Layer 4: Continuous Drafting Desk Camera & Zero-Code Universal Renderer (<= 215 lines).
+ * Evaluates Frame = f(t, scene_graph) across shared world coordinates (pan|dolly|zoom_detail)
+ * and crisp Noir/Daylight polarity transitions (crimson_slash|paper_pull|hard_ink_cut).
+ */
+(function () {
+  "use strict";
+
+  const AE = () => window.AECore;
+  const GL = () => window.GrammarLayouts;
+  const GV = () => window.GrammarVerbs;
+  const GA = () => window.GrammarActors;
+
+  const CONTINUOUS_MODES = new Set(["pan", "dolly", "zoom_detail"]);
+
+  function _worldPos(stage, idx) {
+    if (Array.isArray(stage?.world_pos) && stage.world_pos.length === 2) {
+      return [Number(stage.world_pos[0]) || 0, Number(stage.world_pos[1]) || 0];
+    }
+    return [idx * 1180, 0];
+  }
+
+  function _renderSceneGraphActors(ctx, stage, frame, isSlate) {
+    const sg = stage.scene_graph;
+    if (!sg) return { shakeAmp: 0, shakeRel: 99, rgbSplit: 0 };
+    const actors = sg.actors || [];
+    const slots = GL().solveLayout(sg.layout || "solo_center", actors);
+    const actorRects = {};
+    const motions = {};
+    let shakeAmp = 0, shakeRel = 99, rgbSplit = 0;
+
+    for (const a of actors) {
+      if (a.type !== "connector_arrow") {
+        actorRects[a.id] = slots[a.slot || "primary"] || slots.primary;
+      }
+      const m = GV().evalActorVerbs(a, stage, frame);
+      motions[a.id] = m;
+      if (m.shakeAmp > shakeAmp) {
+        shakeAmp = m.shakeAmp;
+        shakeRel = m.shakeRel;
+      }
+      if (m.rgbSplit > rgbSplit) rgbSplit = m.rgbSplit;
+    }
+
+    // Draw primary actors first, then dynamic connector_arrows on top
+    for (const a of actors) {
+      if (a.type !== "connector_arrow") {
+        GA().renderActor(ctx, a, actorRects[a.id], actorRects, motions[a.id], frame, isSlate);
+      }
+    }
+    for (const a of actors) {
+      if (a.type === "connector_arrow") {
+        GA().renderActor(ctx, a, null, actorRects, motions[a.id], frame, isSlate);
+      }
+    }
+    return { shakeAmp, shakeRel, rgbSplit };
+  }
+
+  function _drawTransitionOverlay(ctx, mode, prog) {
+    const A = AE();
+    if (prog >= 1 || prog <= 0) return;
+    if (mode === "crimson_slash") {
+      A.drawDiagonalWipe(ctx, prog, "#C62828", "#F2C56B");
+    } else if (mode === "paper_pull") {
+      A.drawDiagonalWipe(ctx, prog, "#EFE9DC", "#C62828");
+    } else if (mode === "hard_ink_cut" && prog < 0.35) {
+      ctx.save();
+      ctx.fillStyle = `rgba(14,22,36,${(1 - prog / 0.35).toFixed(2)})`;
+      ctx.fillRect(0, 0, 1080, 1920);
+      ctx.restore();
+    }
+  }
+
+  function renderStage(ctx, stage, frame, dir) {
+    const A = AE();
+    const stages = dir?.stages || [];
+    const stIdx = Math.max(0, stages.findIndex((s) => s.stage_id === stage.stage_id));
+    const prevStage = stIdx > 0 ? stages[stIdx - 1] : null;
+    const stRel = Math.max(0, frame - (stage.start_frame || 0));
+    const stDur = Math.max(1, (stage.end_frame || 1) - (stage.start_frame || 0));
+    const sg = stage.scene_graph || {};
+    const transMode = stage.camera_transition || sg.camera_transition || (stIdx === 0 ? "cold_open" : "paper_pull");
+
+    // Detect active twist-silence vacuum
+    const tw = dir?.twist_silence_window_ms;
+    const ms = (frame / (dir?.fps || 30)) * 1000.0;
+    const inVacuum = Boolean(tw && ms >= tw.start_ms && ms <= tw.end_ms);
+
+    const world = stage.world || "daylight";
+    const isSlate = world === "slate";
+    const [curWx, curWy] = _worldPos(stage, stIdx);
+    const [prevWx, prevWy] = prevStage ? _worldPos(prevStage, stIdx - 1) : [curWx, curWy];
+
+    // Continuous drafting desk pan / dolly / zoom_detail interpolation
+    const transFrames = CONTINUOUS_MODES.has(transMode) ? 18 : 10;
+    const isContinuous = Boolean(prevStage && prevStage.scene_graph && CONTINUOUS_MODES.has(transMode) && stRel < transFrames);
+    const tp = isContinuous ? A.aeEase(A.clamp01(stRel / transFrames)) : 1;
+
+    const camWorldX = isContinuous ? A.lerp(prevWx, curWx, tp) : curWx;
+    const camWorldY = isContinuous ? A.lerp(prevWy, curWy, tp) : curWy;
+    const baseZoom = transMode === "dolly"
+      ? A.lerp(0.94, 1.02, A.easeOutExpo(stRel / Math.max(24, stDur)))
+      : transMode === "zoom_detail"
+      ? A.lerp(0.92, 1.05, A.easeOutExpo(stRel / 22))
+      : 1.0 + 0.025 * A.clamp01(stRel / Math.max(30, stDur));
+
+    const cam = A.computeCamera(frame, {
+      x: camWorldX * 0.12,
+      y: camWorldY * 0.12,
+      zoom: baseZoom,
+    });
+
+    // 1. Draw continuous background world (Daylight/Paper drafting table OR Luminous Prussian-Slate Noir)
+    if (isSlate) {
+      A.drawSlateStudio(ctx, frame, cam, inVacuum ? 1 : 0);
+    } else {
+      A.drawDraftingPaper(ctx, frame, cam, world);
+      if (sg.horizon_y) A.drawStudioHorizon(ctx, sg.horizon_y, cam, world);
+    }
+
+    // 2. Render outgoing + incoming stages in shared world coordinates during continuous desk moves
+    ctx.save();
+    A.applyCam(ctx, cam, 1.0);
+    if (isContinuous && prevStage) {
+      window.__AUDIT_SKIP_CANVAS_TEXT__ = true;
+      ctx.save();
+      ctx.translate(prevWx - camWorldX, prevWy - camWorldY);
+      _renderSceneGraphActors(ctx, prevStage, Math.max(prevStage.start_frame, (prevStage.end_frame || 1) - 1), prevStage.world === "slate");
+      ctx.restore();
+      window.__AUDIT_SKIP_CANVAS_TEXT__ = false;
+    }
+    ctx.save();
+    ctx.translate(curWx - camWorldX, curWy - camWorldY);
+    if (!inVacuum) {
+      if (isContinuous) window.__AUDIT_SKIP_CANVAS_TEXT__ = true;
+      _renderSceneGraphActors(ctx, stage, frame, isSlate);
+      window.__AUDIT_SKIP_CANVAS_TEXT__ = false;
+    }
+    ctx.restore();
+    ctx.restore();
+
+    // 3. Crisp polarity transition wipe (crimson_slash / paper_pull / hard_ink_cut)
+    if (!CONTINUOUS_MODES.has(transMode) && stIdx > 0 && stRel < transFrames) {
+      _drawTransitionOverlay(ctx, transMode, stRel / transFrames);
+    }
+
+    // 4. Optional twist vacuum tension bar (when silence drop occurs inside a grammar stage)
+    let overlayHtml = "";
+    if (inVacuum) {
+      const vacW = (180 + 120 * Math.abs(Math.sin(frame * 0.25))).toFixed(0);
+      const lbl = (sg.vacuum_label || "AUDITING TRUE COST").replace(/</g, "&lt;");
+      overlayHtml = `<div class="hud-safe vacuum-bar" style="top:340px;"><div class="vac-lbl tabular">${lbl}</div><div class="vac-rule" style="width:${vacW}px;"></div></div>`;
+    }
+
+    return { worldOverride: world, cam, overlayHtml };
+  }
+
+  function renderCover(ctx, dir) {
+    const A = AE();
+    const cover = dir?.cover || {};
+    const world = cover.world || "daylight";
+    const isSlate = world === "slate";
+    const cam = A.computeCamera(0, {});
+
+    if (isSlate) A.drawSlateStudio(ctx, 0, cam, 0);
+    else {
+      A.drawDraftingPaper(ctx, 0, cam, world);
+      A.drawStudioHorizon(ctx, 1320, cam, world);
+    }
+
+    const sg = cover.scene_graph || {};
+    const slots = GL().solveCoverSlots();
+    const actors = sg.actors || [];
+    const actorRects = {};
+    for (const a of actors) {
+      if (a.type !== "connector_arrow") actorRects[a.id] = slots[a.slot || "center"] || slots.center;
+    }
+    const baseMotion = GV().defaultState();
+    for (const a of actors) {
+      if (a.type !== "connector_arrow") {
+        GA().renderActor(ctx, a, actorRects[a.id], actorRects, baseMotion, 0, isSlate);
+      }
+    }
+    for (const a of actors) {
+      if (a.type === "connector_arrow") {
+        GA().renderActor(ctx, a, null, actorRects, baseMotion, 0, isSlate);
+      }
+    }
+    A.applyPrintCraftPass(ctx, 0, cam, isSlate);
+  }
+
+  window.GrammarScene = { renderStage, renderCover };
+})();

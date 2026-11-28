@@ -1,0 +1,94 @@
+/* v5.1 Layer 2: 5 Safe-Zone Spatial Layouts (<= 135 lines).
+ * Every returned slot rect { x, y, w, h, cx, cy } is mathematically clamped inside
+ * x in [64, 888], y in [378, 1206] so 0 px HUD spill is guaranteed by construction.
+ */
+(function () {
+  "use strict";
+
+  const SAFE = Object.freeze({ x: 64, y: 378, w: 824, h: 828, x2: 888, y2: 1206 });
+  const PAD = 8;
+  const GAP = 22;
+
+  function clampRect(r) {
+    const x = Math.max(SAFE.x + PAD, Math.min(SAFE.x2 - PAD - 40, Math.round(r.x)));
+    const y = Math.max(SAFE.y + PAD, Math.min(SAFE.y2 - PAD - 40, Math.round(r.y)));
+    const w = Math.max(40, Math.min(SAFE.x2 - PAD - x, Math.round(r.w)));
+    const h = Math.max(40, Math.min(SAFE.y2 - PAD - y, Math.round(r.h)));
+    return { x, y, w, h, cx: Math.round(x + w / 2), cy: Math.round(y + h / 2) };
+  }
+
+  function solveLayout(layoutName, actors) {
+    const used = new Set((actors || []).map((a) => a.slot || "primary"));
+    const innerX = SAFE.x + PAD;
+    const innerW = SAFE.w - PAD * 2; // 808px
+    let topY = SAFE.y + PAD;         // 386px
+    let botY = SAFE.y2 - PAD;        // 1198px
+    const slots = {};
+
+    if (used.has("header")) {
+      const hh = 136;
+      slots.header = clampRect({ x: innerX, y: topY, w: innerW, h: hh });
+      topY += hh + GAP;
+    }
+    if (used.has("footer")) {
+      const fh = 128;
+      slots.footer = clampRect({ x: innerX, y: botY - fh, w: innerW, h: fh });
+      botY -= fh + GAP;
+    }
+    if (used.has("badge_tr")) {
+      slots.badge_tr = clampRect({ x: innerX + innerW - 216, y: SAFE.y + PAD, w: 216, h: 170 });
+    }
+
+    const bodyH = Math.max(220, botY - topY);
+
+    if (layoutName === "split_lr") {
+      const colW = Math.floor((innerW - GAP) / 2);
+      slots.left = clampRect({ x: innerX, y: topY, w: colW, h: bodyH });
+      slots.right = clampRect({ x: innerX + colW + GAP, y: topY, w: colW, h: bodyH });
+      slots.primary = slots.left;
+    } else if (layoutName === "stack_tb") {
+      const topH = Math.floor((bodyH - GAP) * 0.50);
+      const botH = bodyH - GAP - topH;
+      slots.top = clampRect({ x: innerX, y: topY, w: innerW, h: topH });
+      slots.bottom = clampRect({ x: innerX, y: topY + topH + GAP, w: innerW, h: botH });
+      slots.primary = slots.top;
+    } else if (layoutName === "asymmetric_2_1") {
+      const mainW = Math.floor((innerW - GAP) * 0.64);
+      const asideW = innerW - GAP - mainW;
+      slots.main = clampRect({ x: innerX, y: topY, w: mainW, h: bodyH });
+      slots.aside = clampRect({ x: innerX + mainW + GAP, y: topY, w: asideW, h: bodyH });
+      slots.primary = slots.main;
+    } else if (layoutName === "timeline_rail") {
+      const railH = Math.min(260, Math.floor(bodyH * 0.44));
+      const railY = topY + Math.floor((bodyH - railH) / 2);
+      slots.rail = clampRect({ x: innerX, y: railY, w: innerW, h: railH });
+      const nGap = 16;
+      const nW = Math.floor((innerW - nGap * 3) / 4);
+      for (let i = 0; i < 4; i++) {
+        slots[`node_${i}`] = clampRect({ x: innerX + i * (nW + nGap), y: railY, w: nW, h: railH });
+      }
+      slots.primary = slots.rail;
+    } else {
+      // solo_center (default)
+      const soloW = Math.min(innerW, 772);
+      const soloX = innerX + Math.floor((innerW - soloW) / 2);
+      slots.primary = clampRect({ x: soloX, y: topY, w: soloW, h: bodyH });
+      slots.center = slots.primary;
+    }
+
+    return slots;
+  }
+
+  function solveCoverSlots() {
+    return {
+      primary: { x: 84, y: 920, w: 460, h: 460, cx: 314, cy: 1150 },
+      right: { x: 560, y: 950, w: 360, h: 420, cx: 740, cy: 1160 },
+      center: { x: 240, y: 900, w: 600, h: 480, cx: 540, cy: 1140 },
+      badge_tr: { x: 700, y: 690, w: 220, h: 210, cx: 810, cy: 795 },
+    };
+  }
+
+  const api = { SAFE, clampRect, solveLayout, solveCoverSlots };
+  if (typeof window !== "undefined") window.GrammarLayouts = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})();

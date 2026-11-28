@@ -1,0 +1,413 @@
+{
+  "$schema": "reel-maker/script-v1.json",
+  "episode_id": "ep003_401k_fee_erosion",
+  "title": "Why Your 401(k) Fee Quietly Eats 28% of Your Retirement",
+  "target_duration_s": 45.0,
+  "art_seed": 4010,
+  "computed_values": {
+    "principal_usd": "$100,000",
+    "years_n": "35 YRS",
+    "gross_rate_pct": "7.0%",
+    "active_fee_pct": "1.00%",
+    "index_fee_pct": "0.05%",
+    "gross_final_usd": "$1,067,658",
+    "gross_short": "$1.07M",
+    "active_final_usd": "$768,609",
+    "active_short": "$769K",
+    "index_final_usd": "$1,050,334",
+    "index_short": "$1.05M",
+    "total_lost_usd": "$299,049",
+    "total_lost_pct": "28%",
+    "neg_lost_pct": "-28%",
+    "direct_fees_short": "-$111K",
+    "direct_fees_share": "37%",
+    "lost_growth_short": "-$188K",
+    "lost_growth_share": "63%",
+    "index_savings_usd": "+$281,726",
+    "index_savings_short": "$282K"
+  },
+  "voice": {
+    "engine": "qwen3_custom",
+    "speaker": "ryan",
+    "base_persona": "Sharp, calm American financial-investigative narrator. Close-mic studio authority, crisp consonants, measured emphasis, zero hype.",
+    "target_wpm": 152
+  },
+  "audio_mood": {
+    "key": "Dm",
+    "bpm": 68,
+    "arc": "noir_investigative"
+  },
+  "loop_bridge": {
+    "enabled": true,
+    "full_sentence": "Which is why one tiny percent costs a third of your life, so check your fee.",
+    "split_after_word": "life"
+  },
+  "props": [
+    {
+      "key": "brass_hourglass",
+      "subject": "simple vintage architectural hourglass with dark charcoal frame, warm ochre sand in the upper bulb trickling into a terracotta sand mound in the lower bulb",
+      "seed": 77
+    },
+    {
+      "key": "index_ledger",
+      "subject": "simple minimalist hardcover archival finance portfolio folder in deep slate blue and cream ivory paper pages with an ochre bookmark ribbon",
+      "seed": 133
+    }
+  ],
+  "cover": {
+    "eyebrow": "DOSSIER 003 // RETIREMENT FEE AUDIT",
+    "headline": "How 1% Eats 28% of Your 401(k)",
+    "hero_stat": "{active_fee_pct} FEE -> {neg_lost_pct}",
+    "world": "slate",
+    "scene_graph": {
+      "actors": [
+        { "id": "cov_hg", "type": "gouache_prop", "slot": "primary", "prop_key": "brass_hourglass", "xray_split": 0.48, "shadow": false, "max_height": 390 },
+        { "id": "cov_tag", "type": "hanging_tag", "slot": "badge_tr", "title": "{total_lost_pct} GONE", "subtitle": "35-YR AUDIT" }
+      ]
+    }
+  },
+  "stages": [
+    {
+      "stage_id": "S1",
+      "world": "slate",
+      "archetype": "grammar_scene",
+      "camera_transition": "cold_open",
+      "world_pos": [0, 0],
+      "eyebrow": "EXHIBIT A // THE ONE-PERCENT ILLUSION",
+      "wit_label": "SILENT COMPOUND DRAIN",
+      "payload": { "arc_label": "01 FEE" },
+      "scene_graph": {
+        "layout": "solo_center",
+        "actors": [
+          {
+            "id": "s1_head",
+            "type": "stat_plate",
+            "slot": "header",
+            "eyebrow": "ANNUAL EXPENSE RATIO // {years_n}",
+            "value": "{active_fee_pct} -> {neg_lost_pct}",
+            "accent": "loss",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 14 }
+          },
+          {
+            "id": "s1_hourglass",
+            "type": "gouache_prop",
+            "slot": "primary",
+            "prop_key": "brass_hourglass",
+            "bob": true,
+            "shadow": false,
+            "specimen_label": "SPECIMEN 03  //  COMPOUNDING FEE DRAG",
+            "verbs": { "verb": "drop_settle", "distance_px": 140, "dur_f": 18 }
+          },
+          {
+            "id": "s1_tag",
+            "type": "hanging_tag",
+            "slot": "badge_tr",
+            "title": "{active_fee_pct} FEE",
+            "subtitle": "LOOKS SMALL",
+            "enter_beat": "B02",
+            "verbs": { "verb": "drop_settle", "distance_px": 120, "dur_f": 16 }
+          },
+          {
+            "id": "s1_footer",
+            "type": "stat_plate",
+            "slot": "footer",
+            "eyebrow": "TOTAL RETIREMENT LOST ON {principal_usd}",
+            "value": "{total_lost_usd}",
+            "stamp": "QUIETLY ERASED",
+            "accent": "loss",
+            "enter_beat": "B04",
+            "verbs": { "verb": "stamp_slam", "dur_f": 16, "shake_amp": 10, "rgb_split": 8 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B01",
+          "text": "So check your fee.",
+          "hold_ms": 240,
+          "foley": "mechanical_click",
+          "action": { "op": "stage_enter", "target": "s1_hourglass" },
+          "verbs": [{ "actor": "s1_hourglass", "verb": "xray_laser_scan", "delay_f": 6, "dur_f": 28 }]
+        },
+        {
+          "beat_id": "B02",
+          "text": "A one percent retirement fee sounds harmless.",
+          "hold_ms": 220,
+          "foley": "paper_tick",
+          "action": { "op": "tag_drop", "target": "s1_tag" },
+          "verbs": [{ "actor": "s1_tag", "verb": "drop_settle", "dur_f": 16 }]
+        },
+        {
+          "beat_id": "B03",
+          "text": "Most workers shrug and click accept.",
+          "hold_ms": 240,
+          "foley": "detent_click",
+          "action": { "op": "scan_lock", "target": "s1_hourglass" },
+          "verbs": [{ "actor": "s1_hourglass", "verb": "xray_laser_scan", "dur_f": 26 }]
+        },
+        {
+          "beat_id": "B04",
+          "text": "Over thirty-five years, it erases twenty-eight percent of your future.",
+          "hold_ms": 380,
+          "foley": "heavy_ink_stamp",
+          "action": { "op": "slam_total", "target": "s1_footer" },
+          "verbs": [{ "actor": "s1_footer", "verb": "stamp_slam", "dur_f": 16 }]
+        }
+      ]
+    },
+    {
+      "stage_id": "S2",
+      "world": "paper",
+      "archetype": "grammar_scene",
+      "camera_transition": "paper_pull",
+      "world_pos": [0, 0],
+      "eyebrow": "EXHIBIT B // WATERFALL FEE EROSION",
+      "wit_label": "35-YEAR COMPOUNDING AUDIT",
+      "payload": { "arc_label": "02 EROSION" },
+      "scene_graph": {
+        "layout": "asymmetric_2_1",
+        "actors": [
+          {
+            "id": "s2_hdr",
+            "type": "stat_plate",
+            "slot": "header",
+            "eyebrow": "{principal_usd} INVESTED FOR {years_n} AT {gross_rate_pct}",
+            "value": "{gross_final_usd} -> {active_final_usd}",
+            "accent": "brass",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 14 }
+          },
+          {
+            "id": "s2_waterfall",
+            "type": "chart_plot",
+            "kind": "waterfall",
+            "slot": "main",
+            "title": "WHERE {total_lost_usd} ACTUALLY WENT",
+            "accent": "loss",
+            "steps": [
+              { "label": "GROSS", "value": 1068, "display": "{gross_short}", "type": "start", "accent": "gain" },
+              { "label": "FEES", "value": -111, "display": "{direct_fees_short}", "type": "delta", "accent": "brass" },
+              { "label": "LOST GRW", "value": -188, "display": "{lost_growth_short}", "type": "delta", "accent": "loss", "highlight": true },
+              { "label": "YOU KEEP", "value": 769, "display": "{active_short}", "type": "total", "accent": "ink" }
+            ],
+            "verbs": { "verb": "draw_trace", "dur_f": 44 }
+          },
+          {
+            "id": "s2_quote",
+            "type": "pull_quote",
+            "slot": "aside",
+            "eyebrow": "THE HIDDEN THIEF",
+            "quote": "{lost_growth_share} of the loss is growth that never compounded.",
+            "citation": "U.S. DOL BENCHMARK",
+            "accent": "loss",
+            "enter_beat": "B08",
+            "verbs": { "verb": "ink_wipe", "dir": "ttb", "dur_f": 16 }
+          },
+          {
+            "id": "s2_arrow",
+            "type": "connector_arrow",
+            "from": "s2_waterfall",
+            "to": "s2_quote",
+            "badge": "{lost_growth_short}",
+            "accent": "loss",
+            "enter_beat": "B09",
+            "verbs": { "verb": "draw_trace", "dur_f": 16 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B05",
+          "text": "Start with one hundred thousand at seven percent.",
+          "hold_ms": 240,
+          "foley": "pencil_notch",
+          "action": { "op": "trace_waterfall", "target": "s2_waterfall" },
+          "verbs": [{ "actor": "s2_waterfall", "verb": "draw_trace", "dur_f": 38 }]
+        },
+        {
+          "beat_id": "B06",
+          "text": "Fee-free, it reaches one point zero seven million.",
+          "hold_ms": 240,
+          "foley": "paper_tick",
+          "action": { "op": "hold_waterfall", "target": "s2_waterfall" }
+        },
+        {
+          "beat_id": "B07",
+          "text": "",
+          "hold_ms": 900,
+          "foley": "none",
+          "action": { "op": "stillness_hold", "target": "s2_waterfall" }
+        },
+        {
+          "beat_id": "B08",
+          "text": "Add one percent, and nearly three hundred thousand vanishes.",
+          "hold_ms": 260,
+          "foley": "paper_flip_crisp",
+          "action": { "op": "reveal_quote", "target": "s2_quote" },
+          "verbs": [{ "actor": "s2_quote", "verb": "ink_wipe", "dir": "ttb", "dur_f": 14 }]
+        },
+        {
+          "beat_id": "B09",
+          "text": "Direct fees caused only a third of that loss.",
+          "hold_ms": 280,
+          "foley": "pen_underline",
+          "action": { "op": "link_damage", "target": "s2_arrow" },
+          "verbs": [{ "actor": "s2_arrow", "verb": "draw_trace", "dur_f": 14 }]
+        }
+      ]
+    },
+    {
+      "stage_id": "S3",
+      "world": "daylight",
+      "archetype": "grammar_scene",
+      "camera_transition": "pan",
+      "world_pos": [1180, 0],
+      "is_twist_stage": true,
+      "eyebrow": "EXHIBIT C // ACTIVE PLAN VS INDEX FUND",
+      "wit_label": "SAME MARKET, DIFFERENT FEE",
+      "payload": { "arc_label": "03 $282K" },
+      "scene_graph": {
+        "layout": "split_lr",
+        "horizon_y": 1140,
+        "vacuum_label": "COMPOUNDING THE DIFFERENCE",
+        "actors": [
+          {
+            "id": "s3_receipt",
+            "type": "receipt_card",
+            "slot": "left",
+            "merchant": "ACTIVE 401(k)",
+            "subtitle": "EXPENSE RATIO {active_fee_pct}",
+            "rows": [
+              { "label": "PRINCIPAL", "value": "{principal_usd}" },
+              { "label": "DIRECT FEES", "value": "{direct_fees_short}", "accent": "loss", "highlight": true },
+              { "label": "LOST GROWTH", "value": "{lost_growth_short}", "accent": "loss" }
+            ],
+            "footer_label": "35-YR NET",
+            "footer_value": "{active_final_usd}",
+            "verbs": { "verb": "drop_settle", "distance_px": 180, "dur_f": 18 }
+          },
+          {
+            "id": "s3_ledger",
+            "type": "gouache_prop",
+            "slot": "right",
+            "prop_key": "index_ledger",
+            "bob": true,
+            "specimen_label": "INDEX FUND ({index_fee_pct})  //  {index_short}",
+            "enter_beat": "B12",
+            "verbs": { "verb": "drop_settle", "distance_px": 180, "dur_f": 18 }
+          },
+          {
+            "id": "s3_delta",
+            "type": "stat_plate",
+            "slot": "footer",
+            "eyebrow": "EXTRA WEALTH KEPT BY SWITCHING TO {index_fee_pct}",
+            "value": "{index_savings_usd}",
+            "accent": "gain",
+            "enter_beat": "B12",
+            "verbs": { "verb": "stamp_slam", "dur_f": 15, "shake_amp": 8 }
+          },
+          {
+            "id": "s3_arrow",
+            "type": "connector_arrow",
+            "from": "s3_receipt",
+            "to": "s3_ledger",
+            "badge": "{index_savings_usd}",
+            "accent": "gain",
+            "enter_beat": "B12",
+            "verbs": { "verb": "draw_trace", "dur_f": 16 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B10",
+          "text": "The rest was compound growth those fees killed early.",
+          "pre_silence_ms": 260,
+          "hold_ms": 360,
+          "foley": "sub_boom",
+          "action": { "op": "drop_active", "target": "s3_receipt" },
+          "verbs": [{ "actor": "s3_receipt", "verb": "drop_settle", "dur_f": 18 }]
+        },
+        {
+          "beat_id": "B11",
+          "text": "Active plans leave seven sixty-nine thousand.",
+          "hold_ms": 260,
+          "foley": "receipt_feed_zip",
+          "action": { "op": "dim_active", "target": "s3_receipt" },
+          "verbs": [{ "actor": "s3_receipt", "verb": "dim_spotlight", "focus": true, "dur_f": 12 }]
+        },
+        {
+          "beat_id": "B12",
+          "text": "Index funds keep over one million.",
+          "hold_ms": 280,
+          "foley": "heavy_ink_stamp",
+          "action": { "op": "reveal_index", "targets": ["s3_ledger", "s3_delta", "s3_arrow"] },
+          "verbs": [
+            { "actor": "s3_ledger", "verb": "drop_settle", "dur_f": 18 },
+            { "actor": "s3_delta", "verb": "stamp_slam", "dur_f": 15 },
+            { "actor": "s3_arrow", "verb": "draw_trace", "dur_f": 16 }
+          ]
+        }
+      ]
+    },
+    {
+      "stage_id": "S4",
+      "world": "slate",
+      "archetype": "grammar_scene",
+      "camera_transition": "crimson_slash",
+      "world_pos": [2360, 0],
+      "eyebrow": "EXHIBIT D // THE ONE-CLICK FIX",
+      "wit_label": "COMPOUNDING CUTS BOTH WAYS",
+      "payload": { "arc_label": "04 SWITCH" },
+      "scene_graph": {
+        "layout": "stack_tb",
+        "actors": [
+          {
+            "id": "s4_scale",
+            "type": "scale_rig",
+            "slot": "top",
+            "left_label": "{active_fee_pct} ACTIVE FEE",
+            "left_value": "{active_short}",
+            "left_weight": 0.72,
+            "right_label": "{index_fee_pct} INDEX FUND",
+            "right_value": "{index_short}",
+            "right_weight": 1.05,
+            "verbs": { "verb": "draw_trace", "dur_f": 26 }
+          },
+          {
+            "id": "s4_thesis",
+            "type": "pull_quote",
+            "slot": "bottom",
+            "eyebrow": "DOSSIER #003 TAKEAWAY",
+            "quote": "One menu click keeps {index_savings_usd} in your pocket.",
+            "citation": "CHECK YOUR EXPENSE RATIO TODAY",
+            "accent": "brass",
+            "verbs": {
+              "mode": "sequence",
+              "items": [
+                { "verb": "ink_wipe", "dir": "ltr", "dur_f": 14 },
+                { "verb": "draw_trace", "dur_f": 16 }
+              ]
+            }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B13",
+          "text": "Same market. Same risk. One menu click saves two eighty-two thousand.",
+          "hold_ms": 260,
+          "foley": "box_thud",
+          "action": { "op": "weigh_switch", "targets": ["s4_scale", "s4_thesis"] },
+          "verbs": [{ "actor": "s4_scale", "verb": "draw_trace", "dur_f": 24 }]
+        },
+        {
+          "beat_id": "B14",
+          "text": "Which is why one tiny percent costs a third of your life,",
+          "hold_ms": 0,
+          "foley": "paper_flip_soft",
+          "action": { "op": "loop_prime", "target": "s4_thesis" }
+        }
+      ]
+    }
+  ]
+}

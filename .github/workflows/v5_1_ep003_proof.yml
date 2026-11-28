@@ -1,0 +1,103 @@
+name: v5.1 Grammar of Motion Proof — ep003 (Branch Isolated)
+
+on:
+  push:
+    branches:
+      - exp/v5_1-grammar-of-motion
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: v5-1-ep003-proof
+  cancel-in-progress: false
+
+jobs:
+  ep003-full-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install system audio tools & pinned Python deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libsndfile1
+          pip install -q -e ".[dev]"
+
+      - name: Offline JS syntax, contract, hygiene & v5.1 grammar tests
+        run: |
+          for f in web/*.js; do node --check "$f"; done
+          pytest tests/ -v
+          for s in episodes/*/1_script.json; do python3 -m scripts.validate "$s"; done
+
+      - name: Stage 0.5 Generate ep003 Hybrid Gouache Props + Gold Blueprint X-Ray (Modal L40S)
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        run: |
+          set -euo pipefail
+          modal run scripts/prop_gen.py --script episodes/ep003_401k_fee_erosion/1_script.json
+
+      - name: Stage 1 Audio (Modal T4 Qwen3 Ryan + local $0 score_engine) & Stage 2 Direct
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        run: |
+          set -euo pipefail
+          python3 -m scripts.audio episodes/ep003_401k_fee_erosion/1_script.json --gpu T4
+          python3 -m scripts.score_engine episodes/ep003_401k_fee_erosion/1_script.json
+          python3 -m scripts.direct episodes/ep003_401k_fee_erosion/1_script.json
+
+      - name: Stage 3 Render 4_video.mp4 + 4_cover.png (Modal 4-CPU, zero per-episode JS)
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        run: |
+          set -euo pipefail
+          python3 -m scripts.render episodes/ep003_401k_fee_erosion/1_script.json
+
+      - name: Stage 4 Run All 5 Automated QA Gates (DOM + Canvas measureText HUD audit)
+        id: qa_step
+        continue-on-error: true
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        run: |
+          set -euo pipefail
+          python3 -m scripts.qa episodes/ep003_401k_fee_erosion/1_script.json
+
+      - name: Upload v5.1 ep003 Proof Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v5-1-ep003-proof
+          path: |
+            episodes/ep003_401k_fee_erosion/props/*.png
+            episodes/ep003_401k_fee_erosion/props/props_manifest.json
+            episodes/ep003_401k_fee_erosion/2_vo_dry.wav
+            episodes/ep003_401k_fee_erosion/2_audio.wav
+            episodes/ep003_401k_fee_erosion/2_words.json
+            episodes/ep003_401k_fee_erosion/3_direction.json
+            episodes/ep003_401k_fee_erosion/4_video.mp4
+            episodes/ep003_401k_fee_erosion/4_cover.png
+            episodes/ep003_401k_fee_erosion/4_hud_audit.json
+            episodes/ep003_401k_fee_erosion/5_qa.json
+            budget.json
+          retention-days: 14
+
+      - name: Enforce QA Gate Exit Code
+        if: steps.qa_step.outcome != 'success'
+        run: |
+          echo "::error::One or more QA gates failed. Inspect 5_qa.json in uploaded artifacts."
+          exit 1

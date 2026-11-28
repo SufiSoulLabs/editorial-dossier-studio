@@ -46,6 +46,19 @@ jobs:
       - name: Run offline contract, WCAG & AST import-fence tests (fail-fast)
         run: pytest tests/test_contracts.py -v
 
+      - name: Stage 0.5 Generate Hybrid Gouache Props + Gold Blueprint X-Ray (Modal L40S, skipped if no props)
+        env:
+          EPISODE_ID: ${{ inputs.episode_id }}
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        run: |
+          set -euo pipefail
+          if python3 -c "import json,sys; sys.exit(0 if json.load(open('episodes/${EPISODE_ID}/1_script.json')).get('props') else 1)"; then
+            modal run scripts/prop_gen.py --script "episodes/${EPISODE_ID}/1_script.json"
+          else
+            echo "[prop-gen] No 'props' declared in episodes/${EPISODE_ID}/1_script.json; skipped ($0.00)."
+          fi
+
       - name: Stage 1A/1B Audio (Modal T4 Qwen3 Ryan + local $0 score_engine) & Stage 2 Direct
         env:
           GH_TOKEN: ${{ github.token }}
@@ -90,12 +103,14 @@ jobs:
           set -euo pipefail
           python3 -m scripts.qa "episodes/${EPISODE_ID}/1_script.json"
 
-      - name: Upload Episode Artifacts (2_vo_dry.wav, 2_audio.wav, 4_video.mp4, 4_cover.png, 5_qa.json)
+      - name: Upload Episode Artifacts (props, 2_vo_dry.wav, 2_audio.wav, 4_video.mp4, 4_cover.png, 5_qa.json)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: episode-render-${{ inputs.episode_id }}
           path: |
+            episodes/${{ inputs.episode_id }}/props/*.png
+            episodes/${{ inputs.episode_id }}/props/props_manifest.json
             episodes/${{ inputs.episode_id }}/2_vo_dry.wav
             episodes/${{ inputs.episode_id }}/2_audio.wav
             episodes/${{ inputs.episode_id }}/2_words.json

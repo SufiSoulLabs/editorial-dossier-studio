@@ -22,6 +22,17 @@
     "thirty-five": "35",
     "three-hundred": "$300K",
   };
+  const PHRASE_MAP = [
+    [["one", "point", "zero", "seven", "million"], "$1.07M"],
+    [["one", "hundred", "thousand"], "$100K"],
+    [["three", "hundred", "thousand"], "$300K"],
+    [["seven", "sixty-nine", "thousand"], "$769K"],
+    [["seven", "sixty", "nine", "thousand"], "$769K"],
+    [["two", "eighty-two", "thousand"], "$282K"],
+    [["two", "eighty", "two", "thousand"], "$282K"],
+    [["one", "million"], "$1M"],
+    [["seven", "percent"], "7%"],
+  ];
   const PCT_MAP = { forty: "40%", nineteen: "19%", ninety: "90%", one: "1%", "twenty-eight": "28%", sixty: "60%" };
 
   function esc(str) {
@@ -51,13 +62,27 @@
     return val.toFixed(1);
   }
 
+  function _cleanTok(w) {
+    return String(w?.display || "").toLowerCase().replace(/[.,!?;:'"’”]+$/g, "");
+  }
+
   function formatDisplayWords(rawWords) {
     const out = [];
     for (let i = 0; i < rawWords.length; i++) {
       const w = rawWords[i];
-      const low = String(w.display || "").toLowerCase().replace(/[.,!?;:'"’”]+$/g, "");
+      let matched = false;
+      for (const [seq, repl] of PHRASE_MAP) {
+        if (i + seq.length <= rawWords.length && seq.every((tok, k) => _cleanTok(rawWords[i + k]) === tok)) {
+          out.push({ display: repl, start_ms: w.start_ms, end_ms: rawWords[i + seq.length - 1].end_ms || w.end_ms });
+          i += seq.length - 1;
+          matched = true;
+          break;
+        }
+      }
+      if (matched) continue;
+      const low = _cleanTok(w);
       const next = rawWords[i + 1];
-      const nextLow = next ? String(next.display || "").toLowerCase().replace(/[.,!?;:'"’”]+$/g, "") : "";
+      const nextLow = next ? _cleanTok(next) : "";
       if (PCT_MAP[low] && nextLow === "percent") {
         out.push({ display: PCT_MAP[low], start_ms: w.start_ms, end_ms: next.end_ms || w.end_ms });
         i += 1;
@@ -122,7 +147,7 @@
     const popRel = Math.max(0, ((ms - (activeW.start_ms - 33)) / 1000.0) * 30.0);
     const popScale = 1.0 + 0.08 * (1 - clamp01(popRel / 5));
 
-    const STOP = new Set(["the", "a", "an", "in", "of", "to", "on", "is", "it", "and", "for", "that", "you", "your", "why"]);
+    const STOP = new Set(["the", "a", "an", "in", "of", "to", "on", "is", "it", "and", "for", "that", "you", "your", "why", "so"]);
     const spans = slice
       .map((w, i) => {
         const rawLow = String(w.display || "").toLowerCase().replace(/[^a-z0-9]/g, "");

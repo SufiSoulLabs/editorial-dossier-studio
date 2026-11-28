@@ -304,9 +304,22 @@ def run_all_5_gates(
             has_hl = any(tok in norm_joined for tok in hl_tokens) if hl_tokens else True
             crops_ok[crop_name] = {"pass": bool(has_stat and has_hl), "ocr_text": joined}
 
+        # Guard against blank final-second frames (e.g. broken loop-lock snap)
+        tail_p = tmp / "final_frame.png"
+        subprocess.run(
+            ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-sseof", "-0.15", "-i", str(vid_p), "-frames:v", "1", str(tail_p)],
+            check=True,
+        )
+        tail_arr = np.asarray(Image.open(tail_p).convert("RGB"), dtype=np.float32)
+        tail_std = round(float(np.std(tail_arr[378:1206, 64:888])), 2)
+        tail_ocr, _ = ocr(str(tail_p))
+        final_non_blank = bool(tail_std >= 12.0 and tail_ocr and len(tail_ocr) > 0)
+
         gate5 = {
-            "pass": bool(seam_db < -36.0 and all(v["pass"] for v in crops_ok.values())),
+            "pass": bool(seam_db < -36.0 and final_non_blank and all(v["pass"] for v in crops_ok.values())),
             "audio_loop_seam_db": seam_db,
+            "final_frame_stage_std": tail_std,
+            "final_frame_non_blank": final_non_blank,
             "cover_crops": crops_ok,
         }
 

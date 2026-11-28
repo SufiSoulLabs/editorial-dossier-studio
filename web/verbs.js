@@ -33,6 +33,7 @@
       clipDir: "ltr",
       xraySplit: 0,
       traceProg: 1,
+      countProg: 1,
       stampProg: 0,
       dustRel: -1,
       shakeAmp: 0,
@@ -79,7 +80,8 @@
       const sp = dampedSpring(f, Math.min(14, dur), 0.52);
       state.scale *= 1.52 - 0.52 * sp;
       state.alpha *= clamp01(f / 3);
-      state.stampProg = clamp01((f - 5) / 6);
+      state.countProg = easeOutExpo(clamp01(f / Math.max(12, dur)));
+      state.stampProg = clamp01((f - 6) / 6);
       state.shakeAmp = Math.max(state.shakeAmp, Number(spec.shake_amp || 10));
       state.shakeRel = Math.min(state.shakeRel, f);
       state.rgbSplit = Math.max(state.rgbSplit, Number(spec.rgb_split || 7));
@@ -124,7 +126,10 @@
     const enterIdx = actor.enter_beat
       ? Math.max(0, beats.findIndex((b) => b.beat_id === actor.enter_beat))
       : 0;
-    const enterStart = beats[enterIdx]?.start_frame ?? stage.start_frame ?? 0;
+    const rawStart = beats[enterIdx]?.start_frame ?? stage.start_frame ?? 0;
+    // Pre-stage opening-stage Frame 0 actors so Frame 0 is NEVER blank even if B01 starts at frame 2
+    const isOpenerActor = enterIdx === 0 && (stage.stage_id === "S1" || (stage.start_frame || 0) <= 4);
+    const enterStart = isOpenerActor ? 0 : rawStart;
 
     if (frame < enterStart) {
       state.alpha = 0;
@@ -138,7 +143,8 @@
       }
     }
 
-    if (actor.verbs) evalVerbNode(state, actor.verbs, frame - enterStart);
+    const baseRel = isOpenerActor ? frame + 10 : frame - enterStart;
+    if (actor.verbs) evalVerbNode(state, actor.verbs, baseRel);
 
     // Evaluate any beat-triggered verb overlays (allows persistent stage mutations across beats!)
     for (const bt of beats) {
@@ -147,6 +153,7 @@
       if (!Array.isArray(bVerbs)) continue;
       for (const bv of bVerbs) {
         if (bv.actor === actor.id || bv.actor === "*") {
+          if (bt.beat_id === actor.enter_beat && bv.verb && actor.verbs && bv.verb === actor.verbs.verb) continue;
           evalVerbNode(state, bv, frame - bt.start_frame);
         }
       }

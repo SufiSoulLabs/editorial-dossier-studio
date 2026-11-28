@@ -22,15 +22,36 @@
   function _renderSceneGraphActors(ctx, stage, frame, isSlate) {
     const sg = stage.scene_graph;
     if (!sg) return { shakeAmp: 0, shakeRel: 99, rgbSplit: 0 };
+    const A = AE();
     const actors = sg.actors || [];
-    const slots = GL().solveLayout(sg.layout || "solo_center", actors);
+    const layoutName = sg.layout || "solo_center";
+    const slots = GL().solveLayout(layoutName, actors);
     const actorRects = {};
     const motions = {};
     let shakeAmp = 0, shakeRel = 99, rgbSplit = 0;
 
+    // Auto-glide lone left/main actor from dead-center to left column when right/aside arrives (zero 7s blank right halves!)
+    const beats = stage.beats || [];
+    const companionSlot = layoutName === "split_lr" ? "right" : layoutName === "asymmetric_2_1" ? "aside" : null;
+    const primarySlot = layoutName === "split_lr" ? "left" : layoutName === "asymmetric_2_1" ? "main" : null;
+    let glideP = 1;
+    if (companionSlot) {
+      const comp = actors.find((a) => a.slot === companionSlot && a.enter_beat);
+      if (comp) {
+        const cb = beats.find((b) => b.beat_id === comp.enter_beat);
+        if (cb) glideP = frame < cb.start_frame ? 0 : A.aeEase(A.clamp01((frame - cb.start_frame) / 14));
+      }
+    }
+
     for (const a of actors) {
       if (a.type !== "connector_arrow") {
-        actorRects[a.id] = slots[a.slot || "primary"] || slots.primary;
+        let r = slots[a.slot || "primary"] || slots.primary;
+        if (primarySlot && a.slot === primarySlot && glideP < 0.999) {
+          const centerX = Math.round(GL().SAFE.x + (GL().SAFE.w - r.w) / 2);
+          const x = Math.round(A.lerp(centerX, r.x, glideP));
+          r = Object.assign({}, r, { x, cx: Math.round(x + r.w / 2) });
+        }
+        actorRects[a.id] = r;
       }
       const m = GV().evalActorVerbs(a, stage, frame);
       motions[a.id] = m;
@@ -44,12 +65,12 @@
     // Draw primary actors first, then dynamic connector_arrows on top
     for (const a of actors) {
       if (a.type !== "connector_arrow") {
-        GA().renderActor(ctx, a, actorRects[a.id], actorRects, motions[a.id], frame, isSlate);
+        GA().renderActor(ctx, a, actorRects[a.id], actorRects, motions[a.id], frame, isSlate, stage);
       }
     }
     for (const a of actors) {
       if (a.type === "connector_arrow") {
-        GA().renderActor(ctx, a, null, actorRects, motions[a.id], frame, isSlate);
+        GA().renderActor(ctx, a, null, actorRects, motions[a.id], frame, isSlate, stage);
       }
     }
     return { shakeAmp, shakeRel, rgbSplit };

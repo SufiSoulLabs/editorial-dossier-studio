@@ -57,7 +57,7 @@
   "cover": {
     "eyebrow": "DOSSIER 003 // RETIREMENT FEE AUDIT",
     "headline": "How 1% Eats 28% of Your 401(k)",
-    "hero_stat": "{active_fee_pct} FEE -> {neg_lost_pct}",
+    "hero_stat": "{active_fee_pct} FEE → {neg_lost_pct}",
     "world": "slate",
     "scene_graph": {
       "actors": [
@@ -83,9 +83,11 @@
             "id": "s1_head",
             "type": "stat_plate",
             "slot": "header",
+            "framed": false,
             "eyebrow": "ANNUAL EXPENSE RATIO // {years_n}",
-            "value": "{active_fee_pct} -> {neg_lost_pct}",
+            "value": "{active_fee_pct} → {neg_lost_pct}",
             "accent": "loss",
+            "exit_beat": "B04",
             "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 14 }
           },
           {
@@ -96,7 +98,8 @@
             "bob": true,
             "shadow": false,
             "specimen_label": "SPECIMEN 03  //  COMPOUNDING FEE DRAG",
-            "verbs": { "verb": "drop_settle", "distance_px": 140, "dur_f": 18 }
+            "exit_beat": "B04",
+            "verbs": { "verb": "drop_settle", "distance_px": 110, "dur_f": 16 }
           },
           {
             "id": "s1_tag",
@@ -105,18 +108,24 @@
             "title": "{active_fee_pct} FEE",
             "subtitle": "LOOKS SMALL",
             "enter_beat": "B02",
+            "exit_beat": "B04",
             "verbs": { "verb": "drop_settle", "distance_px": 120, "dur_f": 16 }
           },
           {
-            "id": "s1_footer",
+            "id": "s1_climax",
             "type": "stat_plate",
-            "slot": "footer",
+            "slot": "primary",
+            "framed": false,
             "eyebrow": "TOTAL RETIREMENT LOST ON {principal_usd}",
             "value": "{total_lost_usd}",
+            "count_from": 0,
+            "count_to": 299049,
+            "count_fmt": "usd_int",
             "stamp": "QUIETLY ERASED",
+            "sublabel": "{total_lost_pct} OF YOUR FUTURE GONE OVER {years_n}",
             "accent": "loss",
             "enter_beat": "B04",
-            "verbs": { "verb": "stamp_slam", "dur_f": 16, "shake_amp": 10, "rgb_split": 8 }
+            "verbs": { "verb": "stamp_slam", "dur_f": 18, "shake_amp": 12, "rgb_split": 9 }
           }
         ]
       },
@@ -126,8 +135,7 @@
           "text": "So check your fee.",
           "hold_ms": 240,
           "foley": "mechanical_click",
-          "action": { "op": "stage_enter", "target": "s1_hourglass" },
-          "verbs": [{ "actor": "s1_hourglass", "verb": "xray_laser_scan", "delay_f": 6, "dur_f": 28 }]
+          "action": { "op": "stage_enter", "target": "s1_hourglass" }
         },
         {
           "beat_id": "B02",
@@ -143,15 +151,15 @@
           "hold_ms": 240,
           "foley": "detent_click",
           "action": { "op": "scan_lock", "target": "s1_hourglass" },
-          "verbs": [{ "actor": "s1_hourglass", "verb": "xray_laser_scan", "dur_f": 26 }]
+          "verbs": [{ "actor": "s1_hourglass", "verb": "xray_laser_scan", "delay_f": 4, "dur_f": 34 }]
         },
         {
           "beat_id": "B04",
           "text": "Over thirty-five years, it erases twenty-eight percent of your future.",
           "hold_ms": 480,
           "foley": "heavy_ink_stamp",
-          "action": { "op": "slam_total", "target": "s1_footer" },
-          "verbs": [{ "actor": "s1_footer", "verb": "stamp_slam", "dur_f": 16 }]
+          "action": { "op": "slam_total", "target": "s1_climax" },
+          "verbs": [{ "actor": "s1_climax", "verb": "stamp_slam", "dur_f": 18 }]
         }
       ]
     },
@@ -171,8 +179,9 @@
             "id": "s2_hdr",
             "type": "stat_plate",
             "slot": "header",
+            "framed": false,
             "eyebrow": "{principal_usd} INVESTED FOR {years_n} AT {gross_rate_pct}",
-            "value": "{gross_final_usd} -> {active_final_usd}",
+            "value": "{gross_final_usd} → {active_final_usd}",
             "accent": "brass",
             "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 14 }
           },
@@ -184,12 +193,12 @@
             "title": "WHERE {total_lost_usd} ACTUALLY WENT",
             "accent": "loss",
             "steps": [
-              { "label": "GROSS", "value": 1068, "display": "{gross_short}", "type": "start", "accent": "gain" },
-              { "label": "FEES", "value": -111, "display": "{direct_fees_short}", "type": "delta", "accent": "brass" },
-              { "label": "LOST GRW", "value": -188, "display": "{lost_growth_short}", "type": "delta", "accent": "loss", "highlight": true },
-              { "label": "YOU KEEP", "value": 769, "display": "{active_short}", "type": "total", "accent": "ink" }
+              { "label": "GROSS", "value": 1068, "display": "{gross_short}", "type": "start", "accent": "gain", "enter_beat": "B05" },
+              { "label": "FEES", "value": -111, "display": "{direct_fees_short}", "type": "delta", "accent": "brass", "enter_beat": "B08", "delay_f": 0 },
+              { "label": "LOST GROWTH", "value": -188, "display": "{lost_growth_short}", "type": "delta", "accent": "loss", "highlight": true, "enter_beat": "B08", "delay_f": 10 },
+              { "label": "YOU KEEP", "value": 769, "display": "{active_short}", "type": "total", "accent": "ink", "enter_beat": "B08", "delay_f": 20 }
             ],
-            "verbs": { "verb": "draw_trace", "dur_f": 44 }
+            "verbs": { "verb": "draw_trace", "dur_f": 24 }
           },
           {
             "id": "s2_quote",
@@ -221,7 +230,7 @@
           "hold_ms": 240,
           "foley": "pencil_notch",
           "action": { "op": "trace_waterfall", "target": "s2_waterfall" },
-          "verbs": [{ "actor": "s2_waterfall", "verb": "draw_trace", "dur_f": 38 }]
+          "verbs": [{ "actor": "s2_waterfall", "verb": "draw_trace", "dur_f": 24 }]
         },
         {
           "beat_id": "B06",
@@ -277,13 +286,14 @@
             "merchant": "ACTIVE 401(k)",
             "subtitle": "EXPENSE RATIO {active_fee_pct}",
             "rows": [
-              { "label": "PRINCIPAL", "value": "{principal_usd}" },
-              { "label": "DIRECT FEES", "value": "{direct_fees_short}", "accent": "loss", "highlight": true },
-              { "label": "LOST GROWTH", "value": "{lost_growth_short}", "accent": "loss" }
+              { "label": "PRINCIPAL", "value": "{principal_usd}", "enter_beat": "B10", "delay_f": 0 },
+              { "label": "DIRECT FEES", "value": "{direct_fees_short}", "accent": "loss", "highlight": true, "enter_beat": "B10", "delay_f": 14 },
+              { "label": "LOST GROWTH", "value": "{lost_growth_short}", "accent": "loss", "enter_beat": "B11", "delay_f": 0 }
             ],
             "footer_label": "35-YR NET",
             "footer_value": "{active_final_usd}",
-            "verbs": { "verb": "drop_settle", "distance_px": 180, "dur_f": 18 }
+            "footer_enter_beat": "B11",
+            "verbs": { "verb": "drop_settle", "distance_px": 160, "dur_f": 18 }
           },
           {
             "id": "s3_ledger",
@@ -301,9 +311,12 @@
             "slot": "footer",
             "eyebrow": "EXTRA WEALTH KEPT BY SWITCHING TO {index_fee_pct}",
             "value": "{index_savings_usd}",
+            "count_from": 0,
+            "count_to": 281726,
+            "count_fmt": "usd_plus",
             "accent": "gain",
             "enter_beat": "B12",
-            "verbs": { "verb": "stamp_slam", "dur_f": 15, "shake_amp": 8 }
+            "verbs": { "verb": "stamp_slam", "dur_f": 16, "shake_amp": 9 }
           },
           {
             "id": "s3_arrow",
@@ -343,7 +356,7 @@
           "action": { "op": "reveal_index", "targets": ["s3_ledger", "s3_delta", "s3_arrow"] },
           "verbs": [
             { "actor": "s3_ledger", "verb": "drop_settle", "dur_f": 18 },
-            { "actor": "s3_delta", "verb": "stamp_slam", "dur_f": 15 },
+            { "actor": "s3_delta", "verb": "stamp_slam", "dur_f": 16 },
             { "actor": "s3_arrow", "verb": "draw_trace", "dur_f": 16 }
           ]
         }
@@ -377,6 +390,7 @@
             "id": "s4_thesis",
             "type": "pull_quote",
             "slot": "bottom",
+            "framed": false,
             "eyebrow": "DOSSIER #003 TAKEAWAY",
             "quote": "One menu click keeps {index_savings_usd} in your pocket.",
             "citation": "CHECK YOUR EXPENSE RATIO TODAY",

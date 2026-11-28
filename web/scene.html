@@ -241,7 +241,8 @@
     l1.style.display = "flex"; l2.style.display = "block"; l3.style.display = "flex";
 
     const total = DIR.total_frames || 1;
-    const isLoopLock = frameIdx >= total - 8;
+    const isGrammar = Boolean(DIR.stages?.[0]?.scene_graph);
+    const isLoopLock = !isGrammar && frameIdx >= total - 8;
     const { st, stIdx, bt } = isLoopLock ? { st: DIR.stages[0], stIdx: 0, bt: DIR.stages[0].beats[0] } : findStageAndBeat(frameIdx);
     const renderIdx = isLoopLock ? 0 : frameIdx;
 

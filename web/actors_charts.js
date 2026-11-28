@@ -25,14 +25,19 @@
     return pal.ink;
   }
 
-  function drawChartPlot(ctx, actor, rect, motion, isSlate) {
+  function _beatStart(stage, beatId) {
+    if (!beatId || !stage?.beats) return -1;
+    const b = stage.beats.find((x) => x.beat_id === beatId);
+    return b ? b.start_frame : -1;
+  }
+
+  function drawChartPlot(ctx, actor, rect, motion, isSlate, stage, frame) {
     const A = AE(), Pr = P(), text = MT(), pal = _palette(isSlate);
     const kind = actor.kind || "waterfall";
     const padX = 22, topBand = 58, botBand = 62;
     const x0 = rect.x + padX, y0 = rect.y + topBand;
     const plotW = Math.max(80, rect.w - padX * 2), plotH = Math.max(120, rect.h - topBand - botBand);
 
-    // Architectural Swiss plate backing
     ctx.save();
     ctx.fillStyle = pal.card;
     Pr.roundRect(ctx, rect.x, rect.y, rect.w, rect.h, 3);
@@ -49,7 +54,6 @@
       });
     }
 
-    // Subtle horizontal drafting grid
     ctx.strokeStyle = pal.grid;
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 5]);
@@ -71,7 +75,10 @@
       let prevEndY = y0 + plotH;
 
       steps.forEach((st, i) => {
-        const segP = A.clamp01((trace * n - i * 0.72) / 0.95);
+        const bStart = _beatStart(stage, st.enter_beat);
+        let segP = bStart >= 0
+          ? (frame < bStart ? 0 : A.clamp01((frame - bStart - Number(st.delay_f || 0)) / 14))
+          : A.clamp01((trace * n - i * 0.72) / 0.95);
         const cx = x0 + colW * (i + 0.5);
         const val = Number(st.value || 0);
         let topV = 0, botV = 0;
@@ -99,16 +106,25 @@
           Pr.roundRect(ctx, cx - barW / 2, drawY, barW, curH, 3);
           ctx.fill();
           if (st.highlight) {
+            const pulse = ((frame || 0) % 28) / 28;
             ctx.strokeStyle = pal.gold; ctx.lineWidth = 2.6;
             Pr.roundRect(ctx, cx - barW / 2 - 4, drawY - 4, barW + 8, curH + 8, 4);
             ctx.stroke();
+            // Continuous radar micro-life pulse around the key damage bar
+            ctx.save();
+            ctx.strokeStyle = `rgba(198,40,40,${(0.65 * (1 - pulse)).toFixed(2)})`;
+            ctx.lineWidth = 2;
+            const grow = 6 + pulse * 18;
+            Pr.roundRect(ctx, cx - barW / 2 - grow, drawY - grow, barW + grow * 2, curH + grow * 2, 5);
+            ctx.stroke();
+            ctx.restore();
           }
           text(ctx, st.display || String(val), cx, drawY - 10, colW + 8, {
             font: '700 20px "IBM Plex Mono", monospace', color: st.accent === "loss" ? pal.loss : pal.ink, align: "center",
           });
         }
         text(ctx, st.label || "", cx, y0 + plotH + 26, colW - 4, {
-          font: '700 15px "IBM Plex Mono", monospace', color: pal.muted, align: "center",
+          font: '700 14px "IBM Plex Mono", monospace', color: segP > 0.02 ? pal.muted : "rgba(74,86,107,0.34)", align: "center",
         });
         prevEndY = st.type === "delta" && val < 0 ? yBot : yTop;
       });

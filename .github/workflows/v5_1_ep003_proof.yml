@@ -41,24 +41,19 @@ jobs:
           pytest tests/ -v
           for s in episodes/*/1_script.json; do python3 -m scripts.validate "$s"; done
 
-      - name: Stage 0.5 Reuse Certified ep003 Hybrid Props from Run 46173560194 ($0.00 L40S GPU)
+      - name: Stage 0.5 & 1A Reuse Certified Run 46175924359 Props + 0.0% WER Ryan Audio ($0.00 GPU)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p /tmp/ep3_props episodes/ep003_401k_fee_erosion/props
-          gh run download 46173560194 -n v5-1-ep003-proof -D /tmp/ep3_props
-          cp /tmp/ep3_props/episodes/ep003_401k_fee_erosion/props/* episodes/ep003_401k_fee_erosion/props/
-
-      - name: Stage 1 Audio (Modal T4 Qwen3 Ryan + local $0 score_engine) & Stage 2 Direct
-        env:
-          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
-          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
-        run: |
-          set -euo pipefail
-          python3 -m scripts.audio episodes/ep003_401k_fee_erosion/1_script.json --gpu T4
-          python3 -m scripts.score_engine episodes/ep003_401k_fee_erosion/1_script.json
-          python3 -m scripts.direct episodes/ep003_401k_fee_erosion/1_script.json
+          EP_DIR="episodes/ep003_401k_fee_erosion"
+          mkdir -p /tmp/ep3_reuse "${EP_DIR}/props"
+          gh run download 46175924359 -n v5-1-ep003-proof -D /tmp/ep3_reuse
+          cp /tmp/ep3_reuse/${EP_DIR}/props/* "${EP_DIR}/props/"
+          cp "/tmp/ep3_reuse/${EP_DIR}/2_vo_dry.wav" "${EP_DIR}/2_vo_dry.wav"
+          cp "/tmp/ep3_reuse/${EP_DIR}/2_words.json" "${EP_DIR}/2_words.json"
+          python3 -m scripts.score_engine "${EP_DIR}/1_script.json"
+          python3 -m scripts.direct "${EP_DIR}/1_script.json"
 
       - name: Stage 3 Render 4_video.mp4 + 4_cover.png (Modal 4-CPU, zero per-episode JS)
         env:

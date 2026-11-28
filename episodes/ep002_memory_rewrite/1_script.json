@@ -26,6 +26,18 @@
     "hero_stat": "90% SURE -> 40% WRONG",
     "world": "daylight"
   },
+  "props": [
+    {
+      "key": "tape_reel",
+      "subject": "simple geometric vintage reel-to-reel audio tape spool with a completely blank smooth cream circular center hub",
+      "seed": 42
+    },
+    {
+      "key": "brain_hippocampus",
+      "subject": "minimalist anatomical side-profile human brain cutaway with a distinct warm terracotta seahorse-shaped hippocampus curve glowing inside a cream ivory and dark slate brain silhouette",
+      "seed": 108
+    }
+  ],
   "stages": [
     {
       "stage_id": "S1",

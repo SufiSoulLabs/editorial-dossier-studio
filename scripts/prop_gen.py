@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+"""Stage 0.5 Hybrid Prop Generator (v5.0): Batched FLUX.1-schnell (Apache-2.0) + BiRefNet (MIT).
+
+Generates isolated matte New Yorker/Monocle gouache cutouts + gold Blueprint X-Ray twins
+for all entries in 1_script.json["props"] inside ONE Modal L40S container boot (~$0.015/ep).
+Skips any prop whose SHA-256 prompt hash already matches props_manifest.json ($0.00 hit).
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import time
+from pathlib import Path
+from typing import Any
+
+import modal
+
+APP_NAME = "editorial-dossier-prop-gen"
+VOLUME_NAME = "reel-maker-model-cache"
+CACHE_MOUNT = "/cache/reel-maker"
+TORCH_CU124 = "https://download.pytorch.org/whl/cu124"
+L40S_RATE_PER_SEC = 0.000542  # Modal L40S $1.95/hr
+
+HOUSE_STYLE_PREFIX = (
+    "Minimalist 2D flat matte gouache editorial illustration in the style of The New Yorker "
+    "and Monocle magazine, bold hand-drawn dark charcoal ink outlines, flat unshaded warm "
+    "ochre-gold, cream ivory, terracotta, and dark slate paper color blocks with subtle diagonal "
+    "ink crosshatching, "
+)
+HOUSE_STYLE_SUFFIX = (
+    ", completely blank smooth surfaces with zero lettering, flat front-three-quarter view, "
+    "centered with generous margin on a completely flat uniform solid light grey background"
+)
+
+app = modal.App(APP_NAME)
+model_cache = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True)
+
+prop_gpu_image = (
+    modal.Image.from_registry("nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04", add_python="3.11")
+    .env(
+        {
+            "DEBIAN_FRONTEND": "noninteractive",
+            "HF_HOME": f"{CACHE_MOUNT}/hf",
+            "HF_HUB_DISABLE_XET": "1",
+            "TORCH_HOME": f"{CACHE_MOUNT}/torch",
+            "PYTHONUNBUFFERED": "1",
+        }
+    )
+    .apt_install("libgl1", "libglib2.0-0", "libatomic1")
+    .pip_install("torch==2.6.0", "torchvision==0.21.0", index_url=TORCH_CU124)
+    .pip_install(
+        "diffusers>=0.32.0",
+        "transformers>=4.49.0",
+        "accelerate>=1.3.0",
+        "safetensors>=0.4.5",
+        "sentencepiece>=0.2.0",
+        "protobuf>=4.25.0",
+        "timm>=1.0.9",
+        "einops>=0.8.0",
+        "kornia>=0.7.3",
+        "opencv-python-headless>=4.10.0",
+        "Pillow>=10.4.0",
+        "numpy>=2.0.0",
+        "scipy>=1.14.0",
+    )
+)
+
+
+def build_house_prompt(subject: str) -> str:
+    """Wrap any episode prop subject in our locked matte New Yorker gouache house style."""
+    clean = str(subject).strip().rstrip(".")
+    return f"{HOUSE_STYLE_PREFIX}{clean}{HOUSE_STYLE_SUFFIX}"
+
+
+def prompt_sha256(prompt: str, seed: int) -> str:
+    return hashlib.sha256(f"{prompt}|seed={seed}".encode("utf-8")).hexdigest()[:16]
+
+
+def _decontaminate_and_crop(raw_rgb: Any, alpha_f32: Any, max_side: int = 512) -> Any:
+    """Remove background bleed on edge pixels while keeping interior cream pixels 100% solid."""
+    import numpy as np
+    from PIL import Image
+
+    rgb = np.asarray(raw_rgb, dtype=np.float32)
+    h, w, _ = rgb.shape
+    a = np.clip((alpha_f32 - 0.08) / 0.88, 0.0, 1.0)
+
+    border = np.zeros((h, w), dtype=bool)
+    border[:12, :] = border[-12:, :] = border[:, :12] = border[:, -12:] = True
+    bg_mask = border & (a < 0.15)
+    c_bg = np.median(rgb[bg_mask], axis=0) if np.any(bg_mask) else np.array([212.0, 207.0, 196.0])
+
+    fg = rgb.copy()
+    fringe = (a > 0.02) & (a <= 0.95)
+    if np.any(fringe):
+        af = a[fringe, None]
+        fg[fringe] = np.clip((rgb[fringe] - (1.0 - af) * c_bg[None, :]) / np.maximum(af, 0.16), 0.0, 255.0)
+
+    rgba = np.dstack([fg.astype(np.uint8), (a * 255.0).round().astype(np.uint8)])
+    ys, xs = np.where(rgba[:, :, 3] > 14)
+    if len(xs) == 0:
+        return Image.fromarray(rgba, mode="RGBA")
+    crop = Image.fromarray(rgba[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1], mode="RGBA")
+    cw, ch = crop.size
+    scale = max_side / max(cw, ch)
+    return crop.resize((max(1, round(cw * scale)), max(1, round(ch * scale))), Image.Resampling.LANCZOS)
+
+
+def _build_blueprint_xray(hero_rgba: Any) -> Any:
+    """Synthesize a clean bilateral-smoothed Prussian-Slate + Gold Blueprint X-Ray twin."""
+    import cv2
+    import numpy as np
+    from PIL import Image
+
+    arr = np.asarray(hero_rgba, dtype=np.uint8)
+    alpha = arr[:, :, 3]
+    bgr = cv2.cvtColor(arr[:, :, :3], cv2.COLOR_RGB2BGR)
+
+    sm = cv2.bilateralFilter(bgr, d=9, sigmaColor=58, sigmaSpace=58)
+    sm = cv2.bilateralFilter(sm, d=7, sigmaColor=42, sigmaSpace=42)
+    gray = cv2.cvtColor(sm, cv2.COLOR_BGR2GRAY)
+
+    fg_bin = (alpha > 128).astype(np.uint8) * 255
+    inner = cv2.erode(fg_bin, np.ones((3, 3), np.uint8), iterations=2)
+    rim = cv2.subtract(fg_bin, inner)
+
+    edges_hi = cv2.dilate(cv2.Canny(gray, 62, 145) & inner, np.ones((2, 2), np.uint8), iterations=1)
+    edges_lo = cv2.Canny(gray, 32, 85) & inner
+
+    out = np.zeros((*alpha.shape, 4), dtype=np.uint8)
+    out[:, :, :3] = [24, 38, 66]
+    out[:, :, 3] = np.round((alpha.astype(np.float32) / 255.0) * 212).astype(np.uint8)
+
+    lo_m = edges_lo > 0
+    out[lo_m, :3] = [184, 198, 222]
+    out[lo_m, 3] = np.maximum(out[lo_m, 3], 175)
+
+    hi_m = (edges_hi > 0) | (rim > 0)
+    out[hi_m, :3] = [242, 197, 107]
+    out[hi_m, 3] = 255
+    return Image.fromarray(out, mode="RGBA")
+
+
+@app.function(
+    image=prop_gpu_image,
+    gpu="L40S",
+    timeout=600,
+    retries=0,
+    scaledown_window=2,
+    volumes={CACHE_MOUNT: model_cache},
+)
+def generate_props_batch_l40s(specs: list[dict[str, Any]]) -> dict[str, Any]:
+    """Generate all missing episode props in one L40S container boot."""
+    import gc
+    import numpy as np
+    import torch
+    from diffusers import FluxPipeline
+    from PIL import Image
+    from torchvision import transforms
+    from transformers import AutoModelForImageSegmentation
+
+    t_start = time.perf_counter()
+    try:
+        model_cache.reload()
+    except Exception as exc:
+        print(f"[prop-gen] Volume reload skipped: {exc}", flush=True)
+
+    # 1. Generate all raw images in one FLUX.1-schnell (Apache-2.0) pass
+    pipe = FluxPipeline.from_pretrained(
+        "unsloth/FLUX.1-schnell",
+        torch_dtype=torch.bfloat16,
+        ignore_patterns=["flux1-schnell.safetensors", "ae.safetensors", "*.jpeg"],
+    )
+    model_cache.commit()
+    pipe.to("cuda")
+
+    raw_map: dict[str, Any] = {}
+    for sp in specs:
+        gen = torch.Generator(device="cuda").manual_seed(int(sp.get("seed", 42)))
+        raw_map[sp["key"]] = pipe(
+            prompt=sp["prompt"],
+            width=768,
+            height=768,
+            num_inference_steps=4,
+            guidance_scale=0.0,
+            generator=gen,
+        ).images[0]
+    torch.cuda.synchronize()
+    del pipe
+    gc.collect()
+    torch.cuda.empty_cache()
+
+    # 2. Run BiRefNet (MIT) + edge decontamination + Blueprint X-Ray across all generated props
+    biref = AutoModelForImageSegmentation.from_pretrained("ZhengPeng7/BiRefNet", trust_remote_code=True)
+    biref.to("cuda").eval()
+    biref_dtype = next(biref.parameters()).dtype
+    tfm = transforms.Compose(
+        [
+            transforms.Resize((1024, 1024)),
+            transforms.ToTensor(),
+            transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+        ]
+    )
+
+    def _to_png(im: Any) -> bytes:
+        buf = io.BytesIO()
+        im.save(buf, format="PNG", optimize=True)
+        return buf.getvalue()
+
+    results: dict[str, dict[str, Any]] = {}
+    for sp in specs:
+        key = sp["key"]
+        raw_img = raw_map[key]
+        inp = tfm(raw_img).unsqueeze(0).to("cuda", dtype=biref_dtype)
+        with torch.no_grad():
+            pred = biref(inp)[-1].sigmoid().float().cpu()[0, 0].numpy()
+        alpha_768 = np.asarray(
+            Image.fromarray((pred * 255).astype(np.uint8)).resize(raw_img.size, Image.Resampling.BILINEAR),
+            dtype=np.float32,
+        ) / 255.0
+        hero = _decontaminate_and_crop(raw_img, alpha_768, max_side=int(sp.get("max_side", 512)))
+        xray = _build_blueprint_xray(hero)
+        hb, xb = _to_png(hero), _to_png(xray)
+        results[key] = {
+            "hero_png": hb,
+            "xray_png": xb,
+            "bbox": {"width": hero.size[0], "height": hero.size[1]},
+            "sha256_hero": hashlib.sha256(hb).hexdigest()[:16],
+            "sha256_xray": hashlib.sha256(xb).hexdigest()[:16],
+        }
+    torch.cuda.synchronize()
+    model_cache.commit()
+    elapsed_s = round(time.perf_counter() - t_start, 3)
+    return {
+        "props": results,
+        "elapsed_s": elapsed_s,
+        "billed_cost_usd": round(elapsed_s * L40S_RATE_PER_SEC, 6),
+    }
+
+
+@app.local_entrypoint()
+def main(script: str = "episodes/ep002_memory_rewrite/1_script.json", force: bool = False) -> None:
+    script_path = Path(script).resolve()
+    ep_dir = script_path.parent
+    doc = json.loads(script_path.read_text(encoding="utf-8"))
+    prop_specs = doc.get("props") or []
+    if not prop_specs:
+        print(f"[prop-gen] No 'props' declared in {script_path.name}; skipping ($0.00).")
+        return
+
+    props_dir = ep_dir / "props"
+    props_dir.mkdir(parents=True, exist_ok=True)
+    manifest_path = props_dir / "props_manifest.json"
+    manifest: dict[str, Any] = (
+        json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest_path.exists()
+        else {
+            "schema": "editorial-dossier/props-manifest-v1",
+            "generator_model": "unsloth/FLUX.1-schnell",
+            "generator_spdx": "Apache-2.0",
+            "matting_model": "ZhengPeng7/BiRefNet",
+            "matting_spdx": "MIT",
+            "items": {},
+        }
+    )
+
+    to_run: list[dict[str, Any]] = []
+    for sp in prop_specs:
+        key = sp["key"]
+        seed = int(sp.get("seed", 42))
+        prompt = build_house_prompt(sp["subject"])
+        p_hash = prompt_sha256(prompt, seed)
+        cached = manifest["items"].get(key, {})
+        if (
+            not force
+            and cached.get("prompt_hash") == p_hash
+            and (props_dir / f"{key}.png").exists()
+            and (props_dir / f"{key}_xray.png").exists()
+        ):
+            print(f"[prop-gen] Cache HIT for '{key}' ({p_hash}); $0.00.")
+            continue
+        to_run.append({"key": key, "prompt": prompt, "seed": seed, "max_side": int(sp.get("max_side", 512)), "prompt_hash": p_hash})
+
+    if not to_run:
+        return
+
+    res = generate_props_batch_l40s.remote(to_run)
+    for sp in to_run:
+        key = sp["key"]
+        item = res["props"][key]
+        (props_dir / f"{key}.png").write_bytes(item["hero_png"])
+        (props_dir / f"{key}_xray.png").write_bytes(item["xray_png"])
+        manifest["items"][key] = {
+            "prompt_hash": sp["prompt_hash"],
+            "seed": sp["seed"],
+            "bbox": item["bbox"],
+            "sha256_hero": item["sha256_hero"],
+            "sha256_xray": item["sha256_xray"],
+            "spdx": ["Apache-2.0", "MIT"],
+        }
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"generated": [s["key"] for s in to_run], "elapsed_s": res["elapsed_s"], "billed_cost_usd": res["billed_cost_usd"]}, indent=2))

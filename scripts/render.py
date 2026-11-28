@@ -31,10 +31,20 @@ def run_render(
     if not dir_path.exists() or not aud_path.exists():
         raise FileNotFoundError(f"Missing {dir_path} or {aud_path}; run audio.py and direct.py first.")
 
+    import base64
+
     script = json.loads(script_path.read_text(encoding="utf-8"))
     validate_script(script)
     direction = json.loads(dir_path.read_text(encoding="utf-8"))
     ep_id = script["episode_id"]
+
+    props_dir = ep_dir / "props"
+    if props_dir.is_dir():
+        props_b64: dict[str, str] = {}
+        for p_img in sorted(props_dir.glob("*.png")):
+            props_b64[p_img.stem] = "data:image/png;base64," + base64.b64encode(p_img.read_bytes()).decode("ascii")
+        if props_b64:
+            direction["_props_b64"] = props_b64
 
     check_budget_before_dispatch("cpu_4c_8g", 90.0, override_soft_halt=override_soft_halt)
 

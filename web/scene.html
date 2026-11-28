@@ -192,6 +192,7 @@
 <script src="ae_core.js"></script>
 <script src="ae_props_desk.js"></script>
 <script src="ae_props_mech.js"></script>
+<script src="ae_props_hybrid.js"></script>
 <script src="ae_props_memory.js"></script>
 <script src="grain.js"></script>
 <script src="kinetic_widgets.js"></script>
@@ -216,6 +217,9 @@
 
   window.initDirection = function initDirection(directionJson) {
     DIR = directionJson;
+    if (window.AEHybridProps && DIR && DIR._props_b64) {
+      return window.AEHybridProps.preloadProps(DIR._props_b64);
+    }
     return true;
   };
 

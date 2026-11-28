@@ -104,17 +104,18 @@
       : 1.0 + 0.025 * A.clamp01(stRel / Math.max(30, stDur));
 
     const cam = A.computeCamera(frame, {
-      x: camWorldX * 0.12,
-      y: camWorldY * 0.12,
+      x: 0,
+      y: 0,
       zoom: baseZoom,
     });
+    const bgCam = Object.assign({}, cam, { x: -(camWorldX % 1080) * 0.25, y: -(camWorldY % 1920) * 0.25 });
 
     // 1. Draw continuous background world (Daylight/Paper drafting table OR Luminous Prussian-Slate Noir)
     if (isSlate) {
-      A.drawSlateStudio(ctx, frame, cam, inVacuum ? 1 : 0);
+      A.drawSlateStudio(ctx, frame, bgCam, inVacuum ? 1 : 0);
     } else {
-      A.drawDraftingPaper(ctx, frame, cam, world);
-      if (sg.horizon_y) A.drawStudioHorizon(ctx, sg.horizon_y, cam, world);
+      A.drawDraftingPaper(ctx, frame, bgCam, world);
+      if (sg.horizon_y) A.drawStudioHorizon(ctx, sg.horizon_y, bgCam, world);
     }
 
     // 2. Render outgoing + incoming stages in shared world coordinates during continuous desk moves

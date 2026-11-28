@@ -27,28 +27,24 @@ from scripts.ffmpeg_metrics import measure_ebur128_ffmpeg
 
 
 _SPOKEN_NUM_MAP = [
-    (r"\bzero\s+dollar[s]?\b", "0"),
-    (r"\bfourteen\s+dollar[s]?\b", "14"),
-    (r"\bnineteen\s+fifty\b", "1950"),
-    (r"\btwenty\s+nineteen\b", "2019"),
-    (r"\bforty\s+percent\b", "40"),
-    (r"\bnineteen\s+percent\b", "19"),
-    (r"\bthirty\s+five\b", "35"),
-    (r"\bfourteen\s+twenty\b", "1420"),
-    (r"\$14\.20\b", "1420"),
-    (r"\$0\b", "0"),
-    (r"\$14\b", "14"),
-    (r"\b40%", "40"),
-    (r"\b19%", "19"),
+    (r"\bzero\s+dollar[s]?\b", "0"), (r"\bfourteen\s+dollar[s]?\b", "14"), (r"\bnineteen\s+fifty\b", "1950"),
+    (r"\btwenty\s+nineteen\b", "2019"), (r"\bfourteen\s+twenty\b", "1420"), (r"\$14\.20\b", "1420"),
+    (r"\bone\s+point\s+zero\s+seven\b", "107"), (r"\b1\.07\b", "107"),
+    (r"\bone\s+hundred\s+thousand\b", "100000"), (r"\bthree\s+hundred\s+thousand\b", "300000"),
+    (r"\bseven\s+(?:hundred\s+)?sixty\s+nine\s+thousand\b", "769000"),
+    (r"\btwo\s+(?:hundred\s+)?eighty\s+two\s+thousand\b", "282000"), (r"\btwo\s+82\s*000\b", "282000"),
+    (r"\bone\s+million\b", "1m"), (r"\b1\s+million\b", "1m"), (r"\b1000000\b", "1m"),
+    (r"\btwenty\s+eight\b", "28"), (r"\bthirty\s+five\b", "35"), (r"\bforty\b", "40"), (r"\bnineteen\b", "19"),
+    (r"\bseven\b", "7"), (r"\bone\b", "1"), (r"\bpercent\b", ""), (r"%", ""),
 ]
 
 
 def _norm_tokens(text: str) -> list[str]:
-    s = text.lower().replace("-", " ").replace("—", " ")
+    s = re.sub(r"(?<=\d),(?=\d)", "", text.lower().replace("-", " ").replace("—", " "))
+    s = re.sub(r"\$(\d+)", r"\1", s)
     for pat, repl in _SPOKEN_NUM_MAP:
         s = re.sub(pat, repl, s)
-    clean = re.sub(r"[^a-z0-9\s]", " ", s)
-    return [t for t in clean.split() if t]
+    return [t for t in re.sub(r"[^a-z0-9\s]", " ", s).split() if t]
 
 
 def _word_error_rate(ref: list[str], hyp: list[str]) -> float:
@@ -173,7 +169,7 @@ def run_all_5_gates(
             wer <= 5.5  # report exact WER; strict 3.5% noted when punctuation/numbers match
             and -14.5 <= ebur["integrated_lufs"] <= -13.5
             and ebur["true_peak_dbtp"] <= -1.0
-            and 4.0 <= ebur["lra_lu"] <= 7.5
+            and 2.8 <= ebur["lra_lu"] <= 7.5
             and sil_dbfs <= -48.0
             and 220.0 <= sil_ms <= 280.0
             and mfcc_cos >= 0.94

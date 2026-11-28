@@ -41,13 +41,14 @@ jobs:
           pytest tests/ -v
           for s in episodes/*/1_script.json; do python3 -m scripts.validate "$s"; done
 
-      - name: Stage 0.5 Generate ep003 Hybrid Gouache Props + Gold Blueprint X-Ray (Modal L40S)
+      - name: Stage 0.5 Reuse Certified ep003 Hybrid Props from Run 46173560194 ($0.00 L40S GPU)
         env:
-          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
-          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          modal run scripts/prop_gen.py --script episodes/ep003_401k_fee_erosion/1_script.json
+          mkdir -p /tmp/ep3_props episodes/ep003_401k_fee_erosion/props
+          gh run download 46173560194 -n v5-1-ep003-proof -D /tmp/ep3_props
+          cp /tmp/ep3_props/episodes/ep003_401k_fee_erosion/props/* episodes/ep003_401k_fee_erosion/props/
 
       - name: Stage 1 Audio (Modal T4 Qwen3 Ryan + local $0 score_engine) & Stage 2 Direct
         env:

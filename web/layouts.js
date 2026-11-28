@@ -36,7 +36,7 @@
       botY -= fh + GAP;
     }
     if (used.has("badge_tr")) {
-      slots.badge_tr = clampRect({ x: innerX + innerW - 216, y: SAFE.y + PAD, w: 216, h: 170 });
+      slots.badge_tr = clampRect({ x: innerX + innerW - 210, y: topY, w: 210, h: 164 });
     }
 
     const bodyH = Math.max(220, botY - topY);

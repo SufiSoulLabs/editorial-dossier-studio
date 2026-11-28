@@ -148,7 +148,7 @@
         {
           "beat_id": "B04",
           "text": "Over thirty-five years, it erases twenty-eight percent of your future.",
-          "hold_ms": 380,
+          "hold_ms": 480,
           "foley": "heavy_ink_stamp",
           "action": { "op": "slam_total", "target": "s1_footer" },
           "verbs": [{ "actor": "s1_footer", "verb": "stamp_slam", "dur_f": 16 }]
@@ -225,15 +225,15 @@
         },
         {
           "beat_id": "B06",
-          "text": "Fee-free, it reaches one point zero seven million.",
-          "hold_ms": 240,
+          "text": "Without fees, it reaches one point zero seven million.",
+          "hold_ms": 260,
           "foley": "paper_tick",
           "action": { "op": "hold_waterfall", "target": "s2_waterfall" }
         },
         {
           "beat_id": "B07",
           "text": "",
-          "hold_ms": 900,
+          "hold_ms": 1250,
           "foley": "none",
           "action": { "op": "stillness_hold", "target": "s2_waterfall" }
         },

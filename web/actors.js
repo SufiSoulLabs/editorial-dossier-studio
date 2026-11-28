@@ -76,6 +76,7 @@
     const split = actor.xray_only ? 0 : Math.max(actor.xray_split || 0, motion.xraySplit || 0);
     H.drawHybridProp(ctx, actor.prop_key, rect.cx, rect.cy + bob - (hasSpec ? 14 : 0), {
       height: Math.max(120, maxH),
+      maxWidth: Math.max(140, rect.w - (hasSpec ? 56 : 30)),
       scale: motion.scale,
       rotRad: rot,
       squash: motion.squash,
@@ -86,6 +87,7 @@
       xraySplit: split,
       specimenLabel: actor.specimen_label || "",
       specimenProg: motion.traceProg ?? 1,
+      isSlate,
     });
     if (motion.dustRel >= 0 && motion.dustRel < 16) {
       P().drawDustPuffs(ctx, rect.cx, rect.cy + maxH / 2 + 4, motion.dustRel);
@@ -106,14 +108,16 @@
     ctx.strokeStyle = border; ctx.lineWidth = 1.4; ctx.stroke();
     ctx.fillStyle = accent; ctx.fillRect(rect.x, rect.y, rect.w, 4);
 
-    const eyY = rect.y + Math.min(38, Math.round(rect.h * 0.24));
+    const compactStamp = Boolean(actor.stamp) && rect.h < 160;
+    const eyY = rect.y + (compactStamp ? 26 : Math.min(38, Math.round(rect.h * 0.24)));
     if (actor.eyebrow) {
       drawMeasuredText(ctx, actor.eyebrow, rect.cx, eyY, rect.w - 32, {
-        font: '700 16px "IBM Plex Mono", monospace', color: isSlate ? "#B8C4D8" : "#4A566B",
+        font: '700 15px "IBM Plex Mono", monospace', color: isSlate ? "#B8C4D8" : "#4A566B",
       });
     }
-    const valSize = rect.h < 155 ? 52 : rect.w < 340 ? 60 : 88;
-    drawMeasuredText(ctx, actor.value || "", rect.cx, rect.cy + Math.round(valSize * 0.28), rect.w - 36, {
+    const valSize = compactStamp ? 44 : rect.h < 155 ? 52 : rect.w < 340 ? 60 : 88;
+    const valY = compactStamp ? rect.y + 74 : rect.cy + Math.round(valSize * 0.28);
+    drawMeasuredText(ctx, actor.value || "", rect.cx, valY, rect.w - 36, {
       font: `700 ${valSize}px "IBM Plex Mono", monospace`, color: actor.accent ? accent : (isSlate ? "#FFFFFF" : "#161F30"),
     });
     if (actor.sublabel) {
@@ -124,14 +128,14 @@
     if (actor.stamp && (motion.stampProg > 0.05 || !actor.verbs)) {
       const sp = motion.stampProg || 1;
       ctx.save();
-      ctx.translate(rect.cx, rect.y + rect.h - 28);
-      ctx.rotate(-0.06);
+      ctx.translate(rect.cx, rect.y + rect.h - (compactStamp ? 22 : 28));
+      ctx.rotate(compactStamp ? -0.02 : -0.05);
       ctx.globalAlpha = sp;
-      ctx.strokeStyle = isSlate ? "#FF6B57" : "#C62828"; ctx.lineWidth = 2.6;
-      const bw = Math.min(rect.w - 40, 290);
-      Pr.roundRect(ctx, -bw / 2, -20, bw, 34, 2); ctx.stroke();
-      drawMeasuredText(ctx, actor.stamp, 0, 3, bw - 16, {
-        font: '700 17px "IBM Plex Mono", monospace', color: isSlate ? "#FF6B57" : "#C62828", skipAudit: true,
+      ctx.strokeStyle = isSlate ? "#FF6B57" : "#C62828"; ctx.lineWidth = 2.2;
+      const bw = Math.min(rect.w - 40, 240), bh = compactStamp ? 26 : 32;
+      Pr.roundRect(ctx, -bw / 2, -bh / 2, bw, bh, 2); ctx.stroke();
+      drawMeasuredText(ctx, actor.stamp, 0, compactStamp ? 5 : 6, bw - 16, {
+        font: `700 ${compactStamp ? 14 : 16}px "IBM Plex Mono", monospace`, color: isSlate ? "#FF6B57" : "#C62828", skipAudit: true,
       });
       ctx.restore();
     }
@@ -210,7 +214,7 @@
       ctx.fillStyle = accent; ctx.fillRect(rect.x, rect.y, rect.w, 3.5);
     }
     const maxW = rect.w - 36;
-    const fSize = actor.font_size || (rect.w < 320 ? 36 : rect.h < 180 ? 52 : 66);
+    const fSize = actor.font_size || (rect.w < 320 ? 36 : rect.h < 180 ? 52 : 64);
     const font = `400 ${fSize}px "Instrument Serif", Georgia, serif`;
     const lines = _wrapLines(ctx, actor.quote || "", maxW, font);
     const lh = Math.round(fSize * 1.04);
@@ -238,21 +242,21 @@
 
   function drawHangingTag(ctx, actor, rect, frame) {
     const swing = Math.sin(frame * 0.14) * 0.16 * Math.exp(-Math.min(frame, 80) * 0.025) + Math.sin(frame * 0.05) * 0.03;
-    const x = rect.cx, y = rect.y + 14;
+    const x = rect.cx, y = rect.y + 10;
     ctx.save();
     ctx.translate(x, y); ctx.rotate(swing);
     ctx.strokeStyle = "#8C5E08"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 34); ctx.stroke();
-    ctx.translate(0, 34);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 28); ctx.stroke();
+    ctx.translate(0, 28);
     ctx.fillStyle = "#162135"; ctx.strokeStyle = "#F2C56B"; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(-88, 18); ctx.lineTo(0, 0); ctx.lineTo(88, 18); ctx.lineTo(88, 96); ctx.lineTo(-88, 96); ctx.closePath();
+    ctx.beginPath(); ctx.moveTo(-84, 18); ctx.lineTo(0, 0); ctx.lineTo(84, 18); ctx.lineTo(84, 92); ctx.lineTo(-84, 92); ctx.closePath();
     ctx.fill(); ctx.stroke();
     ctx.fillStyle = "#F2C56B"; ctx.beginPath(); ctx.arc(0, 14, 6, 0, Math.PI * 2); ctx.fill();
-    drawMeasuredText(ctx, actor.title || "AUDIT", 0, 56, 158, {
-      font: '700 22px "IBM Plex Mono", monospace', color: "#FFFFFF", skipAudit: true,
+    drawMeasuredText(ctx, actor.title || "AUDIT", 0, 54, 152, {
+      font: '700 21px "IBM Plex Mono", monospace', color: "#FFFFFF", skipAudit: true,
     });
     if (actor.subtitle) {
-      drawMeasuredText(ctx, actor.subtitle, 0, 80, 158, {
+      drawMeasuredText(ctx, actor.subtitle, 0, 78, 152, {
         font: '700 13px "IBM Plex Mono", monospace', color: "#F2C56B", skipAudit: true,
       });
     }
@@ -265,18 +269,21 @@
     const prog = motion.traceProg ?? 1;
     if (prog <= 0.02) return;
     const horiz = Math.abs(rB.cx - rA.cx) >= Math.abs(rB.cy - rA.cy);
-    const x1 = horiz ? (rB.cx > rA.cx ? rA.x + rA.w - 4 : rA.x + 4) : rA.cx;
-    const y1 = horiz ? rA.cy : (rB.cy > rA.cy ? rA.y + rA.h - 4 : rA.y + 4);
-    const x2 = horiz ? (rB.cx > rA.cx ? rB.x + 4 : rB.x + rB.w - 4) : rB.cx;
-    const y2 = horiz ? rB.cy : (rB.cy > rA.cy ? rB.y + 4 : rB.y + rB.h - 4);
-    const cx = (x1 + x2) / 2 + (horiz ? 0 : 48), cy = (y1 + y2) / 2 + (horiz ? -52 : 0);
+    const x1 = horiz ? (rB.cx > rA.cx ? rA.x + rA.w - 36 : rA.x + 36) : rA.cx;
+    const y1 = horiz ? rA.y + 78 : (rB.cy > rA.cy ? rA.y + rA.h - 4 : rA.y + 4);
+    const x2 = horiz ? (rB.cx > rA.cx ? rB.x + 36 : rB.x + rB.w - 36) : rB.cx;
+    const y2 = horiz ? rB.y + 78 : (rB.cy > rA.cy ? rB.y + 4 : rB.y + rB.h - 4);
+    const cx = (x1 + x2) / 2 + (horiz ? 0 : 44), cy = (y1 + y2) / 2 + (horiz ? -46 : 0);
     const col = actor.accent === "gain" ? (isSlate ? "#3AD2BE" : "#0B7A6E") : (isSlate ? "#FF6B57" : "#C62828");
     AE().drawCurvedArrow(ctx, x1, y1, cx, cy, x2, y2, prog, col);
     if (actor.badge && prog > 0.55) {
-      const bx = 0.25 * x1 + 0.5 * cx + 0.25 * x2, by = 0.25 * y1 + 0.5 * cy + 0.25 * y2;
-      ctx.save(); ctx.fillStyle = col;
-      P().roundRect(ctx, bx - 78, by - 16, 156, 30, 3); ctx.fill();
-      drawMeasuredText(ctx, actor.badge, bx, by + 5, 144, {
+      const bx = 0.25 * x1 + 0.5 * cx + 0.25 * x2, by = 0.25 * y1 + 0.5 * cy + 0.25 * y2 - 14;
+      ctx.save();
+      ctx.font = '700 15px "IBM Plex Mono", monospace';
+      const pillW = Math.min(132, Math.max(84, Math.round(ctx.measureText(actor.badge).width) + 22));
+      ctx.fillStyle = col;
+      P().roundRect(ctx, bx - pillW / 2, by - 14, pillW, 28, 3); ctx.fill();
+      drawMeasuredText(ctx, actor.badge, bx, by + 5, pillW - 10, {
         font: '700 15px "IBM Plex Mono", monospace', color: "#FFFFFF",
       });
       ctx.restore();

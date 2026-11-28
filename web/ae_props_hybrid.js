@@ -31,14 +31,14 @@
     return Boolean(im && im.naturalWidth > 0);
   }
 
-  function drawSpecimenFrame(ctx, cx, cy, drawW, drawH, prog, label) {
+  function drawSpecimenFrame(ctx, cx, cy, drawW, drawH, prog, label, isSlate) {
     const A = AE();
     const dp = 0.45 + 0.55 * A.easeOutExpo(prog);
-    const pad = 26;
+    const pad = 22;
     const x0 = cx - drawW / 2 - pad, x1 = cx + drawW / 2 + pad;
     const y0 = cy - drawH / 2 - pad, y1 = cy + drawH / 2 + pad;
     ctx.save();
-    ctx.strokeStyle = "rgba(22,31,48,0.44)";
+    ctx.strokeStyle = isSlate ? "rgba(242,197,107,0.62)" : "rgba(22,31,48,0.44)";
     ctx.lineWidth = 1.8;
     [
       [x0, y0, 1, 1],
@@ -52,7 +52,7 @@
       ctx.lineTo(x + sx * 20 * dp, y);
       ctx.stroke();
     });
-    ctx.strokeStyle = "#8C5E08";
+    ctx.strokeStyle = isSlate ? "#F2C56B" : "#8C5E08";
     ctx.lineWidth = 1.8;
     ctx.setLineDash([6, 5]);
     ctx.beginPath();
@@ -61,10 +61,10 @@
     ctx.stroke();
     ctx.setLineDash([]);
     if (label) {
-      ctx.fillStyle = "#434E63";
-      ctx.font = '700 18px "IBM Plex Mono", monospace';
+      ctx.fillStyle = isSlate ? "#F2C56B" : "#434E63";
+      ctx.font = '700 17px "IBM Plex Mono", monospace';
       ctx.textAlign = "center";
-      ctx.fillText(label, cx, y1 + 44);
+      ctx.fillText(label, cx, y1 + 42);
     }
     ctx.restore();
   }
@@ -78,8 +78,12 @@
     const rot = opts.rotRad || 0;
     const squash = opts.squash || 0;
     const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
-    const drawH = targetH * scale;
-    const drawW = drawH * aspect;
+    let drawH = targetH * scale;
+    let drawW = drawH * aspect;
+    if (opts.maxWidth && drawW > opts.maxWidth) {
+      drawW = opts.maxWidth;
+      drawH = drawW / Math.max(0.1, aspect);
+    }
     const liftY = opts.liftY || 0;
 
     // 1. Grounded two-layer tabletop contact + soft directional studio cast shadow
@@ -142,7 +146,7 @@
 
     // 3. Optional 100% bbox-relative Swiss SPECIMEN brackets (zero blind interior anchors)
     if (opts.specimenLabel) {
-      drawSpecimenFrame(ctx, cx, cy, drawW, drawH, opts.specimenProg ?? 1.0, opts.specimenLabel);
+      drawSpecimenFrame(ctx, cx, cy, drawW, drawH, opts.specimenProg ?? 1.0, opts.specimenLabel, Boolean(opts.isSlate));
     }
     return true;
   }

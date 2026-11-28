@@ -1,4 +1,4 @@
-name: CI — Offline Contract & License Verification
+name: CI — Offline Contract, Hygiene & License Verification
 
 on:
   push:
@@ -21,11 +21,23 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install system audio tools and Python test dependencies
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install system audio tools and pinned Python deps from pyproject.toml
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg libsndfile1
-          pip install -q pytest numpy scipy soundfile modal requests
+          pip install -q -e ".[dev]"
 
-      - name: Run offline contract tests
-        run: pytest tests/test_contracts.py -v
+      - name: Check JS syntax across web/*.js
+        run: |
+          for f in web/*.js; do node --check "$f"; done
+
+      - name: Run offline contract & hygiene lock tests
+        run: pytest tests/ -v
+
+      - name: Validate all episode scripts
+        run: |
+          for s in episodes/*/1_script.json; do python3 -m scripts.validate "$s"; done

@@ -1,18 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
-name = "reel-maker"
-version = "0.1.0"
-description = "Standalone, $0/mo, commercial-clean faceless short-form editorial cinema skill (Minimalist Analog-Noir Editorial)."
+name = "editorial-dossier-studio"
+version = "5.0.0"
+description = "Standalone, $0/mo, commercial-clean faceless Tactile Swiss-Editorial 2.5D Motion Graphics studio with Composable Hybrid Gouache Props."
 requires-python = ">=3.12"
 dependencies = [
-    "numpy>=2.0",
-    "scipy>=1.14",
-    "soundfile>=0.12",
-    "modal>=1.0",
-    "requests>=2.32",
+    "numpy>=2.0,<3",
+    "scipy>=1.14,<2",
+    "soundfile>=0.12,<1",
+    "modal>=1.0,<2",
+    "requests>=2.32,<3",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0,<10"]
+
+[tool.setuptools]
+packages = ["scripts"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

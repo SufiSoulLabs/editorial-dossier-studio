@@ -28,6 +28,18 @@
       "role": "Gate 1 ASR WER Back-Check",
       "spdx": "MIT",
       "provenance_note": "MIT CTranslate2 conversion of OpenAI Whisper small.en (MIT)."
+    },
+    {
+      "id": "unsloth/FLUX.1-schnell",
+      "role": "Stage 0.5 Matte Gouache Hero Prop Generator (v5.0)",
+      "spdx": "Apache-2.0",
+      "provenance_note": "Ungated Apache-2.0 mirror of Black Forest Labs FLUX.1-schnell 4-step distilled weights."
+    },
+    {
+      "id": "ZhengPeng7/BiRefNet",
+      "role": "Stage 0.5 High-Precision Alpha Matting Knockout (v5.0)",
+      "spdx": "MIT",
+      "provenance_note": "MIT-licensed bilateral reference foreground segmentation model (zero CC-BY-NC RMBG)."
     }
   ],
   "external_cli_binaries": [

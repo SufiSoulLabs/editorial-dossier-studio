@@ -2,9 +2,14 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+*.egg-info/
 *.wav.tmp
 *.mp4.tmp
 .env
+.env.*
+*.log
+.DS_Store
+episodes/*/props/
 episodes/*/phase0_audition/
 episodes/*/2_vo_dry.wav
 episodes/*/2_audio.wav

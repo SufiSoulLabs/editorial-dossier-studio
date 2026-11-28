@@ -10,6 +10,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from scripts.scene_grammar import DEFAULT_HISTORY_PATH, validate_scene_graph
+
 ALLOWED_WORLDS = {"daylight", "paper", "slate"}
 ALLOWED_ARCHETYPES = {
     "serrated_receipt",
@@ -18,6 +20,7 @@ ALLOWED_ARCHETYPES = {
     "dossier_stamp",
     "ledger_diff",
     "timeline_notch",
+    "grammar_scene",
 }
 ALLOWED_VOICE_ENGINES = {"qwen3_custom"}
 BANNED_CTA_PATTERNS = [
@@ -57,7 +60,7 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def validate_script(script: dict[str, Any]) -> dict[str, Any]:
+def validate_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HISTORY_PATH) -> dict[str, Any]:
     """Validate 1_script.json against all hard invariants. Raises ValueError on violations."""
     errors: list[str] = []
     is_smoke = script.get("profile") == "smoke_10s"
@@ -101,6 +104,7 @@ def validate_script(script: dict[str, Any]) -> dict[str, Any]:
             errors.append(f"{sid}: invalid archetype '{archetype}'")
 
         payload_ids = collect_payload_ids(stage.get("payload", {}))
+        payload_ids.update(collect_payload_ids(stage.get("scene_graph", {})))
         beats = stage.get("beats", [])
         if not beats:
             errors.append(f"{sid}: must contain at least 1 beat")
@@ -184,6 +188,8 @@ def validate_script(script: dict[str, Any]) -> dict[str, Any]:
             errors.append("loop_bridge.enabled=true requires non-empty full_sentence and split_after_word")
         elif split_word.lower() not in full_sent.lower():
             errors.append(f"loop_bridge.split_after_word '{split_word}' not found in full_sentence")
+
+    errors.extend(validate_scene_graph(script, history_path=history_path))
 
     if errors:
         raise ValueError("1_script.json validation failed:\n  - " + "\n  - ".join(errors))

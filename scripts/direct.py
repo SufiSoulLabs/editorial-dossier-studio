@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from scripts.scene_grammar import interpolate_computed_values
 from scripts.validate import validate_script
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -41,6 +42,7 @@ def compile_direction(
 ) -> dict[str, Any]:
     """Deterministically compile 3_direction.json from validated script + Audio-Master 2_words.json."""
     validate_script(script)
+    computed = script.get("computed_values") or {}
     rng = random.Random(int(script.get("art_seed", 1)))
     total_ms = float(words_doc["duration_ms"])
     total_frames = max(1, int(round((total_ms / 1000.0) * FPS)))
@@ -109,38 +111,46 @@ def compile_direction(
                     }
                 )
 
-            stage_beats_out.append(
-                {
-                    "beat_id": bid,
-                    "start_frame": start_frame,
-                    "end_frame": end_frame,
-                    "onset_ms": round(onset_ms, 2),
-                    "anticipation_frames": -1 if start_frame > 0 else 0,
-                    "pre_silence_ms": int(pre_sil),
-                    "hold_ms": int(hold_ms),
-                    "text": beat.get("text", ""),
-                    "emphasis_words": beat.get("emphasis_words", []),
-                    "action": beat["action"],
-                    "camera": cam,
-                    "words": b_words,
-                }
-            )
-
-        directed_stages.append(
-            {
-                "stage_id": stage["stage_id"],
-                "world": stage["world"],
-                "archetype": stage["archetype"],
-                "eyebrow": stage["eyebrow"],
-                "wit_label": stage["wit_label"],
-                "frame0_staged_pct": 80 if s_idx == 0 else 0,
-                "start_frame": stage_start_frame or 0,
-                "end_frame": stage_end_frame,
-                "transition_in": "cold_frame0" if s_idx == 0 else rng.choice(["folio_wipe", "hard_obsidian_cut", "slide_up"]),
-                "payload": stage["payload"],
-                "beats": stage_beats_out,
+            b_out: dict[str, Any] = {
+                "beat_id": bid,
+                "start_frame": start_frame,
+                "end_frame": end_frame,
+                "onset_ms": round(onset_ms, 2),
+                "anticipation_frames": -1 if start_frame > 0 else 0,
+                "pre_silence_ms": int(pre_sil),
+                "hold_ms": int(hold_ms),
+                "text": beat.get("text", ""),
+                "emphasis_words": beat.get("emphasis_words", []),
+                "action": beat["action"],
+                "camera": cam,
+                "words": b_words,
             }
-        )
+            if "verbs" in beat:
+                b_out["verbs"] = beat["verbs"]
+            stage_beats_out.append(b_out)
+
+        st_out: dict[str, Any] = {
+            "stage_id": stage["stage_id"],
+            "world": stage["world"],
+            "archetype": stage["archetype"],
+            "eyebrow": interpolate_computed_values(stage["eyebrow"], computed),
+            "wit_label": interpolate_computed_values(stage["wit_label"], computed),
+            "frame0_staged_pct": 80 if s_idx == 0 else 0,
+            "start_frame": stage_start_frame or 0,
+            "end_frame": stage_end_frame,
+            "transition_in": "cold_frame0" if s_idx == 0 else rng.choice(["folio_wipe", "hard_obsidian_cut", "slide_up"]),
+            "payload": interpolate_computed_values(stage["payload"], computed),
+            "beats": stage_beats_out,
+        }
+        if "scene_graph" in stage:
+            st_out["scene_graph"] = interpolate_computed_values(stage["scene_graph"], computed)
+        if "world_pos" in stage:
+            st_out["world_pos"] = stage["world_pos"]
+        if "camera_transition" in stage:
+            st_out["camera_transition"] = stage["camera_transition"]
+        if stage.get("is_twist_stage"):
+            st_out["is_twist_stage"] = True
+        directed_stages.append(st_out)
 
     stdev_s = round(statistics.pstdev(beat_intervals_s), 3) if len(beat_intervals_s) > 1 else 0.0
     return {
@@ -162,7 +172,7 @@ def compile_direction(
             "max_beat_s": round(max(beat_intervals_s), 3) if beat_intervals_s else 0.0,
         },
         "twist_silence_window_ms": words_doc.get("twist_silence_window_ms"),
-        "cover": script["cover"],
+        "cover": interpolate_computed_values(script["cover"], computed),
         "stages": directed_stages,
         "foley_cues": foley_cues,
     }

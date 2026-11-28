@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""Neutral v5.1 Grammar-of-Motion validator, computed_values binder & anti-repeat gate (<= 215 lines).
+
+Zero cross-imports from any fenced stage module (prop_gen, audio, score_engine, direct, render, qa).
+"""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_HISTORY_PATH = ROOT / "references/history.jsonl"
+
+ALLOWED_LAYOUTS = {"solo_center", "split_lr", "stack_tb", "asymmetric_2_1", "timeline_rail"}
+ALLOWED_ACTORS = {
+    "gouache_prop",
+    "stat_plate",
+    "receipt_card",
+    "chart_plot",
+    "scale_rig",
+    "pull_quote",
+    "hanging_tag",
+    "connector_arrow",
+}
+ALLOWED_VERBS = {"drop_settle", "ink_wipe", "stamp_slam", "xray_laser_scan", "draw_trace", "dim_spotlight"}
+ALLOWED_CAMERA_TRANSITIONS = {
+    "cold_open",
+    "pan",
+    "dolly",
+    "zoom_detail",
+    "crimson_slash",
+    "paper_pull",
+    "hard_ink_cut",
+}
+BOUND_DISPLAY_FIELDS = {"value", "display", "footer_value", "left_value", "right_value", "badge"}
+PLACEHOLDER_RE = re.compile(r"\{([a-zA-Z0-9_]+)\}")
+RAW_METRIC_RE = re.compile(r"(\$[0-9]|[-+]?[0-9]+(?:\.[0-9]+)?%)")
+
+
+def _validate_verb_node(node: Any, ctx_label: str, errors: list[str]) -> None:
+    if node is None:
+        return
+    if isinstance(node, list):
+        for item in node:
+            _validate_verb_node(item, ctx_label, errors)
+        return
+    if not isinstance(node, dict):
+        errors.append(f"{ctx_label}: verb spec must be object/list")
+        return
+    mode = node.get("mode")
+    if mode in ("parallel", "sequence"):
+        items = node.get("items")
+        if not isinstance(items, list) or not items:
+            errors.append(f"{ctx_label}: {mode} verb requires non-empty items[]")
+        else:
+            for item in items:
+                _validate_verb_node(item, ctx_label, errors)
+        return
+    verb = node.get("verb")
+    if verb not in ALLOWED_VERBS:
+        errors.append(f"{ctx_label}: invalid motion verb '{verb}'; allowed={sorted(ALLOWED_VERBS)}")
+
+
+def _check_computed_bindings(obj: Any, computed: dict[str, Any], path: str, errors: list[str], *, strict_field: bool = False) -> None:
+    if isinstance(obj, str):
+        keys = PLACEHOLDER_RE.findall(obj)
+        for k in keys:
+            if k not in computed:
+                errors.append(f"{path}: unresolved computed_values key '{{{k}}}'")
+        stripped = PLACEHOLDER_RE.sub("", obj)
+        if strict_field and RAW_METRIC_RE.search(stripped):
+            errors.append(f"{path}: raw metric '{obj}' must be bound via computed_values '{{key}}'")
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            _check_computed_bindings(v, computed, f"{path}.{k}", errors, strict_field=(k in BOUND_DISPLAY_FIELDS))
+    elif isinstance(obj, list):
+        for i, item in enumerate(obj):
+            _check_computed_bindings(item, computed, f"{path}[{i}]", errors, strict_field=strict_field)
+
+
+def interpolate_computed_values(obj: Any, computed: dict[str, Any] | None) -> Any:
+    """Deterministically resolve {key} placeholders from verified computed_values."""
+    if not computed:
+        return obj
+    if isinstance(obj, str):
+        return PLACEHOLDER_RE.sub(lambda m: str(computed.get(m.group(1), m.group(0))), obj)
+    if isinstance(obj, dict):
+        return {k: interpolate_computed_values(v, computed) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [interpolate_computed_values(v, computed) for v in obj]
+    return obj
+
+
+def extract_episode_fingerprint(script: dict[str, Any]) -> dict[str, Any]:
+    """Build compact structural fingerprint for references/history.jsonl anti-repeat checks."""
+    stages = script.get("stages", [])
+    seq: list[list[str]] = []
+    opener_cam = "cold_open"
+    for idx, st in enumerate(stages):
+        sg = st.get("scene_graph") or {}
+        layout = sg.get("layout", "legacy")
+        actors = [a for a in sg.get("actors", []) if a.get("type") != "connector_arrow"]
+        primary = actors[0]["type"] if actors else st.get("archetype", "unknown")
+        seq.append([layout, primary])
+        if idx == 0:
+            opener_cam = st.get("camera_transition") or sg.get("camera_transition") or "cold_open"
+    return {
+        "episode_id": script.get("episode_id", "unknown"),
+        "opening_world": stages[0].get("world", "daylight") if stages else "daylight",
+        "opener_layout": seq[0][0] if seq else "unknown",
+        "opener_camera_path": opener_cam,
+        "closer_layout": seq[-1][0] if seq else "unknown",
+        "stage_sequence": seq,
+    }
+
+
+def load_history(history_path: Path = DEFAULT_HISTORY_PATH) -> list[dict[str, Any]]:
+    if not history_path.exists():
+        return []
+    rows: list[dict[str, Any]] = []
+    for line in history_path.read_text(encoding="utf-8").splitlines():
+        s = line.strip()
+        if s:
+            rows.append(json.loads(s))
+    return rows
+
+
+def check_anti_repeat(script: dict[str, Any], history_path: Path = DEFAULT_HISTORY_PATH) -> list[str]:
+    """Reject reuse of opener, closer, or >50% (layout, primary_actor) sequence vs previous 2 episodes."""
+    errors: list[str] = []
+    fp = extract_episode_fingerprint(script)
+    ep_id = fp["episode_id"]
+    prior = [row for row in load_history(history_path) if row.get("episode_id") != ep_id][-2:]
+    cur_pairs = [tuple(x) for x in fp["stage_sequence"]]
+
+    for prev in prior:
+        pid = prev.get("episode_id", "prev")
+        if (
+            fp["opener_layout"] == prev.get("opener_layout")
+            and fp["opener_camera_path"] == prev.get("opener_camera_path")
+        ):
+            errors.append(
+                f"Anti-repeat violation vs {pid}: reused opener layout+camera "
+                f"({fp['opener_layout']} + {fp['opener_camera_path']})"
+            )
+        if fp["closer_layout"] == prev.get("closer_layout"):
+            errors.append(f"Anti-repeat violation vs {pid}: reused closer layout '{fp['closer_layout']}'")
+        prev_pairs = [tuple(x) for x in prev.get("stage_sequence", [])]
+        if cur_pairs and prev_pairs:
+            matches = sum(1 for a, b in zip(cur_pairs, prev_pairs) if a == b)
+            overlap = matches / max(len(cur_pairs), len(prev_pairs))
+            if overlap > 0.50:
+                errors.append(
+                    f"Anti-repeat violation vs {pid}: {overlap * 100:.0f}% (layout, primary_actor) "
+                    f"sequence overlap (> 50% limit)"
+                )
+    return errors
+
+
+def validate_scene_graph(script: dict[str, Any], *, history_path: Path = DEFAULT_HISTORY_PATH) -> list[str]:
+    """Validate v5.1 declarative scene_graph stages, computed_values bindings & anti-repeat rules."""
+    errors: list[str] = []
+    stages = script.get("stages", [])
+    if not any(st.get("scene_graph") for st in stages):
+        return errors
+
+    computed = script.get("computed_values")
+    if not isinstance(computed, dict) or not computed:
+        errors.append("v5.1 scene_graph episodes must declare non-empty top-level 'computed_values'")
+        computed = {}
+
+    prop_keys = {str(p.get("key")) for p in (script.get("props") or []) if isinstance(p, dict)}
+    _check_computed_bindings(script.get("cover", {}), computed, "cover", errors)
+
+    for st in stages:
+        sid = st.get("stage_id", "?")
+        sg = st.get("scene_graph")
+        if not isinstance(sg, dict):
+            errors.append(f"{sid}: missing scene_graph object")
+            continue
+        layout = sg.get("layout")
+        if layout not in ALLOWED_LAYOUTS:
+            errors.append(f"{sid}: invalid scene_graph.layout '{layout}'; allowed={sorted(ALLOWED_LAYOUTS)}")
+        cam_t = st.get("camera_transition") or sg.get("camera_transition") or "cold_open"
+        if cam_t not in ALLOWED_CAMERA_TRANSITIONS:
+            errors.append(f"{sid}: invalid camera_transition '{cam_t}'; allowed={sorted(ALLOWED_CAMERA_TRANSITIONS)}")
+
+        actors = sg.get("actors")
+        if not isinstance(actors, list) or not actors:
+            errors.append(f"{sid}: scene_graph.actors must be a non-empty list")
+            continue
+        actor_ids = {str(a.get("id")) for a in actors if isinstance(a, dict) and a.get("id")}
+        for a in actors:
+            aid = a.get("id", "?")
+            atype = a.get("type")
+            if atype not in ALLOWED_ACTORS:
+                errors.append(f"{sid}.{aid}: invalid actor type '{atype}'; allowed={sorted(ALLOWED_ACTORS)}")
+            if atype == "gouache_prop" and a.get("prop_key") not in prop_keys:
+                errors.append(f"{sid}.{aid}: gouache_prop key '{a.get('prop_key')}' not declared in script.props")
+            if atype == "connector_arrow":
+                if a.get("from") not in actor_ids or a.get("to") not in actor_ids:
+                    errors.append(f"{sid}.{aid}: connector_arrow from/to must reference actor ids in {sid}")
+            _validate_verb_node(a.get("verbs"), f"{sid}.{aid}", errors)
+        _check_computed_bindings(sg, computed, f"{sid}.scene_graph", errors)
+
+        for bt in st.get("beats", []):
+            bid = bt.get("beat_id", "?")
+            for bv in (bt.get("verbs") or bt.get("action", {}).get("verbs") or []):
+                if bv.get("actor") not in actor_ids and bv.get("actor") != "*":
+                    errors.append(f"{bid}: verb references unknown actor '{bv.get('actor')}' in {sid}")
+                _validate_verb_node(bv, f"{bid}", errors)
+
+    errors.extend(check_anti_repeat(script, history_path=history_path))
+    return errors

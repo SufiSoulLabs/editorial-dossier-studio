@@ -178,6 +178,9 @@
     font-size: 54px; font-weight: 700; letter-spacing: -0.02em; background: var(--slate-bg); color: var(--slate-brass);
     padding: 13px 24px; border-radius: var(--radius-plate); border-left: 5px solid var(--slate-loss); box-shadow: var(--shadow-plate);
   }
+  #stage-root.world-slate .cover-hl { color: #FAF7F0; }
+  #stage-root.world-slate .cover-badge { background: rgba(242,197,107,0.16); border: 1px solid rgba(242,197,107,0.42); }
+  #stage-root.world-slate .cover-stat { background: #C62828; color: #FFFFFF; border-left-color: #F2C56B; }
 </style>
 </head>
 <body>
@@ -194,6 +197,11 @@
 <script src="ae_props_mech.js"></script>
 <script src="ae_props_hybrid.js"></script>
 <script src="ae_props_memory.js"></script>
+<script src="layouts.js"></script>
+<script src="verbs.js"></script>
+<script src="actors_charts.js"></script>
+<script src="actors.js"></script>
+<script src="camera.js"></script>
 <script src="grain.js"></script>
 <script src="kinetic_widgets.js"></script>
 <script src="stages_ab.js"></script>
@@ -225,13 +233,16 @@
 
   window.renderFrame = function renderFrame(frameIdx) {
     if (!DIR) throw new Error("initDirection() required");
+    window.__CANVAS_HUD_BOXES__ = [];
+    window.__AUDIT_SKIP_CANVAS_TEXT__ = false;
     const root = document.getElementById("stage-root");
     const l1 = document.getElementById("lane-1"), l2 = document.getElementById("lane-2"), l3 = document.getElementById("lane-3");
     document.getElementById("cover-layer").style.display = "none";
     l1.style.display = "flex"; l2.style.display = "block"; l3.style.display = "flex";
 
     const total = DIR.total_frames || 1;
-    const isLoopLock = frameIdx >= total - 8;
+    const isGrammar = Boolean(DIR.stages?.[0]?.scene_graph);
+    const isLoopLock = !isGrammar && frameIdx >= total - 8;
     const { st, stIdx, bt } = isLoopLock ? { st: DIR.stages[0], stIdx: 0, bt: DIR.stages[0].beats[0] } : findStageAndBeat(frameIdx);
     const renderIdx = isLoopLock ? 0 : frameIdx;
 
@@ -251,20 +262,25 @@
 
   window.measureHudBoxes = function measureHudBoxes() {
     const els = Array.from(document.querySelectorAll(".hud-safe"));
-    return els
+    const domBoxes = els
       .map((el) => {
         const r = el.getBoundingClientRect();
         return { cls: el.className, left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) };
       })
       .filter((r) => r.right > r.left && r.bottom > r.top);
+    const canvasBoxes = Array.isArray(window.__CANVAS_HUD_BOXES__) ? window.__CANVAS_HUD_BOXES__ : [];
+    return domBoxes.concat(canvasBoxes);
   };
 
   window.renderCover = function renderCover() {
     if (!DIR) throw new Error("initDirection() required");
     const c = DIR.cover || {};
-    document.getElementById("stage-root").className = "world-daylight";
+    const coverWorld = c.world || "daylight";
+    window.__AUDIT_SKIP_CANVAS_TEXT__ = true;
+    document.getElementById("stage-root").className = `world-${coverWorld}`;
     ctx.clearRect(0, 0, 1080, 1920);
     window.renderAECoverScene(ctx, DIR);
+    window.__AUDIT_SKIP_CANVAS_TEXT__ = false;
     document.getElementById("lane-1").style.display = "none";
     document.getElementById("lane-2").style.display = "none";
     document.getElementById("lane-3").style.display = "none";
@@ -276,7 +292,7 @@
         <div class="hud-safe cover-hl">${c.headline || ""}</div>
         <div class="hud-safe cover-stat tabular">${c.hero_stat || ""}</div>
       </div>`;
-    window.renderGrain(document.getElementById("grain-canvas"), 0, "daylight");
+    window.renderGrain(document.getElementById("grain-canvas"), 0, coverWorld);
     return true;
   };
 

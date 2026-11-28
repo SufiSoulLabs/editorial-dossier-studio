@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "editorial-dossier-studio"
-version = "5.0.0"
-description = "Standalone, $0/mo, commercial-clean faceless Tactile Swiss-Editorial 2.5D Motion Graphics studio with Composable Hybrid Gouache Props."
+version = "5.2.0"
+description = "Standalone, $0/mo, commercial-clean faceless Tactile Swiss-Editorial 2.5D Motion Graphics studio with Zero-Code 4-Layer Grammar of Motion and Hybrid Gouache Props."
 requires-python = ">=3.12"
 dependencies = [
     "numpy>=2.0,<3",

@@ -65,6 +65,33 @@
           ctx.fillText(b.y, bx, baseY + 28);
         });
         ctx.restore();
+      } else {
+        // B11 29.2s: 3-column itemized audit ledger anchored beneath $1,420/yr slam (eliminates empty dark void)
+        const items = [
+          { k: "MEMBERSHIP", v: "$139", c: "#F2C56B" },
+          { k: "ITEM MARKUP", v: "$748", c: "#FF6B57" },
+          { k: "CART FILLER", v: "$533", c: "#FF6B57" },
+        ];
+        const lP = A.easeOutExpo(A.clamp01((heroRel - 6) / 14));
+        if (lP > 0.02) {
+          ctx.save(); ctx.globalAlpha = lP;
+          ctx.strokeStyle = "rgba(242,197,107,0.34)"; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.moveTo(136, 946); ctx.lineTo(816, 946); ctx.stroke();
+          items.forEach((it, idx) => {
+            const ix = 226 + idx * 250;
+            ctx.strokeStyle = "rgba(242,197,107,0.36)";
+            ctx.beginPath(); ctx.moveTo(ix, 946); ctx.lineTo(ix, 968); ctx.stroke();
+            ctx.fillStyle = "#B8C4D8"; ctx.font = '700 16px "IBM Plex Mono", monospace'; ctx.textAlign = "center";
+            ctx.fillText(it.k, ix, 996);
+            ctx.fillStyle = it.c; ctx.font = '700 38px "IBM Plex Mono", monospace';
+            ctx.fillText(it.v, ix, 1044);
+          });
+          ctx.strokeStyle = "rgba(242,197,107,0.28)";
+          ctx.beginPath(); ctx.moveTo(136, 1074); ctx.lineTo(816, 1074); ctx.stroke();
+          ctx.fillStyle = "rgba(242,197,107,0.88)"; ctx.font = '700 18px "IBM Plex Mono", monospace'; ctx.textAlign = "center";
+          ctx.fillText("AUDIT FORMULA  //  $139 + $748 + $533 = $1,420/YR", 476, 1110);
+          ctx.restore();
+        }
       }
     } else if (!inVacuum && seqIdx >= 0) {
       const pBar = A.clamp01(seqRel / (seqDur * 0.85));
@@ -102,7 +129,7 @@
       const stP = A.dampedSpring(heroRel - 7, 10, 0.5);
       const shown = W.animateNumber(887, 1420, heroRel / 10, "usd_int");
       const rgb = cam.rgbSplit > 0.4 ? `text-shadow:-${cam.rgbSplit.toFixed(1)}px 0 rgba(255,90,90,.8),${cam.rgbSplit.toFixed(1)}px 0 rgba(56,223,201,.8);` : "";
-      const cardTop = glowIdx >= 0 ? 48 : 135;
+      const cardTop = glowIdx >= 0 ? 48 : 88;
       html = `
         <div class="hud-safe" style="position:absolute;left:12px;right:12px;top:${cardTop}px;">
           <div class="slam-card" style="transform:translate(${cam.shakeX.toFixed(1)}px,${cam.shakeY.toFixed(1)}px) scale(${(1.55 - 0.55 * hP).toFixed(3)});">
@@ -145,7 +172,7 @@
 
     const cam = A.computeCamera(frame, { zoom: 1.0 + 0.03 * A.clamp01(stRel / 90) });
     A.drawDraftingPaper(ctx, frame, cam, "daylight");
-    if (quoteIdx < 0) A.drawStudioHorizon(ctx, loopPrimeIdx >= 0 ? 1055 : 1072, cam, "daylight");
+    if (quoteIdx < 0 && loopPrimeIdx < 0) A.drawStudioHorizon(ctx, 1072, cam, "daylight");
 
     ctx.save();
     A.applyCam(ctx, cam, 1.0);
@@ -155,14 +182,21 @@
         width: 390, height: 428, mugPrice: "$19.50", footerLabel: "COSTLIEST WORD", footerVal: "“FREE”",
       });
     } else if (quoteIdx >= 0) {
-      // B14 0:38.4: Architectural sunlit/slate balance bar inside proof stage (zero dark-on-dark caption glitch!)
-      const barP = A.easeOutExpo(A.clamp01((qRel - 4) / 14));
+      // B14 39.5s..41.5s: Rich Monocle comparative architectural Daylight vs Dark spread
+      const barP = A.easeOutExpo(A.clamp01((qRel - 3) / 14));
       if (barP > 0.02) {
-        const halfW = 340 * barP;
-        ctx.fillStyle = "#FFFDF8"; ctx.fillRect(476 - halfW, 998, halfW, 18);
-        ctx.strokeStyle = "rgba(22,31,48,0.28)"; ctx.lineWidth = 1.5; ctx.strokeRect(476 - halfW, 998, halfW, 18);
-        ctx.fillStyle = "#162135"; ctx.fillRect(476, 998, halfW, 18);
-        ctx.fillStyle = "#8C5E08"; ctx.fillRect(474, 984, 4, 46);
+        const halfW = 350 * barP, topY = 964, h = 64;
+        ctx.fillStyle = "#FFFDF8"; ctx.fillRect(476 - halfW, topY, halfW, h);
+        ctx.strokeStyle = "rgba(22,31,48,0.26)"; ctx.lineWidth = 1.4; ctx.strokeRect(476 - halfW, topY, halfW, h);
+        ctx.fillStyle = "#162135"; ctx.fillRect(476, topY, halfW, h);
+        ctx.fillStyle = "#8C5E08"; ctx.fillRect(474, topY - 12, 4, h + 24);
+        if (barP > 0.55) {
+          ctx.textAlign = "center"; ctx.font = '700 18px "IBM Plex Mono", monospace';
+          ctx.fillStyle = "#0B7A6E"; ctx.fillText("DIRECT  //  $17.90", 476 - halfW * 0.5, topY + 38);
+          ctx.fillStyle = "#F2C56B"; ctx.fillText("HIDDEN  //  $19.50", 476 + halfW * 0.5, topY + 38);
+          ctx.fillStyle = "#434E63"; ctx.font = '700 16px "IBM Plex Mono", monospace';
+          ctx.fillText("FIG 4.  TRANSPARENCY PREMIUM:  -$1.60 PER ORDER", 476, topY + h + 38);
+        }
       }
     } else {
       // B13 0:33.6..0:37.0: True physics — heavier $19.50 left pan stays LOWER (-0.14 rad net tilt!)
@@ -177,7 +211,7 @@
     ctx.restore();
 
     if (stRel < 11) A.drawIrisWipe(ctx, stRel / 11, "#162135");
-    if (quoteIdx >= 0 && qRel < 10) A.drawDiagonalWipe(ctx, qRel / 10, "#162135", "#F2C56B");
+    if (quoteIdx >= 0 && qRel < 10) A.drawDiagonalWipe(ctx, qRel / 10, "#EFE9DC", "#C62828");
 
     let html = "";
     let worldOverride = null;
@@ -187,7 +221,7 @@
       const qP = A.dampedSpring(Math.max(0, qRel - 2), 13, 0.62);
       const ulW = (A.easeOutExpo(A.clamp01((qRel - 6) / 16)) * 100).toFixed(1);
       html = `
-        <div class="hud-safe thesis-ae" style="top:160px;opacity:${A.clamp01((qRel - 1) / 5).toFixed(2)};transform:translateY(${((1 - qP) * 20).toFixed(1)}px);">
+        <div class="hud-safe thesis-ae" style="top:145px;opacity:${A.clamp01((qRel - 1) / 5).toFixed(2)};transform:translateY(${((1 - qP) * 20).toFixed(1)}px);">
           <div class="th-l1">IN DAYLIGHT</div>
           <div class="th-bar" style="width:${ulW}%;"></div>
           <div class="th-l2">&gt; IN THE DARK</div>

@@ -24,16 +24,14 @@
     });
 
     if (dimIdx >= 0) {
-      A.drawDraftingPaper(ctx, frame, cam, "daylight");
+      A.drawSlateStudio(ctx, frame, cam, 0);
       ctx.save();
-      ctx.fillStyle = "#161F30";
-      ctx.fillRect(0, 0, 1080, 1920 * A.aeEase(Math.min(1, dimRel / 7)));
-      ctx.fillStyle = "#C62828";
-      ctx.beginPath();
-      ctx.moveTo(0, 1460); ctx.lineTo(1080, 1340); ctx.lineTo(1080, 1920); ctx.lineTo(0, 1920);
-      ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 0.22;
+      Pr.drawThermalReceipt(ctx, 710, 620, 1.0, { width: 320, height: 370, flipP: 1, mugPrice: "$19.50", footerVal: "+$5.50", xray: true });
       ctx.restore();
-      A.drawDiagonalWipe(ctx, A.clamp01(dimRel / 11), "#C62828", "#F2C56B");
+      ctx.fillStyle = "#C62828"; ctx.fillRect(72, 535, 6, 360);
+      ctx.fillStyle = "rgba(242,197,107,0.35)"; ctx.fillRect(72, 1398, 808, 1.5);
+      A.drawDiagonalWipe(ctx, A.clamp01(dimRel / 10), "#C62828", "#F2C56B");
 
       const endRem = stage.end_frame - frame;
       if (endRem <= 7) A.drawDiagonalWipe(ctx, (7 - endRem) / 14, "#EFE9DC", "#C62828");
@@ -42,16 +40,16 @@
       const p2 = A.dampedSpring(dimRel - 12, 12);
       const rgb = cam.rgbSplit > 0.3 ? `text-shadow:-${cam.rgbSplit.toFixed(1)}px 0 rgba(255,80,80,.75),${cam.rgbSplit.toFixed(1)}px 0 rgba(56,223,201,.75);` : "";
       const html = `
-        <div class="hud-safe kt-block" style="top:150px;transform:translate(${cam.shakeX.toFixed(1)}px,${cam.shakeY.toFixed(1)}px);">
+        <div class="hud-safe kt-block" style="top:156px;transform:translate(${cam.shakeX.toFixed(1)}px,${cam.shakeY.toFixed(1)}px);">
           <div class="tm-clip"><div class="kt-sm" style="transform:translateY(${((1 - p1) * 110).toFixed(1)}%);">YOU NEVER SKIPPED SHIPPING</div></div>
-          <div class="tm-clip"><div class="kt-big" style="transform:translateY(${((1 - p2) * 110).toFixed(1)}%);${rgb}">YOU SWALLOWED IT.</div></div>
+          <div class="tm-clip"><div class="kt-big" style="transform:translateY(${((1 - p2) * 110).toFixed(1)}%);${rgb}">YOU<br/>SWALLOWED IT.</div></div>
           <div class="kt-pill tabular" style="opacity:${A.clamp01((dimRel - 14) / 8).toFixed(2)};transform:scale(${(0.85 + 0.15 * p2).toFixed(3)});">+$5.50 EMBEDDED IN THE MUG</div>
         </div>`;
       return { worldOverride: "slate", cam, overlayHtml: html };
     }
 
     A.drawDraftingPaper(ctx, frame, cam, "daylight");
-    A.drawStudioHorizon(ctx, 1142, cam, "daylight");
+    if (hiIdx < 0 || flipIdx >= 0) A.drawStudioHorizon(ctx, hiIdx < 0 ? 1142 : 988, cam, "daylight");
     ctx.save();
     A.applyCam(ctx, cam, 1.0);
     if (hiIdx < 0) {
@@ -122,7 +120,7 @@
     });
 
     A.drawDraftingPaper(ctx, frame, cam, "paper");
-    A.drawStudioHorizon(ctx, noteIdx >= 0 ? 972 : 1146, cam, "paper");
+    if (colIdx < 0) A.drawStudioHorizon(ctx, noteIdx >= 0 ? 972 : 1146, cam, "paper");
     ctx.save();
     A.applyCam(ctx, cam, 1.0);
 
@@ -138,7 +136,6 @@
 
       const dp = A.easeOutExpo(noteRel / 16);
       ctx.strokeStyle = "rgba(22,31,48,0.42)"; ctx.lineWidth = 1.6;
-      // Crisp architectural specimen corner brackets + horizontal width dimension rule
       const bx0 = 266, bx1 = 686, by0 = 640, by1 = 994;
       [[bx0, by0, 1, 1], [bx1, by0, -1, 1], [bx0, by1, 1, -1], [bx1, by1, -1, -1]].forEach(([x, y, sx, sy]) => {
         ctx.beginPath(); ctx.moveTo(x, y + sy * 18 * dp); ctx.lineTo(x, y); ctx.lineTo(x + sx * 18 * dp, y); ctx.stroke();
@@ -157,7 +154,6 @@
         { x: 745, boxes: 4, yr: "2026", lbl: "$35" },
       ];
       const floorY = 1135, bSize = 62;
-      // Subtle architectural vertical chart gridlines tying curves down to year columns
       ctx.strokeStyle = "rgba(22,31,48,0.10)"; ctx.lineWidth = 1.2; ctx.setLineDash([4, 6]);
       cols.forEach((c) => {
         ctx.beginPath(); ctx.moveTo(c.x, 575); ctx.lineTo(c.x, floorY + 24); ctx.stroke();
@@ -227,7 +223,6 @@
         ctx.strokeStyle = "#C62828"; ctx.lineWidth = 2.6;
         ctx.beginPath(); ctx.arc(tip1.x, tip1.y, A.lerp(34, 20, lockP), 0, Math.PI * 2); ctx.stroke();
         if (retIdx >= 0) {
-          // B07 0:20 Stillness Hold: crisp pinned editorial data flag + deliberate concentric lock ring
           const flagP = A.dampedSpring(retRel, 12, 0.6);
           const pulse = (retRel % 22) / 22;
           ctx.strokeStyle = `rgba(198,40,40,${(0.75 * (1 - pulse)).toFixed(2)})`;
@@ -246,31 +241,35 @@
 
     if (stRel < 6) A.drawDiagonalWipe(ctx, 0.5 + stRel / 12, "#EFE9DC", "#C62828");
     if (colIdx >= 0) {
-      const cp = A.clamp01((colRel - 10) / Math.max(12, stage.end_frame - stage.beats[colIdx].start_frame - 10));
+      const cp = A.clamp01((colRel - 6) / Math.max(12, stage.end_frame - stage.beats[colIdx].start_frame - 16));
       A.drawSlateCurtain(ctx, cp);
+      // B09 24.2s: Crisp Prussian-Slate Blueprint X-Ray Receipt + forensic coral scanline (zero murky grey ghost!)
       const scanP = A.clamp01(colRel / 36);
       ctx.save();
-      ctx.globalAlpha = 0.24 * A.clamp01(colRel / 8);
-      Pr.drawThermalReceipt(ctx, 476, 730, 0.85, { width: 340, height: 370, hiP: 0, flipP: 1, mugPrice: "$19.50", footerVal: "$1,420" });
+      ctx.globalAlpha = 0.94 * A.clamp01((colRel - 4) / 10);
+      Pr.drawThermalReceipt(ctx, 476, 686, 0.96, { width: 356, height: 398, hiP: 0, flipP: 1, mugPrice: "$19.50", footerVal: "$1,420", xray: true });
       ctx.restore();
-      const scanY = A.lerp(750, 1080, A.aeEase(scanP));
+      const scanY = A.lerp(712, 1072, A.aeEase(scanP));
       ctx.save();
-      ctx.strokeStyle = "#FF6B57"; ctx.lineWidth = 3.5;
-      ctx.beginPath(); ctx.moveTo(270, scanY); ctx.lineTo(682, scanY); ctx.stroke();
-      const sg = ctx.createLinearGradient(0, scanY - 34, 0, scanY);
-      sg.addColorStop(0, "rgba(255,107,87,0)"); sg.addColorStop(1, "rgba(255,107,87,0.26)");
-      ctx.fillStyle = sg; ctx.fillRect(270, scanY - 34, 412, 34);
+      ctx.strokeStyle = "#FF6B57"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(268, scanY); ctx.lineTo(684, scanY); ctx.stroke();
+      const sg = ctx.createLinearGradient(0, scanY - 38, 0, scanY);
+      sg.addColorStop(0, "rgba(255,107,87,0)"); sg.addColorStop(1, "rgba(255,107,87,0.28)");
+      ctx.fillStyle = sg; ctx.fillRect(268, scanY - 38, 416, 38);
       ctx.restore();
     }
 
     const pct0 = W.animateNumber(0, 40, p0, "pct0"), pct1 = W.animateNumber(0, 19.4, p1, "pct1");
+    const col2 = b6Idx >= 0
+      ? `<div class="sp-box hot"><div class="sp-k tabular">STAPLE PRICES</div><div class="sp-n tabular" style="color:var(--day-loss);">${pct1}</div></div>`
+      : `<div class="sp-box pending"><div class="sp-k tabular">STAPLE PRICES</div><div class="sp-pending tabular">AUDITING…</div></div>`;
     const html =
       noteIdx >= 0 && colIdx < 0
         ? `<div class="hud-safe wit-banner" style="top:18px;opacity:${A.clamp01(noteRel / 8).toFixed(2)};"><div class="wb-hl">Not exotic cardboard.</div><div class="wb-sub tabular">FIG 2. GRAVITY, FOR CART MINIMUMS.</div></div>`
         : colIdx >= 0
-          ? `<div class="hud-safe wit-banner dark" style="top:90px;opacity:${A.clamp01(colRel / 10).toFixed(2)};"><div class="wb-hl" style="color:#F8F5EE;">Free always hides on the receipt.</div></div>`
-          : `<div class="hud-safe stat-pair" style="top:10px;"><div class="sp-box"><div class="sp-k tabular">FREE-SHIP MINIMUM</div><div class="sp-n tabular" style="color:var(--day-brass);">${pct0}</div></div>${b6Idx >= 0 ? `<div class="sp-box hot"><div class="sp-k tabular">STAPLE PRICES</div><div class="sp-n tabular" style="color:var(--day-loss);">${pct1}</div></div>` : ""}</div>`;
-    return { worldOverride: colIdx >= 0 && colRel > 22 ? "slate" : null, cam, overlayHtml: html };
+          ? `<div class="hud-safe wit-banner dark" style="top:72px;opacity:${A.clamp01(colRel / 10).toFixed(2)};"><div class="wb-hl" style="color:#F8F5EE;">Free always hides on the receipt.</div></div>`
+          : `<div class="hud-safe stat-pair" style="top:10px;"><div class="sp-box"><div class="sp-k tabular">FREE-SHIP MINIMUM</div><div class="sp-n tabular" style="color:var(--day-brass);">${pct0}</div></div>${col2}</div>`;
+    return { worldOverride: colIdx >= 0 && colRel > 18 ? "slate" : null, cam, overlayHtml: html };
   }
 
   window.AEStagesAB = { stageS1, stageS2 };

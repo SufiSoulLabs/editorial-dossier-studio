@@ -73,21 +73,23 @@
   .td-tag { font-size: 15px; font-weight: 700; letter-spacing: 0.12em; background: var(--slate-bg); color: var(--slate-brass); padding: 5px 11px; border-radius: 2px; }
 
   .kt-block { position: absolute; left: 14px; right: 14px; text-align: center; }
-  .kt-sm { font-family: var(--font-mono); font-size: 24px; font-weight: 700; letter-spacing: 0.16em; color: var(--slate-brass); margin-bottom: 14px; }
-  .kt-big { font-family: var(--font-display); font-size: 122px; line-height: 0.92; letter-spacing: -0.02em; color: #FFFFFF; }
+  .kt-sm { font-family: var(--font-mono); font-size: 23px; font-weight: 700; letter-spacing: 0.16em; color: var(--slate-brass); margin-bottom: 14px; }
+  .kt-big { font-family: var(--font-display); font-size: 108px; line-height: 0.94; letter-spacing: -0.02em; color: #FFFFFF; }
   .kt-pill {
     display: inline-block; margin-top: 26px; padding: 11px 24px; border-radius: var(--radius-plate);
     background: var(--day-loss); color: #FFFFFF; font-size: 24px; font-weight: 700; letter-spacing: 0.1em;
     box-shadow: 0 16px 36px rgba(0,0,0,0.42);
   }
 
-  /* Stage 2 Architectural Stat Plates & Figure Plate */
-  .stat-pair { position: absolute; left: 12px; right: 12px; display: flex; gap: 16px; }
+  /* Stage 2 Architectural 2-Column Stat Plates & Figure Plate */
+  .stat-pair { position: absolute; left: 12px; right: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .sp-box {
-    flex: 1; background: var(--glass-light); border: 1px solid var(--hairline-day); border-top: 3px solid var(--day-brass);
+    background: var(--glass-light); border: 1px solid var(--hairline-day); border-top: 3px solid var(--day-brass);
     border-radius: var(--radius-plate); padding: 13px 18px; box-shadow: var(--shadow-soft);
   }
   .sp-box.hot { border-top-color: var(--day-loss); border-top-width: 4px; }
+  .sp-box.pending { background: rgba(255,253,248,0.45); border: 1px dashed rgba(22,31,48,0.22); border-top: 3px solid rgba(22,31,48,0.18); box-shadow: none; }
+  .sp-pending { font-size: 24px; font-weight: 700; letter-spacing: 0.14em; color: rgba(22,31,48,0.34); margin-top: 16px; }
   .sp-k { font-size: 14px; font-weight: 700; letter-spacing: 0.12em; color: var(--day-ink-muted); }
   .sp-n { font-size: 56px; font-weight: 700; line-height: 1.04; letter-spacing: -0.02em; margin-top: 2px; }
   .wit-banner {

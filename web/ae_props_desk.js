@@ -125,34 +125,29 @@
   }
 
   function drawThermalReceipt(ctx, cx, topY, feedP, opts = {}) {
-    const t = AE().easeOutExpo(feedP);
-    const w = opts.width || 370;
-    const maxH = opts.height || 430;
-    const curH = Math.max(18, maxH * t);
-    const left = cx - w / 2;
+    const t = AE().easeOutExpo(feedP), w = opts.width || 370, maxH = opts.height || 430;
+    const curH = Math.max(18, maxH * t), left = cx - w / 2, xray = !!opts.xray;
 
+    // Matte architectural thermal printer slot (zero glossy metallic gradient)
     ctx.save();
-    const slotG = ctx.createLinearGradient(left - 24, topY - 18, left - 24, topY + 14);
-    slotG.addColorStop(0, "#2B3A57"); slotG.addColorStop(0.5, "#161F30"); slotG.addColorStop(1, "#0E1420");
-    ctx.fillStyle = slotG;
-    roundRect(ctx, left - 24, topY - 18, w + 48, 30, 8); ctx.fill();
-    ctx.fillStyle = "#080C14";
-    roundRect(ctx, left - 8, topY - 2, w + 16, 8, 3); ctx.fill();
+    ctx.fillStyle = xray ? "#1D2D49" : "#1A2438";
+    roundRect(ctx, left - 22, topY - 17, w + 44, 28, 4); ctx.fill();
+    ctx.fillStyle = xray ? "rgba(242,197,107,0.45)" : "rgba(255,255,255,0.08)";
+    ctx.fillRect(left - 22, topY - 17, w + 44, 2);
+    ctx.fillStyle = "#0B101B";
+    roundRect(ctx, left - 8, topY - 2, w + 16, 7, 2); ctx.fill();
     ctx.restore();
 
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(left - 30, topY + 4, w + 60, curH + 60);
-    ctx.clip();
+    ctx.beginPath(); ctx.rect(left - 30, topY + 4, w + 60, curH + 60); ctx.clip();
 
-    // Hard Vox cutout shadow + serrated zig-zag bottom
-    ctx.fillStyle = "rgba(22,31,48,0.14)";
-    ctx.fillRect(left + 10, topY + 12, w, curH - 8);
+    if (!xray) {
+      ctx.fillStyle = "rgba(22,31,48,0.13)"; ctx.fillRect(left + 9, topY + 12, w, curH - 8);
+    }
     ctx.save();
-    ctx.shadowColor = "rgba(22,31,48,0.16)";
-    ctx.shadowBlur = 22;
-    ctx.shadowOffsetY = 12;
-    ctx.fillStyle = "#FFFDFA";
+    ctx.shadowColor = xray ? "rgba(8,14,26,0.45)" : "rgba(22,31,48,0.16)";
+    ctx.shadowBlur = 20; ctx.shadowOffsetY = 10;
+    ctx.fillStyle = xray ? "rgba(24,38,64,0.92)" : "#FFFDFA";
     ctx.beginPath();
     ctx.moveTo(left, topY + 4); ctx.lineTo(left + w, topY + 4); ctx.lineTo(left + w, topY + curH);
     const teeth = 16, tw = w / teeth;
@@ -163,18 +158,29 @@
     ctx.closePath(); ctx.fill();
     ctx.restore();
 
-    ctx.strokeStyle = "rgba(22,31,48,0.18)";
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = xray ? "rgba(242,197,107,0.52)" : "rgba(22,31,48,0.18)";
+    ctx.lineWidth = xray ? 1.5 : 1.4;
     ctx.strokeRect(left, topY + 4, w, curH - 8);
 
     const cy = topY + curH - maxH + 4;
-    ctx.fillStyle = "#161F30"; ctx.textAlign = "center";
+    if (!xray) {
+      // Tactile archival paper mid-fold crease
+      ctx.fillStyle = "rgba(22,31,48,0.035)"; ctx.fillRect(left + 1, cy + 256, w - 2, 3);
+    }
+
+    const ink = xray ? "#F8F5EE" : "#161F30";
+    const muted = xray ? "#B8C4D8" : "#5A6578";
+    const rule = xray ? "rgba(242,197,107,0.34)" : "#D3CBB8";
+    const hot = xray ? "#FF6B57" : "#C62828";
+    const shipCol = xray ? "#7EE0CF" : "#0B7A6E";
+
+    ctx.fillStyle = ink; ctx.textAlign = "center";
     ctx.font = '700 18px "IBM Plex Mono", monospace';
     ctx.fillText("EVERYTHING STORE #409", cx, cy + 48);
-    ctx.font = '500 14px "IBM Plex Mono", monospace'; ctx.fillStyle = "#5A6578";
-    ctx.fillText("ORDER AUDIT // VERIFIED", cx, cy + 72);
+    ctx.font = '500 14px "IBM Plex Mono", monospace'; ctx.fillStyle = muted;
+    ctx.fillText(xray ? "FORENSIC X-RAY // AUDIT #014" : "ORDER AUDIT // VERIFIED", cx, cy + 72);
 
-    ctx.strokeStyle = "#D3CBB8"; ctx.setLineDash([6, 5]);
+    ctx.strokeStyle = rule; ctx.setLineDash([6, 5]);
     ctx.beginPath(); ctx.moveTo(left + 22, cy + 94); ctx.lineTo(left + w - 22, cy + 94); ctx.stroke();
     ctx.setLineDash([]);
 
@@ -182,55 +188,48 @@
       AE().drawHighlighter(ctx, left + 18, cy + 196, w - 36, 44, opts.hiP, "rgba(11,122,110,0.20)");
     }
 
-    const mugVal = opts.mugPrice || "$14.00";
-    const flipP = opts.flipP || 0;
-    ctx.textAlign = "left"; ctx.font = '600 19px "IBM Plex Mono", monospace'; ctx.fillStyle = "#161F30";
+    const mugVal = opts.mugPrice || "$14.00", flipP = opts.flipP || 0;
+    ctx.textAlign = "left"; ctx.font = '600 19px "IBM Plex Mono", monospace'; ctx.fillStyle = ink;
     ctx.fillText("CERAMIC MUG", left + 26, cy + 150);
     ctx.textAlign = "right"; ctx.font = '700 26px "IBM Plex Mono", monospace';
-    ctx.fillStyle = flipP > 0.15 ? "#C62828" : "#161F30";
+    ctx.fillStyle = flipP > 0.15 ? hot : ink;
     ctx.fillText(mugVal, left + w - 26, cy + 152);
 
     if (flipP > 0.02 && flipP < 0.7) {
       const sp = AE().clamp01(flipP / 0.45);
-      ctx.strokeStyle = "#C62828"; ctx.lineWidth = 4.5; ctx.lineCap = "round";
+      ctx.strokeStyle = hot; ctx.lineWidth = 4.5; ctx.lineCap = "round";
       ctx.beginPath(); ctx.moveTo(left + w - 132, cy + 152); ctx.lineTo(left + w - 132 + 112 * sp, cy + 132); ctx.stroke();
     }
     if (flipP > 0.35) {
-      AE().drawMarkerCircle(ctx, left + w - 76, cy + 143, 66, 26, (flipP - 0.35) / 0.65, "#C62828");
+      AE().drawMarkerCircle(ctx, left + w - 76, cy + 143, 66, 26, (flipP - 0.35) / 0.65, hot);
     }
 
-    ctx.textAlign = "left"; ctx.font = '600 19px "IBM Plex Mono", monospace'; ctx.fillStyle = "#0B7A6E";
+    ctx.textAlign = "left"; ctx.font = '600 19px "IBM Plex Mono", monospace'; ctx.fillStyle = shipCol;
     ctx.fillText("2-DAY SHIPPING", left + 26, cy + 225);
     ctx.textAlign = "right"; ctx.font = '700 26px "IBM Plex Mono", monospace';
     ctx.fillText("$0.00", left + w - 26, cy + 227);
 
-    // Secondary B02 payoff: emerald "FREE VERIFIED" stamp pops onto receipt
     if ((opts.checkP || 0) > 0.02) {
       const cp = AE().dampedSpring(opts.checkP * 14, 14, 0.55);
-      ctx.save();
-      ctx.translate(cx + 52, cy + 268);
-      ctx.rotate(-0.14);
-      ctx.scale(1.35 - 0.35 * cp, 1.35 - 0.35 * cp);
-      ctx.globalAlpha = AE().clamp01(opts.checkP * 4);
-      ctx.strokeStyle = "#0B7A6E"; ctx.lineWidth = 3;
-      roundRect(ctx, -84, -19, 168, 38, 5); ctx.stroke();
+      ctx.save(); ctx.translate(cx + 52, cy + 268); ctx.rotate(-0.14);
+      ctx.scale(1.35 - 0.35 * cp, 1.35 - 0.35 * cp); ctx.globalAlpha = AE().clamp01(opts.checkP * 4);
+      ctx.strokeStyle = "#0B7A6E"; ctx.lineWidth = 3; roundRect(ctx, -84, -19, 168, 38, 3); ctx.stroke();
       ctx.fillStyle = "rgba(11,122,110,0.10)"; ctx.fill();
       ctx.fillStyle = "#0B7A6E"; ctx.font = '700 16px "IBM Plex Mono", monospace'; ctx.textAlign = "center";
-      ctx.fillText("✓ FREE SHIP OK", 0, 6);
-      ctx.restore();
+      ctx.fillText("✓ FREE SHIP OK", 0, 6); ctx.restore();
     }
 
-    ctx.strokeStyle = "#D3CBB8"; ctx.setLineDash([6, 5]);
+    ctx.strokeStyle = rule; ctx.setLineDash([6, 5]);
     ctx.beginPath(); ctx.moveTo(left + 22, cy + 286); ctx.lineTo(left + w - 22, cy + 286); ctx.stroke();
     ctx.setLineDash([]);
 
-    ctx.textAlign = "left"; ctx.font = '700 19px "IBM Plex Mono", monospace'; ctx.fillStyle = "#161F30";
+    ctx.textAlign = "left"; ctx.font = '700 19px "IBM Plex Mono", monospace'; ctx.fillStyle = ink;
     ctx.fillText(opts.footerLabel || "CHECKOUT TOTAL", left + 26, cy + 332);
     ctx.textAlign = "right"; ctx.font = '700 30px "IBM Plex Mono", monospace';
-    ctx.fillStyle = flipP > 0.2 ? "#C62828" : "#161F30";
+    ctx.fillStyle = flipP > 0.2 ? hot : ink;
     ctx.fillText(opts.footerVal || mugVal, left + w - 26, cy + 334);
 
-    ctx.fillStyle = "#161F30";
+    ctx.fillStyle = xray ? "rgba(242,197,107,0.72)" : "#161F30";
     for (let i = 0; i < 34; i++) {
       const bw = AE().hash(i * 17 + 5) > 0.5 ? 4 : 2;
       ctx.fillRect(left + 44 + i * 8.2, cy + 360, bw, 34);

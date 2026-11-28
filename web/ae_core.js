@@ -95,46 +95,60 @@
     }
     ctx.restore();
 
-    // Soft editorial vignette
+    // Soft editorial vignette + delicate archival print-margin folio rules
     const vig = ctx.createRadialGradient(540, 920, 380, 540, 960, 1180);
     vig.addColorStop(0, "rgba(22,31,48,0)"); vig.addColorStop(1, "rgba(22,31,48,0.12)");
     ctx.fillStyle = vig; ctx.fillRect(0, 0, 1080, 1920);
+    ctx.strokeStyle = "rgba(22,31,48,0.10)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(64, 165); ctx.lineTo(888, 165); ctx.moveTo(64, 1765); ctx.lineTo(888, 1765); ctx.stroke();
   }
 
-  // Grounded studio tabletop horizon plane so desk props sit physically anchored (not floating)
+  // Grounded studio tabletop horizon plane (soft sunlit falloff, called only for desk-anchored scenes)
   function drawStudioHorizon(ctx, horizonY, cam, world) {
     ctx.save(); applyCam(ctx, cam, 0.85);
-    const tint = world === "paper" ? "rgba(188,165,130,0.16)" : "rgba(196,178,148,0.15)";
+    const tint = world === "paper" ? "rgba(186,164,132,0.13)" : "rgba(194,176,148,0.12)";
     const g = ctx.createLinearGradient(0, horizonY, 0, 1920);
-    g.addColorStop(0, tint); g.addColorStop(0.28, "rgba(22,31,48,0.035)"); g.addColorStop(1, "rgba(22,31,48,0.08)");
+    g.addColorStop(0, tint); g.addColorStop(0.24, "rgba(22,31,48,0.025)"); g.addColorStop(1, "rgba(22,31,48,0.075)");
     ctx.fillStyle = g; ctx.fillRect(-120, horizonY, 1320, 1920 - horizonY + 120);
-    ctx.strokeStyle = "rgba(22,31,48,0.18)"; ctx.lineWidth = 1.2;
+    ctx.strokeStyle = "rgba(22,31,48,0.11)"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(-120, horizonY); ctx.lineTo(1200, horizonY); ctx.stroke();
     ctx.restore();
   }
 
-  // Prussian Slate Studio with clean architectural brass spotlight & golden dust motes
+  // Prussian Slate Studio with clean sapphire-slate architectural keylight & fine brass axes (zero olive smudge)
   function drawSlateStudio(ctx, frame, cam, vacuumP = 0) {
-    ctx.fillStyle = "#162135"; ctx.fillRect(0, 0, 1080, 1920);
+    ctx.fillStyle = "#141F33"; ctx.fillRect(0, 0, 1080, 1920);
+    const sway = Math.sin(frame * 0.03) * 24, rad = lerp(740, 420, vacuumP);
+    const spot = ctx.createRadialGradient(476 + sway, 780, 30, 476 + sway, 820, rad);
+    spot.addColorStop(0, `rgba(45,68,108,${lerp(0.68, 0.56, vacuumP).toFixed(2)})`);
+    spot.addColorStop(0.5, "rgba(26,40,66,0.34)");
+    spot.addColorStop(1, "rgba(12,19,32,0.84)");
+    ctx.fillStyle = spot; ctx.fillRect(0, 0, 1080, 1920);
+
     ctx.save(); applyCam(ctx, cam, 0.5);
-    ctx.strokeStyle = "rgba(242,197,107,0.05)"; ctx.lineWidth = 1; ctx.beginPath();
+    ctx.strokeStyle = "rgba(242,197,107,0.055)"; ctx.lineWidth = 1; ctx.beginPath();
     for (let x = -96; x <= 1176; x += 64) { ctx.moveTo(x, -96); ctx.lineTo(x, 2016); }
     for (let y = -96; y <= 2016; y += 64) { ctx.moveTo(-96, y); ctx.lineTo(1176, y); }
     ctx.stroke(); ctx.restore();
 
-    const sway = Math.sin(frame * 0.03) * 28, rad = lerp(680, 380, vacuumP);
-    const spot = ctx.createRadialGradient(476 + sway, 760, 20, 476 + sway, 800, rad);
-    spot.addColorStop(0, `rgba(242,197,107,${lerp(0.18, 0.22, vacuumP).toFixed(2)})`);
-    spot.addColorStop(0.45, `rgba(38,56,88,${lerp(0.32, 0.16, vacuumP).toFixed(2)})`);
-    spot.addColorStop(1, "rgba(15,23,38,0.78)");
-    ctx.fillStyle = spot; ctx.fillRect(0, 0, 1080, 1920);
+    ctx.strokeStyle = "rgba(242,197,107,0.14)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(64, 165); ctx.lineTo(888, 165); ctx.moveTo(64, 1765); ctx.lineTo(888, 1765); ctx.stroke();
+
+    if (vacuumP > 0.1) {
+      const vr = 148 + Math.sin(frame * 0.22) * 10;
+      ctx.save(); ctx.strokeStyle = "rgba(242,197,107,0.28)"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(476, 735, vr, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([5, 7]); ctx.strokeStyle = "rgba(242,197,107,0.16)";
+      ctx.beginPath(); ctx.arc(476, 735, vr + 26, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
 
     ctx.save();
     for (let i = 0; i < 32; i++) {
       const bx = hash(i * 19 + 3) * 1080;
       const by = (hash(i * 37 + 11) * 1920 - frame * (0.45 + hash(i) * 0.6) + 3840) % 1920;
       const r = 1.1 + hash(i * 53) * 2.2;
-      const alpha = (0.11 + 0.20 * Math.sin(frame * 0.08 + i)) * (1 - vacuumP * 0.45);
+      const alpha = (0.11 + 0.18 * Math.sin(frame * 0.08 + i)) * (1 - vacuumP * 0.4);
       ctx.fillStyle = `rgba(242,197,107,${Math.max(0.03, alpha).toFixed(3)})`;
       ctx.beginPath(); ctx.arc(bx + Math.sin(frame * 0.03 + i) * 12, by, r, 0, Math.PI * 2); ctx.fill();
     }
@@ -202,13 +216,14 @@
     ctx.closePath(); ctx.fill(); ctx.restore();
   }
 
-  // AE Top-Down Slate Curtain Wipe with glowing brass leading edge
+  // AE Top-Down Slate Curtain Wipe with glowing brass leading edge (hides bar cleanly at completion)
   function drawSlateCurtain(ctx, p) {
     const t = aeEase(p);
     if (t <= 0.005) return;
     const h = 1920 * t;
-    ctx.save(); ctx.fillStyle = "#172236"; ctx.fillRect(0, 0, 1080, h);
-    ctx.fillStyle = "#F2C56B"; ctx.fillRect(0, h - 7, 1080, 7); ctx.restore();
+    ctx.save(); ctx.fillStyle = "#141F33"; ctx.fillRect(0, 0, 1080, h);
+    if (t < 0.995) { ctx.fillStyle = "#F2C56B"; ctx.fillRect(0, h - 6, 1080, 6); }
+    ctx.restore();
   }
 
   // AE Expanding Golden-Ring Iris Wipe (S3 -> S4 reveal)

@@ -118,9 +118,11 @@
     const popRel = Math.max(0, ((ms - (activeW.start_ms - 33)) / 1000.0) * 30.0);
     const popScale = 1.0 + 0.08 * (1 - clamp01(popRel / 5));
 
+    const STOP = new Set(["the", "a", "an", "in", "of", "to", "on", "is", "it", "and", "for"]);
     const spans = slice
       .map((w, i) => {
-        const isAct = s0 + i === cur;
+        const rawLow = String(w.display || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const isAct = s0 + i === cur && !STOP.has(rawLow);
         const isNum = NUM_RE.test(w.display || "");
         const cls = `cap-w${isAct ? " active" : ""}${isNum ? " num" : ""}`;
         const st = isAct ? `style="transform:scale(${popScale.toFixed(3)});"` : "";

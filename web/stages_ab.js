@@ -119,22 +119,43 @@
       y: noteIdx >= 0 ? 0 : 14 - 18 * p0,
     });
 
+    if (colIdx >= 0) {
+      // B09 22.37s..24.07s: Crisp cut straight into Prussian-Slate Blueprint X-Ray scene (zero chart bleed or grey ghost!)
+      A.drawSlateStudio(ctx, frame, cam, 0);
+      const scanP = A.clamp01(colRel / 36);
+      const recP = A.clamp01((colRel + 4) / 14);
+      ctx.save();
+      A.applyCam(ctx, cam, 1.0);
+      Pr.drawThermalReceipt(ctx, 476, 686, recP, { width: 356, height: 398, hiP: 0, flipP: 1, mugPrice: "$19.50", footerVal: "$1,420", xray: true });
+      const scanY = A.lerp(712, 1072, A.aeEase(scanP));
+      ctx.strokeStyle = "#FF6B57"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(268, scanY); ctx.lineTo(684, scanY); ctx.stroke();
+      const sg = ctx.createLinearGradient(0, scanY - 38, 0, scanY);
+      sg.addColorStop(0, "rgba(255,107,87,0)"); sg.addColorStop(1, "rgba(255,107,87,0.28)");
+      ctx.fillStyle = sg; ctx.fillRect(268, scanY - 38, 416, 38);
+      ctx.restore();
+      if (colRel < 8) A.drawDiagonalWipe(ctx, colRel / 8, "#C62828", "#F2C56B");
+      const bP = A.dampedSpring(colRel, 10, 0.62);
+      const html = `<div class="hud-safe wit-banner dark" style="top:72px;transform:translateY(${((1 - bP) * 14).toFixed(1)}px);"><div class="wb-hl" style="color:#F8F5EE;">Free always hides on the receipt.</div></div>`;
+      return { worldOverride: "slate", cam, overlayHtml: html };
+    }
+
     A.drawDraftingPaper(ctx, frame, cam, "paper");
-    if (colIdx < 0) A.drawStudioHorizon(ctx, noteIdx >= 0 ? 972 : 1146, cam, "paper");
+    A.drawStudioHorizon(ctx, noteIdx >= 0 ? 972 : 1146, cam, "paper");
     ctx.save();
     A.applyCam(ctx, cam, 1.0);
 
-    if (noteIdx >= 0 && colIdx < 0) {
-      // B08 0:22: Architectural Swiss specimen plate (zero cartoon yellow sparkles!)
-      const boxP = A.dampedSpring(noteRel, 16, 0.56);
+    if (noteIdx >= 0) {
+      // B08 20.47s: Instant crisp onset on beat start (zero empty/ghost flash)
+      const boxP = 0.68 + 0.32 * A.dampedSpring(noteRel, 11, 0.56);
       const bob = Math.sin(noteRel * 0.14) * 5;
       ctx.save();
       ctx.translate(476, 868 + bob);
       ctx.rotate(Math.sin(noteRel * 0.1) * 0.025);
-      Pr.drawIsometricBox(ctx, 0, 52, 162 * boxP, (1 - boxP) * 0.55, boxP, true);
+      Pr.drawIsometricBox(ctx, 0, 52, 162 * boxP, (1 - boxP) * 0.55, 1.0, true);
       ctx.restore();
 
-      const dp = A.easeOutExpo(noteRel / 16);
+      const dp = 0.45 + 0.55 * A.easeOutExpo(noteRel / 10);
       ctx.strokeStyle = "rgba(22,31,48,0.42)"; ctx.lineWidth = 1.6;
       const bx0 = 266, bx1 = 686, by0 = 640, by1 = 994;
       [[bx0, by0, 1, 1], [bx1, by0, -1, 1], [bx0, by1, 1, -1], [bx1, by1, -1, -1]].forEach(([x, y, sx, sy]) => {
@@ -142,10 +163,8 @@
       });
       ctx.strokeStyle = "#8C5E08"; ctx.lineWidth = 1.8; ctx.setLineDash([6, 5]);
       ctx.beginPath(); ctx.moveTo(270, 1004); ctx.lineTo(270 + 412 * dp, 1004); ctx.stroke(); ctx.setLineDash([]);
-      if (dp > 0.65) {
-        ctx.fillStyle = "#434E63"; ctx.font = '700 18px "IBM Plex Mono", monospace'; ctx.textAlign = "center";
-        ctx.fillText("SPECIMEN 02  //  CORRUGATED BOX ($0.42 UNIT)", 476, 1036);
-      }
+      ctx.fillStyle = "#434E63"; ctx.font = '700 18px "IBM Plex Mono", monospace'; ctx.textAlign = "center";
+      ctx.fillText("SPECIMEN 02  //  CORRUGATED BOX ($0.42 UNIT)", 476, 1036);
     } else {
       const cols = [
         { x: 205, boxes: 1, yr: "2019", lbl: "$25" },
@@ -240,36 +259,17 @@
     ctx.restore();
 
     if (stRel < 6) A.drawDiagonalWipe(ctx, 0.5 + stRel / 12, "#EFE9DC", "#C62828");
-    if (colIdx >= 0) {
-      const cp = A.clamp01((colRel - 6) / Math.max(12, stage.end_frame - stage.beats[colIdx].start_frame - 16));
-      A.drawSlateCurtain(ctx, cp);
-      // B09 24.2s: Crisp Prussian-Slate Blueprint X-Ray Receipt + forensic coral scanline (zero murky grey ghost!)
-      const scanP = A.clamp01(colRel / 36);
-      ctx.save();
-      ctx.globalAlpha = 0.94 * A.clamp01((colRel - 4) / 10);
-      Pr.drawThermalReceipt(ctx, 476, 686, 0.96, { width: 356, height: 398, hiP: 0, flipP: 1, mugPrice: "$19.50", footerVal: "$1,420", xray: true });
-      ctx.restore();
-      const scanY = A.lerp(712, 1072, A.aeEase(scanP));
-      ctx.save();
-      ctx.strokeStyle = "#FF6B57"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(268, scanY); ctx.lineTo(684, scanY); ctx.stroke();
-      const sg = ctx.createLinearGradient(0, scanY - 38, 0, scanY);
-      sg.addColorStop(0, "rgba(255,107,87,0)"); sg.addColorStop(1, "rgba(255,107,87,0.28)");
-      ctx.fillStyle = sg; ctx.fillRect(268, scanY - 38, 416, 38);
-      ctx.restore();
-    }
 
     const pct0 = W.animateNumber(0, 40, p0, "pct0"), pct1 = W.animateNumber(0, 19.4, p1, "pct1");
     const col2 = b6Idx >= 0
       ? `<div class="sp-box hot"><div class="sp-k tabular">STAPLE PRICES</div><div class="sp-n tabular" style="color:var(--day-loss);">${pct1}</div></div>`
       : `<div class="sp-box pending"><div class="sp-k tabular">STAPLE PRICES</div><div class="sp-pending tabular">AUDITING…</div></div>`;
+    const nP = noteIdx >= 0 ? A.dampedSpring(noteRel, 10, 0.62) : 1;
     const html =
-      noteIdx >= 0 && colIdx < 0
-        ? `<div class="hud-safe wit-banner" style="top:18px;opacity:${A.clamp01(noteRel / 8).toFixed(2)};"><div class="wb-hl">Not exotic cardboard.</div><div class="wb-sub tabular">FIG 2. GRAVITY, FOR CART MINIMUMS.</div></div>`
-        : colIdx >= 0
-          ? `<div class="hud-safe wit-banner dark" style="top:72px;opacity:${A.clamp01(colRel / 10).toFixed(2)};"><div class="wb-hl" style="color:#F8F5EE;">Free always hides on the receipt.</div></div>`
-          : `<div class="hud-safe stat-pair" style="top:10px;"><div class="sp-box"><div class="sp-k tabular">FREE-SHIP MINIMUM</div><div class="sp-n tabular" style="color:var(--day-brass);">${pct0}</div></div>${col2}</div>`;
-    return { worldOverride: colIdx >= 0 && colRel > 18 ? "slate" : null, cam, overlayHtml: html };
+      noteIdx >= 0
+        ? `<div class="hud-safe wit-banner" style="top:18px;transform:translateY(${((1 - nP) * 12).toFixed(1)}px);"><div class="wb-hl">Not exotic cardboard.</div><div class="wb-sub tabular">FIG 2. GRAVITY, FOR CART MINIMUMS.</div></div>`
+        : `<div class="hud-safe stat-pair" style="top:10px;"><div class="sp-box"><div class="sp-k tabular">FREE-SHIP MINIMUM</div><div class="sp-n tabular" style="color:var(--day-brass);">${pct0}</div></div>${col2}</div>`;
+    return { worldOverride: null, cam, overlayHtml: html };
   }
 
   window.AEStagesAB = { stageS1, stageS2 };

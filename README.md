@@ -1,8 +1,8 @@
-# `reel-maker` (`@dollarmechanics` — v4.4 Tactile Swiss-Editorial 2.5D Motion Graphics Studio)
+# `editorial-dossier-studio` (`@dollarmechanics` — v4.4 Tactile Swiss-Editorial 2.5D Motion Graphics Studio)
 
 100% commercial-clean, `$0/month` out-of-pocket automated faceless **Tactile Swiss-Editorial 2.5D Motion Graphics** studio (*Monocle × The New Yorker × Vox × Bloomberg × Apple Editorial* style, `1080×1920 @ 30.000 fps CFR BT.709`, `~$0.020/video` in Modal free credits → `$1.20/mo` at 60 videos/mo).
 
-> Read [AGENTS.md](AGENTS.md) and [SCARS.md](SCARS.md) before touching any code. Root docs are locked strictly to 3 files: `README.md`, `AGENTS.md`, `SCARS.md`. Skill entrypoint: [.agents/skills/reel-maker/SKILL.md](.agents/skills/reel-maker/SKILL.md).
+> Read [AGENTS.md](AGENTS.md) and [SCARS.md](SCARS.md) before touching any code. Root docs are locked strictly to 3 files: `README.md`, `AGENTS.md`, `SCARS.md`. Skill entrypoint: [.agents/skills/editorial-dossier-studio/SKILL.md](.agents/skills/editorial-dossier-studio/SKILL.md).
 
 ## Anti-Ripple File Pipeline (`episodes/<id>/`)
 

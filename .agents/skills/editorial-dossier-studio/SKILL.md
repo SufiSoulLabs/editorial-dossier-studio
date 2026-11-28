@@ -1,9 +1,9 @@
 ---
-name: reel-maker
+name: editorial-dossier-studio
 description: Standalone, $0/mo, commercial-clean faceless Tactile Swiss-Editorial 2.5D Motion Graphics studio (Monocle x New Yorker x Vox x Bloomberg x Apple Editorial style). Turns an immutable 1_script.json into a 1080x1920 30fps CFR BT.709 Reel/Short, Swiss Cover, and on-demand 6-slide Carousel (~$0.020/video on Modal free credits -> $1.20/mo at 60 videos/mo).
 ---
 
-# `reel-maker` — Tactile Swiss-Editorial 2.5D Motion Graphics Skill (`v4.4` Locked)
+# `editorial-dossier-studio` — Tactile Swiss-Editorial 2.5D Motion Graphics Skill (`v4.4` Locked)
 
 ## Visual Craft Constitution (Founder Master Taste Spec)
 - **Visual Style:** **Tactile Swiss-Editorial 2.5D Motion Graphics** (*Monocle × The New Yorker × Vox × Bloomberg × Apple Editorial* precision).

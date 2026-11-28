@@ -183,25 +183,62 @@
     ctx.restore();
   }
 
+  function _drawPanObject(ctx, px, panY, icon, col, isSlate) {
+    if (!icon) return;
+    const H = window.AEHybridProps;
+    if (H && H.hasProp(icon)) {
+      H.drawHybridProp(ctx, icon, px, panY - 46, { height: 84, maxWidth: 112, shadow: false, isSlate });
+      return;
+    }
+    ctx.save(); ctx.strokeStyle = "#161F30"; ctx.lineWidth = 1.8;
+    if (icon === "cash_bundle") {
+      for (let i = 0; i < 4; i++) {
+        const y = panY - 12 - i * 13;
+        ctx.fillStyle = i === 3 ? col : "#1C6B5A";
+        ctx.fillRect(px - 44, y, 88, 13); ctx.strokeRect(px - 44, y, 88, 13);
+        ctx.fillStyle = "#F2C56B"; ctx.fillRect(px - 10, y, 20, 13); ctx.strokeRect(px - 10, y, 20, 13);
+      }
+    } else if (icon === "coin_stack") {
+      for (let i = 0; i < 4; i++) {
+        const y = panY - 8 - i * 11;
+        ctx.fillStyle = "#D4A33A"; ctx.beginPath(); ctx.ellipse(px, y, 36, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    } else if (icon === "invoice_stack") {
+      for (let i = 0; i < 3; i++) {
+        const y = panY - 16 - i * 15;
+        ctx.fillStyle = i === 2 ? "#FFFDF8" : "#E5DEC9";
+        ctx.fillRect(px - 42, y, 84, 15); ctx.strokeRect(px - 42, y, 84, 15);
+      }
+      ctx.fillStyle = col; ctx.fillRect(px - 30, panY - 40, 60, 4);
+    } else if (icon === "compass") {
+      ctx.fillStyle = "#0B7A6E"; ctx.beginPath(); ctx.arc(px, panY - 32, 26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#FFFDF8"; ctx.beginPath(); ctx.arc(px, panY - 32, 18, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#C62828"; ctx.beginPath(); ctx.moveTo(px - 6, panY - 22); ctx.lineTo(px + 9, panY - 42); ctx.lineTo(px + 2, panY - 26); ctx.closePath(); ctx.fill();
+    } else if (icon === "title_deed") {
+      ctx.fillStyle = "#FFFDF8"; ctx.fillRect(px - 38, panY - 56, 76, 54); ctx.strokeRect(px - 38, panY - 56, 76, 54);
+      ctx.fillStyle = "#0B7A6E"; ctx.fillRect(px - 38, panY - 56, 76, 8);
+      ctx.fillStyle = "#B48323"; ctx.beginPath(); ctx.arc(px + 18, panY - 18, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawScaleRig(ctx, actor, rect, motion, isSlate) {
     const text = MT(), pal = _palette(isSlate);
     const trace = motion.traceProg ?? 1;
     const lw = Number(actor.left_weight ?? 1.0), rw = Number(actor.right_weight ?? 0.6);
     const targetTilt = Math.max(-0.24, Math.min(0.24, (rw - lw) * 0.24));
     const tilt = targetTilt * trace;
-    const cx = rect.cx, baseY = rect.y + rect.h - 28, pivotY = rect.y + Math.round(rect.h * 0.34);
-    const arm = Math.min(240, Math.floor(rect.w * 0.34));
+    const cx = rect.cx, baseY = rect.y + rect.h - 32, pivotY = rect.y + Math.round(rect.h * 0.30);
+    const arm = Math.min(242, Math.floor(rect.w * 0.34));
 
     ctx.save();
-    // Ground shadow + stepped brass base + pillar
     ctx.fillStyle = isSlate ? "rgba(0,0,0,0.34)" : "rgba(22,31,48,0.14)";
-    ctx.beginPath(); ctx.ellipse(cx, baseY + 6, 130, 14, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx, baseY + 6, 134, 14, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#B48323"; ctx.strokeStyle = "#161F30"; ctx.lineWidth = 2.2;
     ctx.fillRect(cx - 86, baseY - 18, 172, 18); ctx.strokeRect(cx - 86, baseY - 18, 172, 18);
     ctx.fillRect(cx - 52, baseY - 32, 104, 14); ctx.strokeRect(cx - 52, baseY - 32, 104, 14);
     ctx.fillRect(cx - 9, pivotY, 18, baseY - 32 - pivotY); ctx.strokeRect(cx - 9, pivotY, 18, baseY - 32 - pivotY);
 
-    // Beam
     const lx = cx - Math.cos(tilt) * arm, ly = pivotY - Math.sin(tilt) * arm;
     const rx = cx + Math.cos(tilt) * arm, ry = pivotY + Math.sin(tilt) * arm;
     ctx.strokeStyle = "#D4A33A"; ctx.lineWidth = 10; ctx.lineCap = "round";
@@ -210,21 +247,25 @@
     ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(rx, ry); ctx.stroke();
     ctx.fillStyle = "#F2C56B"; ctx.beginPath(); ctx.arc(cx, pivotY, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-    // Two hanging pans + value cards (heavier pan sits strictly lower!)
     [
-      { px: lx, py: ly, lbl: actor.left_label || "LEFT", val: actor.left_value || "", col: pal.loss },
-      { px: rx, py: ry, lbl: actor.right_label || "RIGHT", val: actor.right_value || "", col: pal.gain },
+      { px: lx, py: ly, lbl: actor.left_label || "LEFT", val: actor.left_value || "", icon: actor.left_icon, col: actor.left_accent === "gain" ? pal.gain : pal.loss },
+      { px: rx, py: ry, lbl: actor.right_label || "RIGHT", val: actor.right_value || "", icon: actor.right_icon, col: actor.right_accent === "loss" ? pal.loss : pal.gain },
     ].forEach((side) => {
-      const panY = side.py + 88;
+      const panY = side.py + 96;
       ctx.strokeStyle = pal.muted; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.moveTo(side.px, side.py); ctx.lineTo(side.px - 56, panY); ctx.moveTo(side.px, side.py); ctx.lineTo(side.px + 56, panY); ctx.stroke();
-      ctx.fillStyle = side.col; ctx.fillRect(side.px - 74, panY, 148, 10);
-      text(ctx, side.val, side.px, panY - 14, 176, {
-        font: '700 28px "IBM Plex Mono", monospace', color: side.col, align: "center",
-      });
-      text(ctx, side.lbl, side.px, panY + 34, 184, {
-        font: '700 15px "IBM Plex Mono", monospace', color: pal.muted, align: "center",
-      });
+      ctx.beginPath(); ctx.moveTo(side.px, side.py); ctx.lineTo(side.px - 62, panY); ctx.moveTo(side.px, side.py); ctx.lineTo(side.px + 62, panY); ctx.stroke();
+      if (side.icon) {
+        _drawPanObject(ctx, side.px, panY, side.icon, side.col, isSlate);
+        // Cupped brass saucer pan beneath physical object
+        ctx.fillStyle = "#D4A33A"; ctx.strokeStyle = "#161F30"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(side.px - 74, panY); ctx.quadraticCurveTo(side.px, panY + 18, side.px + 74, panY); ctx.closePath(); ctx.fill(); ctx.stroke();
+        text(ctx, side.val, side.px, panY + 44, 188, { font: '700 26px "IBM Plex Mono", monospace', color: side.col, align: "center" });
+        text(ctx, side.lbl, side.px, panY + 68, 192, { font: '700 14px "IBM Plex Mono", monospace', color: pal.muted, align: "center" });
+      } else {
+        ctx.fillStyle = side.col; ctx.fillRect(side.px - 74, panY, 148, 10);
+        text(ctx, side.val, side.px, panY - 14, 176, { font: '700 28px "IBM Plex Mono", monospace', color: side.col, align: "center" });
+        text(ctx, side.lbl, side.px, panY + 34, 184, { font: '700 15px "IBM Plex Mono", monospace', color: pal.muted, align: "center" });
+      }
     });
     ctx.restore();
   }

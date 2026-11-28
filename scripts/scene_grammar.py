@@ -23,8 +23,20 @@ ALLOWED_ACTORS = {
     "pull_quote",
     "hanging_tag",
     "connector_arrow",
+    "stacked_units",
+    "strip_sequence",
 }
-ALLOWED_VERBS = {"drop_settle", "ink_wipe", "stamp_slam", "xray_laser_scan", "draw_trace", "dim_spotlight"}
+ALLOWED_VERBS = {
+    "drop_settle",
+    "ink_wipe",
+    "stamp_slam",
+    "xray_laser_scan",
+    "draw_trace",
+    "dim_spotlight",
+    "ink_annotate",
+}
+ALLOWED_CAMERA_CUES = {"zoom_in", "pull_back"}
+MAX_VISUAL_HOLD_S = 10.5
 ALLOWED_CAMERA_TRANSITIONS = {
     "cold_open",
     "pan",
@@ -34,7 +46,7 @@ ALLOWED_CAMERA_TRANSITIONS = {
     "paper_pull",
     "hard_ink_cut",
 }
-BOUND_DISPLAY_FIELDS = {"value", "display", "footer_value", "left_value", "right_value", "badge"}
+BOUND_DISPLAY_FIELDS = {"value", "display", "delta", "footer_value", "left_value", "right_value", "badge"}
 PLACEHOLDER_RE = re.compile(r"\{([a-zA-Z0-9_]+)\}")
 RAW_METRIC_RE = re.compile(r"(\$[0-9]|[-+]?[0-9]+(?:\.[0-9]+)?%)")
 
@@ -205,12 +217,51 @@ def validate_scene_graph(script: dict[str, Any], *, history_path: Path = DEFAULT
             _validate_verb_node(a.get("verbs"), f"{sid}.{aid}", errors)
         _check_computed_bindings(sg, computed, f"{sid}.scene_graph", errors)
 
-        for bt in st.get("beats", []):
+        transition_beats: set[str] = set()
+        for a in actors:
+            if a.get("enter_beat"):
+                transition_beats.add(str(a["enter_beat"]))
+            if a.get("exit_beat"):
+                transition_beats.add(str(a["exit_beat"]))
+
+        wpm = float((script.get("voice") or {}).get("target_wpm") or 150)
+        strict_stage_cap = script.get("pacing_version") == "v5.3" or len(stages) >= 5
+        hold_s = 0.0
+        stage_s = 0.0
+        has_mid_shift = False
+
+        for b_idx, bt in enumerate(st.get("beats", [])):
             bid = bt.get("beat_id", "?")
-            for bv in (bt.get("verbs") or bt.get("action", {}).get("verbs") or []):
+            b_verbs = bt.get("verbs") or bt.get("action", {}).get("verbs") or []
+            for bv in b_verbs:
                 if bv.get("actor") not in actor_ids and bv.get("actor") != "*":
                     errors.append(f"{bid}: verb references unknown actor '{bv.get('actor')}' in {sid}")
                 _validate_verb_node(bv, f"{bid}", errors)
+
+            cue = bt.get("camera_cue")
+            if cue is not None:
+                if not isinstance(cue, dict) or cue.get("op") not in ALLOWED_CAMERA_CUES:
+                    errors.append(f"{bid}: invalid camera_cue op '{cue}'; allowed={sorted(ALLOWED_CAMERA_CUES)}")
+                elif cue.get("target") and cue["target"] not in actor_ids:
+                    errors.append(f"{bid}: camera_cue target '{cue['target']}' not in {sid} actors")
+                elif float(cue.get("scale", 1.16)) > 1.20:
+                    errors.append(f"{bid}: camera_cue scale {cue.get('scale')} exceeds 1.20 safe Lane-2 limit")
+
+            is_shift = b_idx > 0 and (bid in transition_beats or bool(cue) or bool(b_verbs))
+            if is_shift:
+                hold_s = 0.0
+                has_mid_shift = True
+            words_n = len(str(bt.get("text", "")).split())
+            beat_s = (words_n / (wpm / 60.0) if words_n else 0.0) + (
+                float(bt.get("hold_ms", 0)) + float(bt.get("pre_silence_ms", 0))
+            ) / 1000.0
+            hold_s += beat_s
+            stage_s += beat_s
+            if hold_s > MAX_VISUAL_HOLD_S:
+                errors.append(f"{sid}.{bid}: static visual hold {hold_s:.1f}s exceeds {MAX_VISUAL_HOLD_S}s limit")
+
+        if strict_stage_cap and stage_s > MAX_VISUAL_HOLD_S and not has_mid_shift:
+            errors.append(f"{sid}: stage duration {stage_s:.1f}s exceeds {MAX_VISUAL_HOLD_S}s without mid-stage camera/actor shift")
 
     errors.extend(check_anti_repeat(script, history_path=history_path))
     return errors

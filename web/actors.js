@@ -173,29 +173,20 @@
     const ink = xray || isSlate ? "#F8F5EE" : "#161F30";
     const muted = xray || isSlate ? "#B8C4D8" : "#556072";
     const loss = xray || isSlate ? "#FF6B57" : "#C62828";
-
     const rows = actor.rows || [];
-    // Tightly hug header + rows + footer so there is ZERO hollow bottom void
-    const rowStep = 58;
+    const cardW = Math.min(rect.w, 600), cx0 = rect.cx - Math.round(cardW / 2), rowStep = 58;
     const cardH = Math.min(rect.h, Math.max(300, 126 + rows.length * rowStep + 92));
     const cy0 = rect.y + Math.round((rect.h - cardH) / 2);
 
     ctx.save();
-    ctx.fillStyle = bg; Pr.roundRect(ctx, rect.x, cy0, rect.w, cardH, 3); ctx.fill();
+    ctx.fillStyle = bg; Pr.roundRect(ctx, cx0, cy0, cardW, cardH, 3); ctx.fill();
     ctx.strokeStyle = xray ? "#F2C56B" : (isSlate ? "rgba(242,197,107,0.34)" : "rgba(22,31,48,0.22)");
     ctx.lineWidth = xray ? 2.2 : 1.4; ctx.stroke();
-    ctx.fillStyle = xray ? "#F2C56B" : "#161F30"; ctx.fillRect(rect.x, cy0, rect.w, 6);
-
-    drawMeasuredText(ctx, actor.merchant || "STATEMENT", rect.cx, cy0 + 42, rect.w - 30, {
-      font: '700 20px "IBM Plex Mono", monospace', color: xray ? "#F2C56B" : ink,
-    });
-    if (actor.subtitle) {
-      drawMeasuredText(ctx, actor.subtitle, rect.cx, cy0 + 66, rect.w - 30, {
-        font: '600 14px "IBM Plex Mono", monospace', color: muted,
-      });
-    }
+    ctx.fillStyle = xray ? "#F2C56B" : "#161F30"; ctx.fillRect(cx0, cy0, cardW, 6);
+    drawMeasuredText(ctx, actor.merchant || "STATEMENT", rect.cx, cy0 + 42, cardW - 30, { font: '700 20px "IBM Plex Mono", monospace', color: xray ? "#F2C56B" : ink });
+    if (actor.subtitle) drawMeasuredText(ctx, actor.subtitle, rect.cx, cy0 + 66, cardW - 30, { font: '600 14px "IBM Plex Mono", monospace', color: muted });
     ctx.strokeStyle = loss; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(rect.x + 18, cy0 + 82); ctx.lineTo(rect.x + rect.w - 18, cy0 + 82); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx0 + 18, cy0 + 82); ctx.lineTo(cx0 + cardW - 18, cy0 + 82); ctx.stroke();
 
     const rowTop = cy0 + 126;
     rows.forEach((r, i) => {
@@ -206,14 +197,10 @@
       ctx.save(); ctx.globalAlpha *= rAlpha;
       if (r.highlight) {
         ctx.fillStyle = xray ? "rgba(242,197,107,0.16)" : "rgba(198,40,40,0.10)";
-        ctx.fillRect(rect.x + 14, ry - 24, rect.w - 28, 36);
+        ctx.fillRect(cx0 + 14, ry - 24, cardW - 28, 36);
       }
-      drawMeasuredText(ctx, r.label, rect.x + 22, ry, rect.w * 0.56, {
-        font: '700 16px "IBM Plex Mono", monospace', color: muted, align: "left",
-      });
-      drawMeasuredText(ctx, r.value, rect.x + rect.w - 22, ry, rect.w * 0.42, {
-        font: '700 20px "IBM Plex Mono", monospace', color: r.accent === "loss" ? loss : ink, align: "right",
-      });
+      drawMeasuredText(ctx, r.label, cx0 + 22, ry, cardW * 0.56, { font: '700 16px "IBM Plex Mono", monospace', color: muted, align: "left" });
+      drawMeasuredText(ctx, r.value, cx0 + cardW - 22, ry, cardW * 0.42, { font: '700 20px "IBM Plex Mono", monospace', color: r.accent === "loss" ? loss : ink, align: "right" });
       ctx.restore();
     });
 
@@ -223,14 +210,10 @@
       const fy = cy0 + cardH - 30;
       ctx.save(); ctx.globalAlpha *= fAlpha;
       ctx.strokeStyle = muted; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
-      ctx.beginPath(); ctx.moveTo(rect.x + 18, fy - 34); ctx.lineTo(rect.x + rect.w - 18, fy - 34); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx0 + 18, fy - 34); ctx.lineTo(cx0 + cardW - 18, fy - 34); ctx.stroke();
       ctx.setLineDash([]);
-      drawMeasuredText(ctx, actor.footer_label || "NET TOTAL", rect.x + 22, fy, rect.w * 0.50, {
-        font: '700 16px "IBM Plex Mono", monospace', color: muted, align: "left",
-      });
-      drawMeasuredText(ctx, actor.footer_value || "", rect.x + rect.w - 22, fy, rect.w * 0.46, {
-        font: '700 26px "IBM Plex Mono", monospace', color: loss, align: "right",
-      });
+      drawMeasuredText(ctx, actor.footer_label || "NET TOTAL", cx0 + 22, fy, cardW * 0.50, { font: '700 16px "IBM Plex Mono", monospace', color: muted, align: "left" });
+      drawMeasuredText(ctx, actor.footer_value || "", cx0 + cardW - 22, fy, cardW * 0.46, { font: '700 26px "IBM Plex Mono", monospace', color: loss, align: "right" });
       ctx.restore();
     }
     ctx.restore();
@@ -336,6 +319,11 @@
     else if (actor.type === "hanging_tag") drawHangingTag(ctx, actor, rect, frame);
     else if (actor.type === "chart_plot") window.GrammarChartActors.drawChartPlot(ctx, actor, rect, motion, isSlate, stage, frame);
     else if (actor.type === "scale_rig") window.GrammarChartActors.drawScaleRig(ctx, actor, rect, motion, isSlate);
+    else if (actor.type === "stacked_units") window.GrammarPhysicalActors.drawStackedUnits(ctx, actor, rect, motion, isSlate, stage, frame);
+    else if (actor.type === "strip_sequence") window.GrammarPhysicalActors.drawStripSequence(ctx, actor, rect, motion, isSlate, stage, frame);
+    if (motion.annotations && motion.annotations.length && window.GrammarPhysicalActors) {
+      window.GrammarPhysicalActors.drawInkAnnotation(ctx, actor, rect, motion, isSlate);
+    }
     ctx.restore();
   }
 

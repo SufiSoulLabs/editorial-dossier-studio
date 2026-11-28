@@ -1,0 +1,417 @@
+{
+  "$schema": "reel-maker/script-v1.json",
+  "episode_id": "ep004_car_loan_84_month_trap",
+  "pacing_version": "v5.3",
+  "title": "The 84-Month Car Loan Trap: $13,916 in Interest",
+  "target_duration_s": 46.0,
+  "art_seed": 8400,
+  "computed_values": {
+    "principal_usd": "$45,000",
+    "apr_pct": "8.0%",
+    "pmt_48_usd": "$1,099/MO",
+    "pmt_84_usd": "$701/MO",
+    "int_36_short": "$5.8K",
+    "int_48_short": "$7.7K",
+    "int_60_short": "$9.7K",
+    "int_84_short": "$13.9K",
+    "int_84_usd": "$13,916",
+    "delta_48_short": "+$2.0K",
+    "delta_60_short": "+$2.0K",
+    "delta_84_short": "+$4.2K",
+    "extra_int_usd": "+$6,184",
+    "total_84_usd": "$58,916",
+    "bal_yr4_usd": "$22,382",
+    "bal_yr4_short": "$22K",
+    "val_yr1_short": "$36K",
+    "val_yr2_short": "$30K",
+    "val_yr3_short": "$25K",
+    "val_yr4_short": "$20K"
+  },
+  "voice": {
+    "engine": "qwen3_custom",
+    "speaker": "ryan",
+    "base_persona": "Sharp, calm American financial-investigative narrator. Close-mic studio authority, crisp consonants, measured emphasis, zero hype.",
+    "target_wpm": 152
+  },
+  "audio_mood": {
+    "key": "Dm",
+    "bpm": 70,
+    "arc": "daylight_investigative"
+  },
+  "loop_bridge": {
+    "enabled": true,
+    "full_sentence": "Which is why the monthly payment is the bait, so check the total price.",
+    "split_after_word": "bait"
+  },
+  "props": [
+    {
+      "key": "car_key_fob",
+      "subject": "simple vintage brass and slate car key fob with an ochre leather tag and minimalist dark charcoal key blade",
+      "seed": 84
+    }
+  ],
+  "cover": {
+    "eyebrow": "DOSSIER 004 // AUTO LOAN AUDIT",
+    "headline": "The 84-Month Car Loan Trap",
+    "hero_stat": "{pmt_84_usd} → {int_84_usd} INT",
+    "world": "daylight",
+    "scene_graph": {
+      "actors": [
+        { "id": "cov_key", "type": "gouache_prop", "slot": "primary", "prop_key": "car_key_fob", "xray_split": 0.45, "shadow": true, "max_height": 380 },
+        { "id": "cov_tag", "type": "hanging_tag", "slot": "badge_tr", "title": "{int_84_short} INT", "subtitle": "84-MO TRAP" }
+      ]
+    }
+  },
+  "stages": [
+    {
+      "stage_id": "S1",
+      "world": "daylight",
+      "archetype": "grammar_scene",
+      "camera_transition": "dolly",
+      "world_pos": [0, 0],
+      "eyebrow": "EXHIBIT A // THE MONTHLY PAYMENT BAIT",
+      "wit_label": "LOW PAYMENT, LONG CHAIN",
+      "payload": { "arc_label": "01 BAIT" },
+      "scene_graph": {
+        "layout": "asymmetric_2_1",
+        "horizon_y": 1120,
+        "actors": [
+          {
+            "id": "s1_hdr",
+            "type": "stat_plate",
+            "slot": "header",
+            "framed": false,
+            "eyebrow": "DEALERSHIP PITCH // {principal_usd} AT {apr_pct}",
+            "value": "{pmt_84_usd} × 84 MOS",
+            "accent": "brass",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 14 }
+          },
+          {
+            "id": "s1_key",
+            "type": "gouache_prop",
+            "slot": "main",
+            "prop_key": "car_key_fob",
+            "bob": true,
+            "shadow": true,
+            "specimen_label": "SPECIMEN 04  //  84-MONTH AUTO NOTE",
+            "verbs": { "verb": "drop_settle", "distance_px": 110, "dur_f": 16 }
+          },
+          {
+            "id": "s1_tag",
+            "type": "hanging_tag",
+            "slot": "aside",
+            "title": "{pmt_84_usd}",
+            "subtitle": "FEELS EASY",
+            "enter_beat": "B02",
+            "verbs": { "verb": "drop_settle", "distance_px": 130, "dur_f": 16 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B01",
+          "text": "So check the total price.",
+          "hold_ms": 220,
+          "foley": "mechanical_click",
+          "action": { "op": "stage_enter", "target": "s1_key" }
+        },
+        {
+          "beat_id": "B02",
+          "text": "Dealers push eighty-four month car loans.",
+          "hold_ms": 220,
+          "foley": "paper_tick",
+          "action": { "op": "drop_tag", "target": "s1_tag" },
+          "verbs": [{ "actor": "s1_tag", "verb": "drop_settle", "dur_f": 16 }]
+        },
+        {
+          "beat_id": "B03",
+          "text": "Seven hundred a month feels easy.",
+          "hold_ms": 240,
+          "foley": "detent_click",
+          "action": { "op": "hold_pitch", "target": "s1_key" }
+        }
+      ]
+    },
+    {
+      "stage_id": "S2",
+      "world": "paper",
+      "archetype": "grammar_scene",
+      "camera_transition": "pan",
+      "world_pos": [1180, 0],
+      "eyebrow": "EXHIBIT B // THE INTEREST STAIRCASE",
+      "wit_label": "SAME CAR, DOUBLE THE INTEREST",
+      "payload": { "arc_label": "02 STACK" },
+      "scene_graph": {
+        "layout": "solo_center",
+        "horizon_y": 1135,
+        "actors": [
+          {
+            "id": "s2_stacks",
+            "type": "stacked_units",
+            "unit_kind": "bills",
+            "slot": "primary",
+            "show_trendline": true,
+            "title": "INTEREST PAID ON {principal_usd} AT {apr_pct} APR",
+            "columns": [
+              { "label": "36 MO", "units": 2, "display": "{int_36_short}", "accent": "gain", "enter_beat": "B04" },
+              { "label": "48 MO", "units": 3, "display": "{int_48_short}", "delta": "{delta_48_short}", "accent": "brass", "enter_beat": "B05" },
+              { "label": "60 MO", "units": 4, "display": "{int_60_short}", "delta": "{delta_60_short}", "accent": "brass", "enter_beat": "B06", "delay_f": 0 },
+              { "label": "84 MO", "units": 6, "display": "{int_84_short}", "delta": "{delta_84_short}", "accent": "loss", "highlight": true, "enter_beat": "B06", "delay_f": 12 }
+            ],
+            "verbs": { "verb": "draw_trace", "dur_f": 22 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B04",
+          "text": "Finance forty-five thousand at eight percent.",
+          "hold_ms": 240,
+          "foley": "box_thud",
+          "action": { "op": "stack_36", "target": "s2_stacks" }
+        },
+        {
+          "beat_id": "B05",
+          "text": "At forty-eight months, interest costs nearly eight thousand.",
+          "hold_ms": 240,
+          "foley": "box_thud",
+          "action": { "op": "stack_48", "target": "s2_stacks" },
+          "verbs": [{ "actor": "s2_stacks", "verb": "draw_trace", "dur_f": 18 }]
+        },
+        {
+          "beat_id": "B06",
+          "text": "Stretch to eighty-four months, and interest hits fourteen thousand.",
+          "hold_ms": 280,
+          "foley": "heavy_ink_stamp",
+          "action": { "op": "stack_84", "target": "s2_stacks" },
+          "verbs": [{ "actor": "s2_stacks", "verb": "draw_trace", "dur_f": 20 }]
+        }
+      ]
+    },
+    {
+      "stage_id": "S3",
+      "world": "slate",
+      "archetype": "grammar_scene",
+      "camera_transition": "crimson_slash",
+      "world_pos": [1180, 0],
+      "is_twist_stage": true,
+      "eyebrow": "EXHIBIT C // INSIDE THE FINANCE SHEET",
+      "wit_label": "FOLLOW THE FINE PRINT",
+      "payload": { "arc_label": "03 $13.9K" },
+      "scene_graph": {
+        "layout": "solo_center",
+        "vacuum_label": "AUDITING THE 84-MONTH CONTRACT",
+        "actors": [
+          {
+            "id": "s3_contract",
+            "type": "receipt_card",
+            "xray": true,
+            "slot": "primary",
+            "merchant": "DEALERSHIP FINANCE SHEET",
+            "subtitle": "LOAN {principal_usd}  //  {apr_pct} APR",
+            "rows": [
+              { "label": "MONTHLY PAYMENT", "value": "{pmt_84_usd}", "enter_beat": "B07", "delay_f": 0 },
+              { "label": "REPAYMENT TERM", "value": "84 MONTHS", "accent": "loss", "highlight": true, "enter_beat": "B07", "delay_f": 10 },
+              { "label": "EXTRA VS 48 MO", "value": "{extra_int_usd}", "accent": "loss", "enter_beat": "B08", "delay_f": 0 }
+            ],
+            "footer_label": "TOTAL INTEREST",
+            "footer_value": "{int_84_usd}",
+            "footer_enter_beat": "B08",
+            "verbs": { "verb": "drop_settle", "distance_px": 140, "dur_f": 16 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B07",
+          "text": "A smaller payment hides brutal interest.",
+          "pre_silence_ms": 260,
+          "hold_ms": 280,
+          "foley": "sub_boom",
+          "action": { "op": "audit_contract", "target": "s3_contract" },
+          "camera_cue": { "op": "zoom_in", "target": "s3_contract", "scale": 1.16, "dur_f": 18 },
+          "verbs": [
+            { "actor": "s3_contract", "verb": "ink_annotate", "style": "strikethrough", "target_row": 0, "side": "right", "delay_f": 16, "dur_f": 14 }
+          ]
+        },
+        {
+          "beat_id": "B08",
+          "text": "Fourteen thousand dollars goes straight to the lender.",
+          "hold_ms": 300,
+          "foley": "pen_underline",
+          "action": { "op": "circle_interest", "target": "s3_contract" },
+          "verbs": [
+            { "actor": "s3_contract", "verb": "ink_annotate", "style": "circle", "target_row": "footer", "delay_f": 10, "dur_f": 16 }
+          ]
+        }
+      ]
+    },
+    {
+      "stage_id": "S4",
+      "world": "paper",
+      "archetype": "grammar_scene",
+      "camera_transition": "paper_pull",
+      "world_pos": [2360, 0],
+      "eyebrow": "EXHIBIT D // THE UNDERWATER CURVE",
+      "wit_label": "VALUE FALLS FASTER THAN DEBT",
+      "payload": { "arc_label": "04 YR 4" },
+      "scene_graph": {
+        "layout": "solo_center",
+        "horizon_y": 1135,
+        "actors": [
+          {
+            "id": "s4_slips",
+            "type": "strip_sequence",
+            "card_kind": "invoice",
+            "slot": "primary",
+            "title": "CAR VALUE FADES WHILE DEBT STAYS HEAVY",
+            "cards": [
+              { "top_tag": "YEAR 1", "value": "{val_yr1_short}", "sublabel": "EST VALUE", "footer": "DRIVE OFF", "tone": "gain", "meter": 0.80, "enter_beat": "B09", "delay_f": 0 },
+              { "top_tag": "YEAR 2", "value": "{val_yr2_short}", "sublabel": "EST VALUE", "footer": "SLIPPING", "tone": "brass", "meter": 0.67, "enter_beat": "B09", "delay_f": 10 },
+              { "top_tag": "YEAR 3", "value": "{val_yr3_short}", "sublabel": "EST VALUE", "footer": "HALF LEFT", "tone": "warn", "meter": 0.55, "enter_beat": "B10", "delay_f": 0 },
+              { "top_tag": "STILL OWED", "value": "{bal_yr4_short}", "sublabel": "ON {val_yr4_short} CAR", "footer": "YEAR 4", "tone": "loss", "meter": 0.44, "stamp": "UNDERWATER", "enter_beat": "B10", "delay_f": 10 }
+            ],
+            "verbs": { "verb": "draw_trace", "dur_f": 20 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B09",
+          "text": "And the car keeps losing value.",
+          "hold_ms": 220,
+          "foley": "paper_flip_crisp",
+          "action": { "op": "deal_slips", "target": "s4_slips" }
+        },
+        {
+          "beat_id": "B10",
+          "text": "By year four, you still owe twenty-two thousand.",
+          "hold_ms": 280,
+          "foley": "heavy_ink_stamp",
+          "action": { "op": "stamp_underwater", "target": "s4_slips" },
+          "verbs": [{ "actor": "s4_slips", "verb": "draw_trace", "dur_f": 18 }]
+        }
+      ]
+    },
+    {
+      "stage_id": "S5",
+      "world": "slate",
+      "archetype": "grammar_scene",
+      "camera_transition": "hard_ink_cut",
+      "world_pos": [2360, 0],
+      "eyebrow": "EXHIBIT E // THE TRUE STICKER PRICE",
+      "wit_label": "SEVEN YEARS FOR ONE CAR",
+      "payload": { "arc_label": "05 $59K" },
+      "scene_graph": {
+        "layout": "solo_center",
+        "actors": [
+          {
+            "id": "s5_key",
+            "type": "gouache_prop",
+            "slot": "primary",
+            "prop_key": "car_key_fob",
+            "bob": true,
+            "shadow": false,
+            "specimen_label": "X-RAY  //  SEVEN-YEAR DEBT CHAIN",
+            "exit_beat": "B12",
+            "verbs": { "verb": "xray_laser_scan", "delay_f": 4, "dur_f": 32 }
+          },
+          {
+            "id": "s5_climax",
+            "type": "stat_plate",
+            "slot": "primary",
+            "framed": false,
+            "eyebrow": "TOTAL PAID FOR ONE {principal_usd} CAR",
+            "value": "{total_84_usd}",
+            "count_from": 45000,
+            "count_to": 58916,
+            "count_fmt": "usd_int",
+            "stamp": "DEALER'S FAVORITE",
+            "sublabel": "84 MONTHS AT {apr_pct} APR  //  {extra_int_usd} EXTRA",
+            "accent": "loss",
+            "enter_beat": "B12",
+            "verbs": { "verb": "stamp_slam", "dur_f": 18, "shake_amp": 12, "rgb_split": 9 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B11",
+          "text": "Seven years of debt for a four-year car.",
+          "hold_ms": 220,
+          "foley": "mechanical_click",
+          "action": { "op": "xray_key", "target": "s5_key" },
+          "verbs": [{ "actor": "s5_key", "verb": "xray_laser_scan", "delay_f": 4, "dur_f": 32 }]
+        },
+        {
+          "beat_id": "B12",
+          "text": "Total paid: fifty-nine thousand dollars.",
+          "hold_ms": 340,
+          "foley": "heavy_ink_stamp",
+          "action": { "op": "slam_total", "target": "s5_climax" },
+          "verbs": [{ "actor": "s5_climax", "verb": "stamp_slam", "dur_f": 18 }]
+        }
+      ]
+    },
+    {
+      "stage_id": "S6",
+      "world": "daylight",
+      "archetype": "grammar_scene",
+      "camera_transition": "paper_pull",
+      "world_pos": [3540, 0],
+      "eyebrow": "EXHIBIT F // THE 48-MONTH RULE",
+      "wit_label": "OWN THE CAR, NOT THE PAYMENT",
+      "payload": { "arc_label": "06 FIX" },
+      "scene_graph": {
+        "layout": "solo_center",
+        "horizon_y": 1120,
+        "actors": [
+          {
+            "id": "s6_scale",
+            "type": "scale_rig",
+            "slot": "primary",
+            "left_icon": "car_key_fob",
+            "left_label": "48 MO · PAID YR 4",
+            "left_value": "{int_48_short} INT",
+            "left_weight": 0.72,
+            "left_accent": "gain",
+            "right_icon": "cash_bundle",
+            "right_label": "84 MO · OWED {bal_yr4_short}",
+            "right_value": "{int_84_short} INT",
+            "right_weight": 1.18,
+            "right_accent": "loss",
+            "verbs": { "verb": "draw_trace", "dur_f": 24 }
+          },
+          {
+            "id": "s6_rule",
+            "type": "pull_quote",
+            "slot": "footer",
+            "framed": false,
+            "font_size": 40,
+            "quote": "Negotiate total price, never the payment.",
+            "citation": "MAX 48-MONTH AUTO RULE",
+            "accent": "gain",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 14 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B13",
+          "text": "Cap it at forty-eight months and save six thousand.",
+          "hold_ms": 260,
+          "foley": "box_thud",
+          "action": { "op": "weigh_terms", "targets": ["s6_scale", "s6_rule"] },
+          "verbs": [{ "actor": "s6_scale", "verb": "draw_trace", "dur_f": 24 }]
+        },
+        {
+          "beat_id": "B14",
+          "text": "Which is why the monthly payment is the bait,",
+          "hold_ms": 0,
+          "foley": "paper_flip_soft",
+          "action": { "op": "loop_prime", "target": "s6_rule" }
+        }
+      ]
+    }
+  ]
+}

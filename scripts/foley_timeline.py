@@ -104,6 +104,8 @@ def build_foley_events(
                     add(onset_ms + 20.0, "paper_flip_crisp", gain=0.22, pan=pan)
                 elif vname == "draw_trace":
                     add(onset_ms + 60.0, "pen_underline", gain=0.20, pan=pan)
+                elif vname == "ink_annotate":
+                    add(onset_ms + 30.0, "pen_underline", gain=0.26, pan=pan)
 
     events.sort(key=lambda e: e["trigger_s"])
     return events

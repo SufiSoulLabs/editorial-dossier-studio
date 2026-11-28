@@ -35,6 +35,7 @@
       traceProg: 1,
       countProg: 1,
       stampProg: 0,
+      annotations: [],
       dustRel: -1,
       shakeAmp: 0,
       shakeRel: 99,
@@ -91,6 +92,8 @@
       state.xraySplit = Math.max(state.xraySplit, aeEase(sp));
     } else if (v === "draw_trace") {
       state.traceProg = f <= 0 ? 0 : easeOutExpo(p);
+    } else if (v === "ink_annotate") {
+      if (f > 0) state.annotations.push({ spec, prog: easeOutExpo(p) });
     } else if (v === "dim_spotlight") {
       const targetAlpha = spec.focus ? 1.0 : Number(spec.dim_alpha ?? 0.24);
       const t = f <= 0 ? 0 : easeOutExpo(p);

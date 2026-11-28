@@ -34,8 +34,13 @@ _SPOKEN_NUM_MAP = [
     (r"\bseven\s+(?:hundred\s+)?sixty\s+nine\s+thousand\b", "769000"),
     (r"\btwo\s+(?:hundred\s+)?eighty\s+two\s+thousand\b", "282000"), (r"\btwo\s+82\s*000\b", "282000"),
     (r"\bone\s+million\b", "1m"), (r"\b1\s+million\b", "1m"), (r"\b1000000\b", "1m"),
+    (r"\bforty\s+five\s+thousand\b", "45000"), (r"\bfifty\s+nine\s+thousand\b", "59000"),
+    (r"\btwenty\s+two\s+thousand\b", "22000"), (r"\bfourteen\s+thousand\b", "14000"),
+    (r"\beight\s+thousand\b", "8000"), (r"\bsix\s+thousand\b", "6000"),
+    (r"\bseven\s+hundred\b", "700"), (r"\beighty\s+four\b", "84"), (r"\bforty\s+eight\b", "48"),
     (r"\btwenty\s+eight\b", "28"), (r"\bthirty\s+five\b", "35"), (r"\bforty\b", "40"), (r"\bnineteen\b", "19"),
-    (r"\bseven\b", "7"), (r"\bone\b", "1"), (r"\bpercent\b", ""), (r"%", ""),
+    (r"\beight\b", "8"), (r"\bseven\b", "7"), (r"\bsix\b", "6"), (r"\bfour\b", "4"), (r"\bone\b", "1"),
+    (r"\bdollars\b", ""), (r"\bpercent\b", ""), (r"%", ""),
 ]
 
 

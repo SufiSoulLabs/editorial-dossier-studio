@@ -127,6 +127,8 @@ def compile_direction(
             }
             if "verbs" in beat:
                 b_out["verbs"] = beat["verbs"]
+            if "camera_cue" in beat:
+                b_out["camera_cue"] = beat["camera_cue"]
             stage_beats_out.append(b_out)
 
         st_out: dict[str, Any] = {

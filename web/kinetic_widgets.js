@@ -30,10 +30,25 @@
     [["seven", "sixty", "nine", "thousand"], "$769K"],
     [["two", "eighty-two", "thousand"], "$282K"],
     [["two", "eighty", "two", "thousand"], "$282K"],
+    [["forty-five", "thousand"], "$45K"],
+    [["forty", "five", "thousand"], "$45K"],
+    [["fifty-nine", "thousand"], "$59K"],
+    [["fifty", "nine", "thousand"], "$59K"],
+    [["twenty-two", "thousand"], "$22K"],
+    [["twenty", "two", "thousand"], "$22K"],
+    [["fourteen", "thousand"], "$14K"],
+    [["eight", "thousand"], "$8K"],
+    [["seven", "hundred", "one"], "$701"],
+    [["seven", "hundred"], "$700"],
+    [["eighty-four", "months"], "84 mos"],
+    [["eighty-four", "month"], "84-mo"],
+    [["forty-eight", "months"], "48 mos"],
+    [["forty-eight", "month"], "48-mo"],
     [["one", "million"], "$1M"],
     [["seven", "percent"], "7%"],
+    [["eight", "percent"], "8%"],
   ];
-  const PCT_MAP = { forty: "40%", nineteen: "19%", ninety: "90%", one: "1%", "twenty-eight": "28%", sixty: "60%" };
+  const PCT_MAP = { forty: "40%", nineteen: "19%", ninety: "90%", one: "1%", "twenty-eight": "28%", sixty: "60%", eight: "8%" };
 
   function esc(str) {
     return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

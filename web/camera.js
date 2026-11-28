@@ -19,10 +19,29 @@
     return [idx * 1180, 0];
   }
 
+  function _evalLane2CameraCue(stage, actorRects, frame) {
+    const A = AE(), safe = GL().SAFE;
+    let curScale = 1.0, curCx = safe.x + safe.w / 2, curCy = safe.y + safe.h / 2;
+    for (const bt of (stage.beats || [])) {
+      const cue = bt.camera_cue;
+      if (!cue || frame < bt.start_frame) continue;
+      const dur = Math.max(6, Number(cue.dur_f || 16));
+      const p = A.aeEase(A.clamp01((frame - bt.start_frame) / dur));
+      const targetRect = cue.target && actorRects[cue.target] ? actorRects[cue.target] : null;
+      const goalScale = cue.op === "pull_back" ? 1.0 : Math.min(1.18, Math.max(1.0, Number(cue.scale || 1.16)));
+      const goalCx = cue.op === "pull_back" ? safe.x + safe.w / 2 : (targetRect ? targetRect.cx : safe.x + safe.w / 2);
+      const goalCy = cue.op === "pull_back" ? safe.y + safe.h / 2 : (targetRect ? targetRect.cy + Number(cue.offset_y || 0) : safe.y + safe.h / 2);
+      curScale = A.lerp(curScale, goalScale, p);
+      curCx = A.lerp(curCx, goalCx, p);
+      curCy = A.lerp(curCy, goalCy, p);
+    }
+    return { scale: curScale, cx: curCx, cy: curCy };
+  }
+
   function _renderSceneGraphActors(ctx, stage, frame, isSlate) {
     const sg = stage.scene_graph;
     if (!sg) return { shakeAmp: 0, shakeRel: 99, rgbSplit: 0 };
-    const A = AE();
+    const A = AE(), safe = GL().SAFE;
     const actors = sg.actors || [];
     const layoutName = sg.layout || "solo_center";
     const slots = GL().solveLayout(layoutName, actors);
@@ -30,7 +49,7 @@
     const motions = {};
     let shakeAmp = 0, shakeRel = 99, rgbSplit = 0;
 
-    // Auto-glide lone left/main actor from dead-center to left column when right/aside arrives (zero 7s blank right halves!)
+    // Auto-glide lone left/main actor from dead-center to left column when right/aside arrives
     const beats = stage.beats || [];
     const companionSlot = layoutName === "split_lr" ? "right" : layoutName === "asymmetric_2_1" ? "aside" : null;
     const primarySlot = layoutName === "split_lr" ? "left" : layoutName === "asymmetric_2_1" ? "main" : null;
@@ -47,7 +66,7 @@
       if (a.type !== "connector_arrow") {
         let r = slots[a.slot || "primary"] || slots.primary;
         if (primarySlot && a.slot === primarySlot && glideP < 0.999) {
-          const centerX = Math.round(GL().SAFE.x + (GL().SAFE.w - r.w) / 2);
+          const centerX = Math.round(safe.x + (safe.w - r.w) / 2);
           const x = Math.round(A.lerp(centerX, r.x, glideP));
           r = Object.assign({}, r, { x, cx: Math.round(x + r.w / 2) });
         }
@@ -55,14 +74,23 @@
       }
       const m = GV().evalActorVerbs(a, stage, frame);
       motions[a.id] = m;
-      if (m.shakeAmp > shakeAmp) {
-        shakeAmp = m.shakeAmp;
-        shakeRel = m.shakeRel;
-      }
+      if (m.shakeAmp > shakeAmp) { shakeAmp = m.shakeAmp; shakeRel = m.shakeRel; }
       if (m.rgbSplit > rgbSplit) rgbSplit = m.rgbSplit;
     }
 
-    // Draw primary actors first, then dynamic connector_arrows on top
+    // Lane-2 strictly clipped documentary camera_cue zoom (Lane 1 masthead + Lane 3 captions stay rock-steady!)
+    const cue = _evalLane2CameraCue(stage, actorRects, frame);
+    const zoomed = cue.scale > 1.002;
+    ctx.save();
+    if (zoomed) {
+      ctx.beginPath();
+      ctx.rect(safe.x, safe.y - 6, safe.w, safe.h + 12);
+      ctx.clip();
+      ctx.translate(cue.cx, cue.cy);
+      ctx.scale(cue.scale, cue.scale);
+      ctx.translate(-cue.cx, -cue.cy);
+    }
+
     for (const a of actors) {
       if (a.type !== "connector_arrow") {
         GA().renderActor(ctx, a, actorRects[a.id], actorRects, motions[a.id], frame, isSlate, stage);
@@ -73,6 +101,7 @@
         GA().renderActor(ctx, a, null, actorRects, motions[a.id], frame, isSlate, stage);
       }
     }
+    ctx.restore();
     return { shakeAmp, shakeRel, rgbSplit };
   }
 

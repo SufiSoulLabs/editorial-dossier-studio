@@ -3,7 +3,7 @@
   "episode_id": "ep004_car_loan_84_month_trap",
   "pacing_version": "v5.3",
   "title": "The 84-Month Car Loan Trap: $13,916 in Interest",
-  "target_duration_s": 46.0,
+  "target_duration_s": 47.0,
   "art_seed": 8400,
   "computed_values": {
     "principal_usd": "$45,000",
@@ -181,7 +181,7 @@
         {
           "beat_id": "B06",
           "text": "Stretch to eighty-four months, and interest hits fourteen thousand.",
-          "hold_ms": 280,
+          "hold_ms": 720,
           "foley": "heavy_ink_stamp",
           "action": { "op": "stack_84", "target": "s2_stacks" },
           "verbs": [{ "actor": "s2_stacks", "verb": "draw_trace", "dur_f": 20 }]
@@ -346,7 +346,7 @@
         {
           "beat_id": "B12",
           "text": "Total paid: fifty-nine thousand dollars.",
-          "hold_ms": 340,
+          "hold_ms": 820,
           "foley": "heavy_ink_stamp",
           "action": { "op": "slam_total", "target": "s5_climax" },
           "verbs": [{ "actor": "s5_climax", "verb": "stamp_slam", "dur_f": 18 }]

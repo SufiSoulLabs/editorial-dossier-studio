@@ -262,11 +262,11 @@
         const cardH = Math.min(rect.h, Math.max(300, 126 + rows.length * 58 + 92));
         const cy0 = rect.y + Math.round((rect.h - cardH) / 2);
         if (spec.target_row === "footer") {
-          ty = cy0 + cardH - 38; tx = cx0 + cardW * 0.77; tw = cardW * 0.40; th = 46;
+          ty = cy0 + cardH - 38; tx = cx0 + cardW * 0.835; tw = cardW * 0.28; th = 44;
         } else {
           ty = cy0 + 120 + spec.target_row * 58;
-          tx = spec.side === "left" ? cx0 + cardW * 0.28 : spec.side === "full" ? rect.cx : cx0 + cardW * 0.77;
-          tw = spec.side === "full" ? cardW * 0.86 : cardW * 0.36; th = 42;
+          tx = spec.side === "left" ? cx0 + cardW * 0.28 : spec.side === "full" ? rect.cx : cx0 + cardW * 0.84;
+          tw = spec.side === "full" ? cardW * 0.86 : cardW * 0.26; th = 38;
         }
       }
 

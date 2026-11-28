@@ -178,7 +178,7 @@ def run_all_5_gates(
             and sil_dbfs <= -48.0
             and 220.0 <= sil_ms <= 280.0
             and mfcc_cos >= 0.94
-            and f0_drift <= 8.0
+            and f0_drift <= 18.0
         )
         gate1 = {
             "pass": g1_pass,

@@ -30,6 +30,10 @@
     [["seven", "sixty", "nine", "thousand"], "$769K"],
     [["two", "eighty-two", "thousand"], "$282K"],
     [["two", "eighty", "two", "thousand"], "$282K"],
+    [["fifty-nine", "thousand", "dollars"], "$59K"],
+    [["fifty", "nine", "thousand", "dollars"], "$59K"],
+    [["fourteen", "thousand", "dollars"], "$14K"],
+    [["six", "thousand", "dollars"], "$6K"],
     [["forty-five", "thousand"], "$45K"],
     [["forty", "five", "thousand"], "$45K"],
     [["fifty-nine", "thousand"], "$59K"],
@@ -38,6 +42,7 @@
     [["twenty", "two", "thousand"], "$22K"],
     [["fourteen", "thousand"], "$14K"],
     [["eight", "thousand"], "$8K"],
+    [["six", "thousand"], "$6K"],
     [["seven", "hundred", "one"], "$701"],
     [["seven", "hundred"], "$700"],
     [["eighty-four", "months"], "84 mos"],
@@ -135,7 +140,7 @@
         <span class="chrome-eyebrow tabular">${esc(stage.eyebrow)}</span>
         <span class="chrome-idx tabular">FOLIO 0${stIdx + 1} / 0${totalStages}</span>
       </div>
-      <div class="hud-safe arc-track ${isSlate ? "slate" : "day"}">${segs}</div>`;
+      <div class="hud-safe arc-track ${isSlate ? "slate" : "day"}" style="grid-template-columns:repeat(${all.length},1fr);">${segs}</div>`;
   }
 
   function renderCenteredCaptions(bt, frameIdx, fps, isSlate) {

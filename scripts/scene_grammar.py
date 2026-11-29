@@ -25,6 +25,7 @@ ALLOWED_ACTORS = {
     "connector_arrow",
     "stacked_units",
     "strip_sequence",
+    "kinetic_intercut",
 }
 ALLOWED_VERBS = {
     "drop_settle",
@@ -211,6 +212,8 @@ def validate_scene_graph(script: dict[str, Any], *, history_path: Path = DEFAULT
                 errors.append(f"{sid}.{aid}: invalid actor type '{atype}'; allowed={sorted(ALLOWED_ACTORS)}")
             if atype == "gouache_prop" and a.get("prop_key") not in prop_keys:
                 errors.append(f"{sid}.{aid}: gouache_prop key '{a.get('prop_key')}' not declared in script.props")
+            if atype == "kinetic_intercut" and a.get("watermark_prop") and a["watermark_prop"] not in prop_keys:
+                errors.append(f"{sid}.{aid}: kinetic_intercut watermark_prop '{a['watermark_prop']}' not in script.props")
             if atype == "connector_arrow":
                 if a.get("from") not in actor_ids or a.get("to") not in actor_ids:
                     errors.append(f"{sid}.{aid}: connector_arrow from/to must reference actor ids in {sid}")
@@ -219,10 +222,9 @@ def validate_scene_graph(script: dict[str, Any], *, history_path: Path = DEFAULT
 
         transition_beats: set[str] = set()
         for a in actors:
-            if a.get("enter_beat"):
-                transition_beats.add(str(a["enter_beat"]))
-            if a.get("exit_beat"):
-                transition_beats.add(str(a["exit_beat"]))
+            for k in ("enter_beat", "exit_beat", "mutate_beat", "ribbon_enter_beat"):
+                if a.get(k):
+                    transition_beats.add(str(a[k]))
 
         wpm = float((script.get("voice") or {}).get("target_wpm") or 150)
         strict_stage_cap = script.get("pacing_version") == "v5.3" or len(stages) >= 5

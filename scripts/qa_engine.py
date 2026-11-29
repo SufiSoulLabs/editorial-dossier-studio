@@ -23,7 +23,7 @@ import soundfile as sf
 from PIL import Image
 from scipy.fftpack import dct
 
-from scripts.ffmpeg_metrics import audit_cut_and_tail_frames, measure_ebur128_ffmpeg
+from scripts.ffmpeg_metrics import audit_cut_and_tail_frames, audit_max_static_hold, measure_ebur128_ffmpeg
 
 
 _SPOKEN_NUM_MAP = [
@@ -239,8 +239,14 @@ def run_all_5_gates(
             and v_st.get("pix_fmt") == "yuv420p"
         )
         stdev_s = float(direction["pacing_stats"]["beat_interval_stdev_s"])
+        hold_aud = audit_max_static_hold(vid_p, tmp, max_hold_s=4.5)
+        ep_m = re.match(r"^ep(\d+)", str(script.get("episode_id", "")), flags=re.IGNORECASE)
+        enforce_hold = bool((ep_m and int(ep_m.group(1)) >= 6) or str(script.get("pacing_version", "")) >= "v5.4")
         gate3 = {
-            "pass": bool(is_cfr_30 and is_bt709 and v_st.get("width") == 1080 and v_st.get("height") == 1920 and stdev_s >= 0.45),
+            "pass": bool(
+                is_cfr_30 and is_bt709 and v_st.get("width") == 1080 and v_st.get("height") == 1920
+                and stdev_s >= 0.45 and (not enforce_hold or hold_aud["static_hold_ok"])
+            ),
             "width": v_st.get("width"),
             "height": v_st.get("height"),
             "r_frame_rate": v_st.get("r_frame_rate"),
@@ -248,6 +254,7 @@ def run_all_5_gates(
             "pix_fmt": v_st.get("pix_fmt"),
             "color_space": v_st.get("color_space"),
             "beat_interval_stdev_s": stdev_s,
+            **hold_aud,
         }
 
         # ---- GATE 4: Hostile 3.2 Mbps Meta Compression Survival (libvmaf + RapidOCR) ----

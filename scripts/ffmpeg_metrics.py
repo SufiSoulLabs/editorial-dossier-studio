@@ -95,3 +95,54 @@ def audit_cut_and_tail_frames(
         "cuts_zero_blank": len(failed_cuts) == 0,
         "failed_cuts": failed_cuts[:5],
     }
+
+
+def audit_max_static_hold(
+    vid_path: Path,
+    tmp_dir: Path,
+    *,
+    max_hold_s: float = 4.5,
+    sample_step_s: float = 0.5,
+    min_delta: float = 3.0,
+) -> dict[str, Any]:
+    """Measure longest static visual hold via 16x16 coarse stage layout (immune to paper boil & camera breathe).
+
+    Empirically calibrated on real masters: ep002 Champion = 4.5s (PASS), ep005 frozen closer = 9.0s (FAIL).
+    """
+    import numpy as np
+    from PIL import Image
+
+    out_dir = tmp_dir / "static_hold_frames"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    fps = 1.0 / max(0.1, sample_step_s)
+    # Pure Lane-2 stage body (y:420..1100 excludes Lane-1 chrome & Lane-3 captions); 16x16 area-avg suppresses boil/breathe
+    vf = f"fps={fps:.4f},crop=824:680:64:420,scale=16:16:flags=area"
+    subprocess.run(
+        ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(vid_path), "-vf", vf, str(out_dir / "f_%04d.png")],
+        check=True,
+    )
+    frames = sorted(out_dir.glob("f_*.png"))
+    if len(frames) < 2:
+        return {"max_static_hold_s": 0.0, "static_hold_ok": True, "worst_window_s": [0.0, 0.0], "samples_checked": len(frames)}
+
+    anchor = np.asarray(Image.open(frames[0]).convert("L"), dtype=np.float32)
+    anchor_idx = 0
+    max_run_s, worst_win = 0.0, [0.0, 0.0]
+    for idx, fp in enumerate(frames[1:], start=1):
+        arr = np.asarray(Image.open(fp).convert("L"), dtype=np.float32)
+        if float(np.mean(np.abs(arr - anchor))) < min_delta:
+            run_s = (idx - anchor_idx) * sample_step_s
+            if run_s > max_run_s:
+                max_run_s = run_s
+                worst_win = [round(anchor_idx * sample_step_s, 2), round(idx * sample_step_s, 2)]
+        else:
+            anchor = arr
+            anchor_idx = idx
+
+    return {
+        "max_static_hold_s": round(max_run_s, 2),
+        "static_hold_ok": bool(max_run_s <= max_hold_s),
+        "worst_window_s": worst_win,
+        "samples_checked": len(frames),
+    }
+

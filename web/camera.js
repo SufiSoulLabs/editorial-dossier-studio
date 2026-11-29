@@ -96,8 +96,15 @@
       ctx.translate(-cue.cx, -cue.cy);
     }
 
+    const activeIntercut = actors.find((a) => a.type === "kinetic_intercut" && motions[a.id]?.alpha > 0.05);
+    if (activeIntercut) {
+      GA().renderActor(ctx, activeIntercut, actorRects[activeIntercut.id], actorRects, motions[activeIntercut.id], frame, true, stage);
+      ctx.restore();
+      return { shakeAmp, shakeRel, rgbSplit };
+    }
+
     for (const a of actors) {
-      if (a.type !== "connector_arrow") {
+      if (a.type !== "connector_arrow" && a.type !== "kinetic_intercut") {
         GA().renderActor(ctx, a, actorRects[a.id], actorRects, motions[a.id], frame, isSlate, stage);
       }
     }
@@ -108,6 +115,16 @@
     }
     ctx.restore();
     return { shakeAmp, shakeRel, rgbSplit };
+  }
+
+  function _activeIntercutWorld(stage, frame) {
+    const actors = stage?.scene_graph?.actors || [];
+    for (const a of actors) {
+      if (a.type !== "kinetic_intercut") continue;
+      const m = GV().evalActorVerbs(a, stage, frame);
+      if (m && m.alpha > 0.05) return a.world_override || "slate";
+    }
+    return null;
   }
 
   function _drawTransitionOverlay(ctx, mode, prog) {
@@ -138,7 +155,8 @@
     const ms = (frame / (dir?.fps || 30)) * 1000.0;
     const inVacuum = Boolean(tw && ms >= tw.start_ms && ms <= tw.end_ms);
 
-    const world = stage.world || "daylight";
+    const intercutWorld = _activeIntercutWorld(stage, frame);
+    const world = intercutWorld || stage.world || "daylight";
     const isSlate = world === "slate";
     const [curWx, curWy] = _worldPos(stage, stIdx);
     const [prevWx, prevWy] = prevStage ? _worldPos(prevStage, stIdx - 1) : [curWx, curWy];
@@ -195,13 +213,22 @@
     }
 
     let overlayHtml = "";
-    if (inVacuum) {
+    const rawVac = sg.vacuum_label;
+    if (inVacuum && rawVac !== "") {
       const vacW = (180 + 120 * Math.abs(Math.sin(frame * 0.25))).toFixed(0);
-      const lbl = (sg.vacuum_label || "AUDITING TRUE COST").replace(/</g, "&lt;");
+      const lbl = (rawVac || "AUDITING TRUE COST").replace(/</g, "&lt;");
       overlayHtml = `<div class="hud-safe vacuum-bar" style="top:340px;"><div class="vac-lbl tabular">${lbl}</div><div class="vac-rule" style="width:${vacW}px;"></div></div>`;
     }
 
-    return { worldOverride: world, cam, overlayHtml };
+    // Sync folio header swap cleanly to the pan midpoint (tp >= 0.5) so headers never flash 8f early
+    const holdPrevChrome = Boolean(isContinuous && prevStage && tp < 0.5);
+    return {
+      worldOverride: holdPrevChrome ? (prevStage.world || world) : world,
+      cam,
+      overlayHtml,
+      chromeStage: holdPrevChrome ? prevStage : stage,
+      chromeStIdx: holdPrevChrome ? stIdx - 1 : stIdx,
+    };
   }
 
   function renderCover(ctx, dir) {

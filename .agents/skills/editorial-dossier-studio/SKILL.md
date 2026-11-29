@@ -1,6 +1,6 @@
 ---
 name: editorial-dossier-studio
-description: Standalone, $0/mo, commercial-clean faceless Tactile Swiss-Editorial 2.5D Motion Graphics studio (v5.3.1 Zero-Code Grammar of Motion + Composable Hybrid Gouache Props — Monocle x New Yorker x Vox x Bloomberg x Apple Editorial style). Official Champion visual benchmark: ep002_v5 (quiet New Yorker physical storytelling). Turns an immutable 1_script.json into a 1080x1920 30fps CFR BT.709 Reel/Short, Swiss Cover, and 6-slide Carousel with zero per-episode JS (~$0.025-$0.033/video on Modal free credits).
+description: Standalone, $0/mo, commercial-clean faceless Tactile Swiss-Editorial 2.5D Motion Graphics studio (v5.3.1 Zero-Code Grammar of Motion + Composable Hybrid Gouache Props — Monocle x New Yorker x Vox x Bloomberg x Apple Editorial style). Official Champion visual benchmark is ep002_v5 (quiet New Yorker physical storytelling). Turns an immutable 1_script.json into a 1080x1920 30fps CFR BT.709 Reel/Short, Swiss Cover, and 6-slide Carousel with zero per-episode JS (~$0.025-$0.033/video on Modal free credits).
 ---
 
 # `editorial-dossier-studio` — Tactile Swiss-Editorial 2.5D Motion Graphics Skill (`v5.3.1` Locked)

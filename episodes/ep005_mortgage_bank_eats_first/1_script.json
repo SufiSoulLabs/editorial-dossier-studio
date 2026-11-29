@@ -1,0 +1,436 @@
+{
+  "$schema": "reel-maker/script-v1.json",
+  "episode_id": "ep005_mortgage_bank_eats_first",
+  "pacing_version": "v5.3",
+  "title": "Why the Bank Eats First: The 30-Year Mortgage Illusion",
+  "target_duration_s": 46.5,
+  "art_seed": 5005,
+  "computed_values": {
+    "loan_usd": "$400,000",
+    "apr_pct": "7.0%",
+    "pmt_mo_usd": "$2,661/MO",
+    "mo1_int_pct": "88%",
+    "mo1_int_usd": "$2,333",
+    "mo1_prin_usd": "$328",
+    "yr7_paid_usd": "$223,542",
+    "yr7_bank_usd": "$188,131",
+    "yr7_bank_pct": "84%",
+    "yr7_owned_pct": "9%",
+    "yr7_prin_usd": "$35,410",
+    "cross_yr": "YEAR 20",
+    "tot_int_usd": "$558,036",
+    "save_1yr_usd": "$136,566",
+    "save_1yr_short": "$136.6K",
+    "yrs_saved_1yr": "6.2 YRS OFF",
+    "extra_pmt_lbl": "1 EXTRA"
+  },
+  "voice": {
+    "engine": "qwen3_custom",
+    "speaker": "ryan",
+    "base_persona": "Intimate, deadpan American editorial narrator. Close-mic studio authority, crisp consonants, unhurried dry wit, zero hype.",
+    "target_wpm": 152
+  },
+  "audio_mood": {
+    "key": "Dm",
+    "bpm": 68,
+    "arc": "daylight_investigative"
+  },
+  "loop_bridge": {
+    "enabled": true,
+    "full_sentence": "Which is why on a 30-year mortgage, the bank always eats first.",
+    "split_after_word": "mortgage"
+  },
+  "props": [
+    {
+      "key": "ceramic_house",
+      "subject": "simple minimalist miniature cream plaster American gabled house with a terracotta sloped roof, dark slate chimney, and small dark charcoal ink window panes",
+      "seed": 501
+    },
+    {
+      "key": "sand_hourglass",
+      "subject": "minimalist antique carved ochre wood and clear glass sand hourglass with dark charcoal ink outlines, holding warm terracotta sand gathered mostly inside the upper glass chamber and only a thin trickle in the bottom chamber",
+      "seed": 502
+    }
+  ],
+  "cover": {
+    "eyebrow": "EXHIBIT B // DOSSIER 005",
+    "headline": "Why the Bank Eats First",
+    "hero_stat": "{mo1_int_pct} INTEREST · MO 1",
+    "world": "daylight",
+    "scene_graph": {
+      "actors": [
+        {
+          "id": "cov_house",
+          "type": "gouache_prop",
+          "slot": "primary",
+          "prop_key": "ceramic_house",
+          "xray_split": 0.42,
+          "shadow": true,
+          "max_height": 380
+        },
+        {
+          "id": "cov_tag",
+          "type": "hanging_tag",
+          "slot": "badge_tr",
+          "title": "{mo1_int_pct} BANK",
+          "subtitle": "30-YR LOAN"
+        }
+      ]
+    }
+  },
+  "stages": [
+    {
+      "stage_id": "S1",
+      "world": "daylight",
+      "archetype": "grammar_scene",
+      "camera_transition": "cold_open",
+      "world_pos": [0, 0],
+      "eyebrow": "EXHIBIT B // 01 THE FRONT-LOAD",
+      "wit_label": "MONTH ONE: THE BANK EATS FIRST",
+      "payload": { "arc_label": "01 FIRST", "act_label": "01 FIRST" },
+      "scene_graph": {
+        "layout": "split_lr",
+        "horizon_y": 1120,
+        "actors": [
+          {
+            "id": "s1_house",
+            "type": "gouache_prop",
+            "slot": "left",
+            "prop_key": "ceramic_house",
+            "bob": true,
+            "shadow": true,
+            "max_height": 380,
+            "specimen_label": "SPECIMEN 05  //  30-YEAR MORTGAGE",
+            "verbs": { "verb": "drop_settle", "distance_px": 110, "dur_f": 16 }
+          },
+          {
+            "id": "s1_hdr",
+            "type": "stat_plate",
+            "slot": "header",
+            "framed": false,
+            "display_style": "editorial_masthead",
+            "headline_serif": "MORTGAGE",
+            "headline_size": 98,
+            "ribbon": "MONTH 1: {mo1_int_pct} GOES TO THE BANK",
+            "accent": "loss",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 14 }
+          },
+          {
+            "id": "s1_tag",
+            "type": "hanging_tag",
+            "slot": "right",
+            "title": "{mo1_int_pct} BANK",
+            "subtitle": "MONTH ONE",
+            "enter_beat": "B02",
+            "verbs": { "verb": "drop_settle", "distance_px": 130, "dur_f": 16 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B01",
+          "text": "The bank always eats first.",
+          "loop_role": "opening_tail",
+          "acting": "Intimate, deadpan landing; crisp downward inflection on 'first.'",
+          "emphasis_words": ["bank", "first"],
+          "hold_ms": 400,
+          "foley": "ink_stamp_soft",
+          "action": { "op": "stage_enter", "target": "s1_house" }
+        },
+        {
+          "beat_id": "B02",
+          "text": "You pay a mortgage thinking you're buying a house.",
+          "acting": "Calm, understated editorial setup.",
+          "emphasis_words": ["mortgage", "house"],
+          "hold_ms": 240,
+          "foley": "paper_tick",
+          "action": { "op": "drop_tag", "target": "s1_tag" }
+        },
+        {
+          "beat_id": "B03",
+          "text": "Month one on a $400,000 loan at 7% APR?",
+          "acting": "Measured clarity, slight lift on 'APR.'",
+          "emphasis_words": ["$400,000", "7%"],
+          "hold_ms": 220,
+          "foley": "mechanical_click",
+          "action": { "op": "focus_house", "target": "s1_house" },
+          "camera_cue": { "op": "zoom_in", "target": "s1_house", "scale": 1.1, "dur_f": 18 }
+        },
+        {
+          "beat_id": "B04",
+          "text": "88% of your check is pure interest.",
+          "acting": "Dry, surgical emphasis on '88%' and 'pure interest.'",
+          "emphasis_words": ["88%", "interest"],
+          "hold_ms": 460,
+          "foley": "heavy_ink_stamp",
+          "action": { "op": "pull_reveal", "target": "s1_tag" },
+          "camera_cue": { "op": "pull_back", "dur_f": 16 }
+        }
+      ]
+    },
+    {
+      "stage_id": "S2",
+      "world": "paper",
+      "archetype": "grammar_scene",
+      "camera_transition": "pan",
+      "world_pos": [1180, 0],
+      "eyebrow": "EXHIBIT B // 02 THE 7-YEAR ILLUSION",
+      "wit_label": "{yr7_paid_usd} PAID · {yr7_owned_pct} OWNED",
+      "payload": { "arc_label": "02 CURVE", "act_label": "02 CURVE" },
+      "scene_graph": {
+        "layout": "stack_tb",
+        "horizon_y": 1135,
+        "actors": [
+          {
+            "id": "s2_chart",
+            "type": "chart_plot",
+            "kind": "line",
+            "slot": "bottom",
+            "title": "MONTHLY SPLIT · YR 1 TO YR 30 ({loan_usd} @ {apr_pct})",
+            "accent": "brass",
+            "series": [
+              {
+                "accent": "loss",
+                "points": [2333, 2199, 2006, 1733, 1345, 795, 15],
+                "end_label": "INTEREST"
+              },
+              {
+                "accent": "gain",
+                "points": [328, 462, 655, 929, 1317, 1866, 2646],
+                "end_label": "PRINCIPAL"
+              }
+            ],
+            "verbs": { "verb": "draw_trace", "dur_f": 42 }
+          },
+          {
+            "id": "s2_quote",
+            "type": "pull_quote",
+            "slot": "top",
+            "framed": false,
+            "font_size": 62,
+            "eyebrow": "AFTER 7 YEARS  ·  {yr7_paid_usd} PAID",
+            "quote": "Seven years of checks clear just {yr7_owned_pct} of the house.",
+            "citation": "{yr7_bank_pct} WENT STRAIGHT TO INTEREST",
+            "accent": "loss",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 16 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B05",
+          "text": "Seven years in, you've paid over $223,000.",
+          "acting": "Journalistic clarity, calm authority.",
+          "emphasis_words": ["Seven", "$223,000"],
+          "hold_ms": 220,
+          "foley": "pencil_notch",
+          "action": { "op": "trace_curve", "target": "s2_chart" }
+        },
+        {
+          "beat_id": "B06",
+          "text": "Yet you've only cleared 9% of the loan.",
+          "acting": "Measured precision on '9%,' brief quiet beat afterward.",
+          "emphasis_words": ["only", "9%"],
+          "hold_ms": 580,
+          "foley": "detent_click",
+          "action": { "op": "zoom_gap", "target": "s2_chart" },
+          "camera_cue": { "op": "zoom_in", "target": "s2_chart", "scale": 1.12, "dur_f": 18 }
+        },
+        {
+          "beat_id": "B07",
+          "text": "The amortization schedule front-loads the bank's profit.",
+          "acting": "Cool, understated setup leaning into the Noir turn.",
+          "emphasis_words": ["front-loads", "profit"],
+          "hold_ms": 220,
+          "foley": "paper_flip_crisp",
+          "action": { "op": "pull_curve", "target": "s2_chart" },
+          "camera_cue": { "op": "pull_back", "dur_f": 14 }
+        }
+      ]
+    },
+    {
+      "stage_id": "S3",
+      "world": "slate",
+      "archetype": "grammar_scene",
+      "camera_transition": "crimson_slash",
+      "world_pos": [1180, 0],
+      "is_twist_stage": true,
+      "eyebrow": "EXHIBIT B // 03 THE 20-YEAR CROSSOVER",
+      "wit_label": "TWO DECADES BEFORE IT FLIPS",
+      "payload": { "arc_label": "03 YR 20", "act_label": "03 YR 20" },
+      "scene_graph": {
+        "layout": "solo_center",
+        "vacuum_label": "AUDITING THE 20-YEAR CROSSOVER",
+        "actors": [
+          {
+            "id": "s3_hourglass",
+            "type": "gouache_prop",
+            "slot": "primary",
+            "prop_key": "sand_hourglass",
+            "bob": true,
+            "shadow": false,
+            "max_height": 390,
+            "specimen_label": "SPECIMEN 02  //  {cross_yr} CROSSOVER",
+            "verbs": { "verb": "xray_laser_scan", "delay_f": 6, "dur_f": 38 }
+          },
+          {
+            "id": "s3_quote",
+            "type": "pull_quote",
+            "slot": "header",
+            "framed": true,
+            "font_size": 44,
+            "quote": "20 years before principal beats interest.",
+            "accent": "brass",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 14 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B08",
+          "text": "It tilts the hourglass against you from day one.",
+          "acting": "Quiet, intimate tightening.",
+          "emphasis_words": ["hourglass", "day"],
+          "hold_ms": 0,
+          "foley": "dossier_slide",
+          "action": { "op": "xray_hourglass", "target": "s3_hourglass" }
+        },
+        {
+          "beat_id": "B09",
+          "text": "20 years pass before principal beats interest.",
+          "pre_silence_ms": 260,
+          "acting": "Lower volume, quiet haunting clarity.",
+          "emphasis_words": ["20", "principal", "interest"],
+          "hold_ms": 880,
+          "foley": "sub_boom",
+          "action": { "op": "lock_crossover", "target": "s3_hourglass" },
+          "camera_cue": { "op": "zoom_in", "target": "s3_hourglass", "scale": 1.14, "dur_f": 22 }
+        },
+        {
+          "beat_id": "B10",
+          "text": "Move early, and you mostly rented.",
+          "acting": "Deadpan, resonant coda.",
+          "emphasis_words": ["early", "rented"],
+          "hold_ms": 260,
+          "foley": "paper_flip_soft",
+          "action": { "op": "pull_noir", "target": "s3_quote" },
+          "camera_cue": { "op": "pull_back", "dur_f": 16 }
+        }
+      ]
+    },
+    {
+      "stage_id": "S4",
+      "world": "daylight",
+      "archetype": "grammar_scene",
+      "camera_transition": "paper_pull",
+      "world_pos": [2360, 0],
+      "eyebrow": "EXHIBIT B // 04 THE QUIET SHIFT",
+      "wit_label": "ONE EXTRA PAYMENT BREAKS THE CURVE",
+      "payload": { "arc_label": "04 SHIFT", "act_label": "04 SHIFT" },
+      "scene_graph": {
+        "layout": "asymmetric_2_1",
+        "horizon_y": 1120,
+        "actors": [
+          {
+            "id": "s4_scale",
+            "type": "scale_rig",
+            "slot": "main",
+            "left_icon": "coin_stack",
+            "left_value": "{extra_pmt_lbl}",
+            "left_label": "PER YEAR",
+            "left_weight": 0.68,
+            "left_accent": "gain",
+            "right_icon": "cash_bundle",
+            "right_value": "{save_1yr_short}",
+            "right_label": "{yrs_saved_1yr}",
+            "right_weight": 1.18,
+            "right_accent": "gain",
+            "verbs": { "verb": "draw_trace", "dur_f": 24 }
+          },
+          {
+            "id": "s4_thesis",
+            "type": "pull_quote",
+            "slot": "aside",
+            "framed": false,
+            "left_rule": true,
+            "font_size": 46,
+            "eyebrow": "EXHIBIT B",
+            "quote": "One extra payment a year skips the bank.",
+            "citation": "{save_1yr_usd} SAVED",
+            "accent": "gain",
+            "enter_beat": "B13",
+            "verbs": {
+              "mode": "sequence",
+              "items": [
+                { "verb": "ink_wipe", "dir": "ltr", "dur_f": 14 },
+                { "verb": "draw_trace", "dur_f": 14 }
+              ]
+            }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B11",
+          "text": "One quiet shift breaks the curve.",
+          "acting": "Calm, understated editorial pivot.",
+          "emphasis_words": ["breaks", "curve"],
+          "hold_ms": 220,
+          "foley": "highlighter_swipe",
+          "action": { "op": "weigh_shift", "target": "s4_scale" }
+        },
+        {
+          "beat_id": "B12",
+          "text": "One extra payment a year skips the bank completely.",
+          "acting": "Deadpan matter-of-fact proof, zero advice tone.",
+          "emphasis_words": ["extra", "skips"],
+          "hold_ms": 400,
+          "foley": "box_thud",
+          "action": { "op": "tip_scale", "target": "s4_scale" },
+          "verbs": [{ "actor": "s4_scale", "verb": "draw_trace", "dur_f": 20 }]
+        },
+        {
+          "beat_id": "B13",
+          "text": "It cuts 6 years off the clock—and saves over $136,000.",
+          "acting": "Crisp, quiet conviction on '6 years' and '$136,000.'",
+          "emphasis_words": ["6", "$136,000"],
+          "hold_ms": 480,
+          "foley": "pen_underline",
+          "action": { "op": "reveal_thesis", "target": "s4_thesis" }
+        },
+        {
+          "beat_id": "B14",
+          "text": "Which is why on a 30-year mortgage...",
+          "loop_role": "closing_lead",
+          "acting": "Smooth editorial cadence leaning directly into the loop.",
+          "emphasis_words": ["30-year", "mortgage"],
+          "hold_ms": 0,
+          "foley": "paper_flip_soft",
+          "action": { "op": "hold_loop", "target": "s4_thesis" }
+        }
+      ]
+    }
+  ],
+  "carousel": {
+    "enabled": true,
+    "slides": [
+      { "kind": "cover", "ref": "cover", "num": "01 / 06" },
+      { "kind": "stage", "ref": "S1", "num": "02 / 06", "caption": "On a $400,000 mortgage at 7%, 88% of your first check is pure interest." },
+      { "kind": "stage", "ref": "S2", "num": "03 / 06", "caption": "After 7 years and $223,542 paid, only 9% of the loan is gone." },
+      { "kind": "stage", "ref": "S3", "num": "04 / 06", "caption": "Amortization waits 20 years before principal beats interest." },
+      { "kind": "stage", "ref": "S4", "num": "05 / 06", "caption": "One extra payment a year cuts 6.2 years and saves $136,566." },
+      {
+        "kind": "dossier_stamp",
+        "num": "06 / 06",
+        "eyebrow": "EXHIBIT B // MORTGAGE AUDIT",
+        "headline": "Why the Bank Eats First",
+        "bullets": [
+          "Month 1 on $400K @ 7%: $2,333 interest vs. $328 principal (88% bank).",
+          "Principal doesn't overtake interest until Month 242 (Year 20).",
+          "One extra payment a year toward principal cuts 6.2 years & saves $136,566."
+        ],
+        "footer": "EXHIBIT B · HIDDEN MONEY & CONSUMER MATH"
+      }
+    ]
+  }
+}

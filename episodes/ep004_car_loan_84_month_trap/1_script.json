@@ -447,5 +447,27 @@
         }
       ]
     }
-  ]
+  ],
+  "carousel": {
+    "enabled": true,
+    "slides": [
+      { "kind": "cover", "ref": "cover", "num": "01 / 06" },
+      { "kind": "stage", "ref": "S2", "num": "02 / 06", "caption": "Stretching 48 mo → 84 mo shrinks the payment, but adds $6,184 in interest." },
+      { "kind": "stage", "ref": "S3", "num": "03 / 06", "caption": "A $45,000 car at 8% for 84 months becomes a $58,916 bill." },
+      { "kind": "stage", "ref": "S4", "num": "04 / 06", "caption": "By Year 4, your car is worth $20K — while you still owe $22,382." },
+      { "kind": "stage", "ref": "S5", "num": "05 / 06", "caption": "The dealer sells the monthly payment so you ignore the total cost." },
+      {
+        "kind": "dossier_stamp",
+        "num": "06 / 06",
+        "eyebrow": "DOSSIER 004 // AUTO LOAN AUDIT",
+        "headline": "Negotiate Total Price, Never Monthly",
+        "bullets": [
+          "Cap auto loans at 48 months max — saves $6,184 vs. an 84-month note.",
+          "Never finance past a car's steep 4-year depreciation curve.",
+          "Lock the out-the-door total price before mentioning financing."
+        ],
+        "footer": "@DOLLARMECHANICS · SAVE BEFORE THE DEALERSHIP"
+      }
+    ]
+  }
 }

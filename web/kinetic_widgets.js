@@ -206,7 +206,47 @@
     return `<div class="hud-safe tm-clip"><div class="cap-frameless ${isSlate ? "slate" : "day"}" style="transform:translateY(${slideY.toFixed(1)}px);">${spans}</div></div>`;
   }
 
+  function renderCarouselCaption(slide, isSlate) {
+    const fg = isSlate ? "#F8F5EE" : "#161F30";
+    const sub = isSlate ? "#F2C56B" : "#C62828";
+    const rule = isSlate ? "rgba(242,197,107,0.32)" : "rgba(22,31,48,0.22)";
+    const cap = esc(slide.caption || "");
+    const num = esc(slide.num || "");
+    return `
+      <div style="width:100%;display:flex;flex-direction:column;gap:18px;padding-top:8px;">
+        <div style="font-family:var(--font-editorial);font-size:34px;font-weight:600;line-height:1.25;color:${fg};text-align:center;">${cap}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid ${rule};padding-top:14px;font-family:var(--font-mono);font-size:18px;font-weight:700;letter-spacing:0.14em;color:${sub};">
+          <span>@DOLLARMECHANICS</span><span>${num} &rarr;</span>
+        </div>
+      </div>`;
+  }
+
+  function renderDossierStamp(slide) {
+    const items = (slide.bullets || [])
+      .map(
+        (b, i) => `
+      <div style="display:flex;gap:22px;align-items:flex-start;padding:22px 0;border-top:1px solid rgba(242,197,107,0.24);">
+        <span style="font-family:var(--font-mono);font-size:26px;font-weight:700;color:#F2C56B;min-width:48px;">0${i + 1}</span>
+        <span style="font-family:var(--font-editorial);font-size:36px;line-height:1.28;color:#FAF7F0;">${esc(b)}</span>
+      </div>`
+      )
+      .join("");
+    return `
+      <div style="position:absolute;left:96px;right:96px;top:118px;bottom:96px;display:flex;flex-direction:column;justify-content:space-between;z-index:15;">
+        <div>
+          <div style="display:inline-block;padding:8px 18px;border:1px solid rgba(242,197,107,0.45);background:rgba(242,197,107,0.12);font-family:var(--font-mono);font-size:19px;font-weight:700;letter-spacing:0.16em;color:#F2C56B;">${esc(slide.eyebrow || "DOSSIER TAKEAWAY")}</div>
+          <div style="margin-top:26px;font-family:var(--font-display);font-size:102px;line-height:0.94;letter-spacing:-0.02em;color:#FAF7F0;">${esc(slide.headline || "")}</div>
+          <div style="width:180px;height:4px;background:#FF6B57;margin:30px 0 18px;"></div>
+          <div>${items}</div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid rgba(242,197,107,0.34);padding-top:18px;font-family:var(--font-mono);font-size:19px;font-weight:700;letter-spacing:0.14em;color:#F2C56B;">
+          <span>${esc(slide.footer || "@DOLLARMECHANICS")}</span><span>${esc(slide.num || "06 / 06")}</span>
+        </div>
+      </div>`;
+  }
+
   window.KineticWidgets = {
-    clamp01, easeOutCubic, esc, beatState, hasOp, animateNumber, renderMinimalChrome, renderCenteredCaptions,
+    clamp01, easeOutCubic, esc, beatState, hasOp, animateNumber,
+    renderMinimalChrome, renderCenteredCaptions, renderCarouselCaption, renderDossierStamp,
   };
 })();

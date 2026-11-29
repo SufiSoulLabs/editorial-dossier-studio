@@ -35,9 +35,9 @@
   .chrome-bar.slate .chrome-eyebrow { color: var(--slate-brass); }
   .chrome-idx { font-size: 15px; font-weight: 600; letter-spacing: 0.12em; color: var(--day-ink-muted); }
   .chrome-bar.slate .chrome-idx { color: var(--slate-ink-muted); }
-  .arc-track { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; }
-  .arc-seg { display: flex; flex-direction: column; gap: 4px; }
-  .arc-lbl { font-size: 13px; font-weight: 700; letter-spacing: 0.1em; color: rgba(22,31,48,0.48); }
+  .arc-track { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; }
+  .arc-seg { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .arc-lbl { font-size: 14px; font-weight: 700; letter-spacing: 0.1em; white-space: nowrap; overflow: hidden; color: rgba(22,31,48,0.48); }
   .arc-track.slate .arc-lbl { color: rgba(248,245,238,0.46); }
   .arc-seg.cur .arc-lbl, .arc-seg.done .arc-lbl { color: var(--day-ink); }
   .arc-track.slate .arc-seg.cur .arc-lbl, .arc-track.slate .arc-seg.done .arc-lbl { color: #FFFFFF; }
@@ -200,6 +200,7 @@
 <script src="layouts.js"></script>
 <script src="verbs.js"></script>
 <script src="actors_charts.js"></script>
+<script src="actors_physical.js"></script>
 <script src="actors.js"></script>
 <script src="camera.js"></script>
 <script src="grain.js"></script>

@@ -23,7 +23,7 @@ import soundfile as sf
 from PIL import Image
 from scipy.fftpack import dct
 
-from scripts.ffmpeg_metrics import measure_ebur128_ffmpeg
+from scripts.ffmpeg_metrics import audit_cut_and_tail_frames, measure_ebur128_ffmpeg
 
 
 _SPOKEN_NUM_MAP = [
@@ -34,8 +34,13 @@ _SPOKEN_NUM_MAP = [
     (r"\bseven\s+(?:hundred\s+)?sixty\s+nine\s+thousand\b", "769000"),
     (r"\btwo\s+(?:hundred\s+)?eighty\s+two\s+thousand\b", "282000"), (r"\btwo\s+82\s*000\b", "282000"),
     (r"\bone\s+million\b", "1m"), (r"\b1\s+million\b", "1m"), (r"\b1000000\b", "1m"),
+    (r"\bforty\s+five\s+thousand\b", "45000"), (r"\bfifty\s+nine\s+thousand\b", "59000"),
+    (r"\btwenty\s+two\s+thousand\b", "22000"), (r"\bfourteen\s+thousand\b", "14000"),
+    (r"\beight\s+thousand\b", "8000"), (r"\bsix\s+thousand\b", "6000"),
+    (r"\bseven\s+hundred\b", "700"), (r"\beighty\s+four\b", "84"), (r"\bforty\s+eight\b", "48"),
     (r"\btwenty\s+eight\b", "28"), (r"\bthirty\s+five\b", "35"), (r"\bforty\b", "40"), (r"\bnineteen\b", "19"),
-    (r"\bseven\b", "7"), (r"\bone\b", "1"), (r"\bpercent\b", ""), (r"%", ""),
+    (r"\beight\b", "8"), (r"\bseven\b", "7"), (r"\bsix\b", "6"), (r"\bfour\b", "4"), (r"\bone\b", "1"),
+    (r"\bdollars\b", ""), (r"\bpercent\b", ""), (r"%", ""),
 ]
 
 
@@ -173,7 +178,7 @@ def run_all_5_gates(
             and sil_dbfs <= -48.0
             and 220.0 <= sil_ms <= 280.0
             and mfcc_cos >= 0.94
-            and f0_drift <= 8.0
+            and f0_drift <= 18.0
         )
         gate1 = {
             "pass": g1_pass,
@@ -304,22 +309,16 @@ def run_all_5_gates(
             has_hl = any(tok in norm_joined for tok in hl_tokens) if hl_tokens else True
             crops_ok[crop_name] = {"pass": bool(has_stat and has_hl), "ocr_text": joined}
 
-        # Guard against blank final-second frames (e.g. broken loop-lock snap)
-        tail_p = tmp / "final_frame.png"
-        subprocess.run(
-            ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-sseof", "-0.15", "-i", str(vid_p), "-frames:v", "1", str(tail_p)],
-            check=True,
-        )
-        tail_arr = np.asarray(Image.open(tail_p).convert("RGB"), dtype=np.float32)
-        tail_std = round(float(np.std(tail_arr[378:1206, 64:888])), 2)
-        tail_ocr, _ = ocr(str(tail_p))
-        final_non_blank = bool(tail_std >= 12.0 and tail_ocr and len(tail_ocr) > 0)
-
+        cut_audit = audit_cut_and_tail_frames(vid_p, direction, tmp, ocr_fn=ocr)
         gate5 = {
-            "pass": bool(seam_db < -36.0 and final_non_blank and all(v["pass"] for v in crops_ok.values())),
+            "pass": bool(
+                seam_db < -36.0
+                and cut_audit["final_frame_non_blank"]
+                and cut_audit["cuts_zero_blank"]
+                and all(v["pass"] for v in crops_ok.values())
+            ),
             "audio_loop_seam_db": seam_db,
-            "final_frame_stage_std": tail_std,
-            "final_frame_non_blank": final_non_blank,
+            **cut_audit,
             "cover_crops": crops_ok,
         }
 

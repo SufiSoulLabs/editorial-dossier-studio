@@ -30,10 +30,30 @@
     [["seven", "sixty", "nine", "thousand"], "$769K"],
     [["two", "eighty-two", "thousand"], "$282K"],
     [["two", "eighty", "two", "thousand"], "$282K"],
+    [["fifty-nine", "thousand", "dollars"], "$59K"],
+    [["fifty", "nine", "thousand", "dollars"], "$59K"],
+    [["fourteen", "thousand", "dollars"], "$14K"],
+    [["six", "thousand", "dollars"], "$6K"],
+    [["forty-five", "thousand"], "$45K"],
+    [["forty", "five", "thousand"], "$45K"],
+    [["fifty-nine", "thousand"], "$59K"],
+    [["fifty", "nine", "thousand"], "$59K"],
+    [["twenty-two", "thousand"], "$22K"],
+    [["twenty", "two", "thousand"], "$22K"],
+    [["fourteen", "thousand"], "$14K"],
+    [["eight", "thousand"], "$8K"],
+    [["six", "thousand"], "$6K"],
+    [["seven", "hundred", "one"], "$701"],
+    [["seven", "hundred"], "$700"],
+    [["eighty-four", "months"], "84 mos"],
+    [["eighty-four", "month"], "84-mo"],
+    [["forty-eight", "months"], "48 mos"],
+    [["forty-eight", "month"], "48-mo"],
     [["one", "million"], "$1M"],
     [["seven", "percent"], "7%"],
+    [["eight", "percent"], "8%"],
   ];
-  const PCT_MAP = { forty: "40%", nineteen: "19%", ninety: "90%", one: "1%", "twenty-eight": "28%", sixty: "60%" };
+  const PCT_MAP = { forty: "40%", nineteen: "19%", ninety: "90%", one: "1%", "twenty-eight": "28%", sixty: "60%", eight: "8%" };
 
   function esc(str) {
     return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -100,17 +120,42 @@
   function renderMinimalChrome(stage, stIdx, totalStages, frameIdx, totalFrames, isSlate, stages) {
     const all = stages && stages.length ? stages : [stage];
     const labels = ["01 DECOY", "02 CREEP", "03 $1,420", "04 FIX"];
-    const segs = all
-      .map((s, i) => {
-        const done = i < stIdx;
-        const cur = i === stIdx;
-        const span = Math.max(1, (s.end_frame || 1) - (s.start_frame || 0));
-        const fill = done ? 100 : cur ? clamp01((frameIdx - (s.start_frame || 0)) / span) * 100 : 0;
-        const isTwist = Boolean(s.is_twist_stage || i === 2);
-        const lbl = s.payload?.arc_label || labels[i] || `0${i + 1}`;
+    // Group stages into <= 4 clean macro acts (zero unreadable ant-text on 5-6 stage episodes!)
+    const acts = [];
+    if (all.length <= 4) {
+      all.forEach((s, i) => acts.push({
+        lbl: s.payload?.act_label || s.payload?.arc_label || labels[i] || `0${i + 1}`,
+        start: s.start_frame || 0,
+        end: s.end_frame || 1,
+        isTwist: Boolean(s.is_twist_stage || i === 2),
+        indices: [i],
+      }));
+    } else {
+      all.forEach((s, i) => {
+        const lbl = s.payload?.act_label || (i === 0 ? "01 HOOK" : i === 1 ? "02 PROOF" : i < all.length - 1 ? "03 TRAP" : "04 RULE");
+        const prev = acts[acts.length - 1];
+        if (prev && prev.lbl === lbl) {
+          prev.end = Math.max(prev.end, s.end_frame || 1);
+          prev.isTwist = prev.isTwist || Boolean(s.is_twist_stage);
+          prev.indices.push(i);
+        } else if (acts.length < 4) {
+          acts.push({ lbl, start: s.start_frame || 0, end: s.end_frame || 1, isTwist: Boolean(s.is_twist_stage), indices: [i] });
+        } else {
+          prev.end = Math.max(prev.end, s.end_frame || 1);
+          prev.isTwist = prev.isTwist || Boolean(s.is_twist_stage);
+          prev.indices.push(i);
+        }
+      });
+    }
+    const segs = acts
+      .map((a) => {
+        const cur = a.indices.includes(stIdx);
+        const done = Math.max(...a.indices) < stIdx;
+        const span = Math.max(1, a.end - a.start);
+        const fill = done ? 100 : cur ? clamp01((frameIdx - a.start) / span) * 100 : 0;
         return `
-          <div class="arc-seg ${cur ? "cur" : done ? "done" : ""} ${isTwist ? "twist" : ""}">
-            <div class="arc-lbl tabular">${esc(lbl)}</div>
+          <div class="arc-seg ${cur ? "cur" : done ? "done" : ""} ${a.isTwist ? "twist" : ""}">
+            <div class="arc-lbl tabular">${esc(a.lbl)}</div>
             <div class="arc-bar"><div class="arc-fill" style="width:${fill.toFixed(1)}%;"></div></div>
           </div>`;
       })
@@ -120,7 +165,7 @@
         <span class="chrome-eyebrow tabular">${esc(stage.eyebrow)}</span>
         <span class="chrome-idx tabular">FOLIO 0${stIdx + 1} / 0${totalStages}</span>
       </div>
-      <div class="hud-safe arc-track ${isSlate ? "slate" : "day"}">${segs}</div>`;
+      <div class="hud-safe arc-track ${isSlate ? "slate" : "day"}" style="grid-template-columns:repeat(${acts.length},1fr);">${segs}</div>`;
   }
 
   function renderCenteredCaptions(bt, frameIdx, fps, isSlate) {

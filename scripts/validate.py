@@ -189,6 +189,16 @@ def validate_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HIST
         elif split_word.lower() not in full_sent.lower():
             errors.append(f"loop_bridge.split_after_word '{split_word}' not found in full_sentence")
 
+    ep_id = str(script.get("episode_id", ""))
+    ep_num_m = re.match(r"^ep(\d+)", ep_id, flags=re.IGNORECASE)
+    is_ep5_plus = bool(ep_num_m and int(ep_num_m.group(1)) >= 5)
+    if is_ep5_plus and all_beats:
+        b1_txt = str(all_beats[0].get("text", "")).strip()
+        if re.match(r"^(so|and|but|or|well)\b", b1_txt, flags=re.IGNORECASE):
+            errors.append(
+                f"B01: weak conjunction opener '{b1_txt}' banned for ep005+; lead with a strong concrete hook"
+            )
+
     errors.extend(validate_scene_graph(script, history_path=history_path))
 
     if errors:

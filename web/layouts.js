@@ -26,7 +26,8 @@
     const slots = {};
 
     if (used.has("header")) {
-      const hh = 136;
+      const hasMasthead = (actors || []).some((a) => a.slot === "header" && a.display_style === "editorial_masthead");
+      const hh = hasMasthead ? 172 : 144;
       slots.header = clampRect({ x: innerX, y: topY, w: innerW, h: hh });
       topY += hh + GAP;
     }

@@ -19,10 +19,29 @@
     return [idx * 1180, 0];
   }
 
+  function _evalLane2CameraCue(stage, actorRects, frame) {
+    const A = AE(), safe = GL().SAFE;
+    let curScale = 1.0, curCx = safe.x + safe.w / 2, curCy = safe.y + safe.h / 2;
+    for (const bt of (stage.beats || [])) {
+      const cue = bt.camera_cue;
+      if (!cue || frame < bt.start_frame) continue;
+      const dur = Math.max(6, Number(cue.dur_f || 16));
+      const p = A.aeEase(A.clamp01((frame - bt.start_frame) / dur));
+      const targetRect = cue.target && actorRects[cue.target] ? actorRects[cue.target] : null;
+      const goalScale = cue.op === "pull_back" ? 1.0 : Math.min(1.18, Math.max(1.0, Number(cue.scale || 1.16)));
+      const goalCx = cue.op === "pull_back" ? safe.x + safe.w / 2 : (targetRect ? targetRect.cx : safe.x + safe.w / 2);
+      const goalCy = cue.op === "pull_back" ? safe.y + safe.h / 2 : (targetRect ? targetRect.cy + Number(cue.offset_y || 0) : safe.y + safe.h / 2);
+      curScale = A.lerp(curScale, goalScale, p);
+      curCx = A.lerp(curCx, goalCx, p);
+      curCy = A.lerp(curCy, goalCy, p);
+    }
+    return { scale: curScale, cx: curCx, cy: curCy };
+  }
+
   function _renderSceneGraphActors(ctx, stage, frame, isSlate) {
     const sg = stage.scene_graph;
     if (!sg) return { shakeAmp: 0, shakeRel: 99, rgbSplit: 0 };
-    const A = AE();
+    const A = AE(), safe = GL().SAFE;
     const actors = sg.actors || [];
     const layoutName = sg.layout || "solo_center";
     const slots = GL().solveLayout(layoutName, actors);
@@ -30,7 +49,7 @@
     const motions = {};
     let shakeAmp = 0, shakeRel = 99, rgbSplit = 0;
 
-    // Auto-glide lone left/main actor from dead-center to left column when right/aside arrives (zero 7s blank right halves!)
+    // Auto-glide lone left/main actor from dead-center to left column when right/aside arrives
     const beats = stage.beats || [];
     const companionSlot = layoutName === "split_lr" ? "right" : layoutName === "asymmetric_2_1" ? "aside" : null;
     const primarySlot = layoutName === "split_lr" ? "left" : layoutName === "asymmetric_2_1" ? "main" : null;
@@ -47,7 +66,7 @@
       if (a.type !== "connector_arrow") {
         let r = slots[a.slot || "primary"] || slots.primary;
         if (primarySlot && a.slot === primarySlot && glideP < 0.999) {
-          const centerX = Math.round(GL().SAFE.x + (GL().SAFE.w - r.w) / 2);
+          const centerX = Math.round(safe.x + (safe.w - r.w) / 2);
           const x = Math.round(A.lerp(centerX, r.x, glideP));
           r = Object.assign({}, r, { x, cx: Math.round(x + r.w / 2) });
         }
@@ -55,14 +74,23 @@
       }
       const m = GV().evalActorVerbs(a, stage, frame);
       motions[a.id] = m;
-      if (m.shakeAmp > shakeAmp) {
-        shakeAmp = m.shakeAmp;
-        shakeRel = m.shakeRel;
-      }
+      if (m.shakeAmp > shakeAmp) { shakeAmp = m.shakeAmp; shakeRel = m.shakeRel; }
       if (m.rgbSplit > rgbSplit) rgbSplit = m.rgbSplit;
     }
 
-    // Draw primary actors first, then dynamic connector_arrows on top
+    // Lane-2 strictly clipped documentary camera_cue zoom (Lane 1 masthead + Lane 3 captions stay rock-steady!)
+    const cue = _evalLane2CameraCue(stage, actorRects, frame);
+    const zoomed = cue.scale > 1.002;
+    ctx.save();
+    if (zoomed) {
+      ctx.beginPath();
+      ctx.rect(safe.x, safe.y - 6, safe.w, safe.h + 12);
+      ctx.clip();
+      ctx.translate(cue.cx, cue.cy);
+      ctx.scale(cue.scale, cue.scale);
+      ctx.translate(-cue.cx, -cue.cy);
+    }
+
     for (const a of actors) {
       if (a.type !== "connector_arrow") {
         GA().renderActor(ctx, a, actorRects[a.id], actorRects, motions[a.id], frame, isSlate, stage);
@@ -73,6 +101,7 @@
         GA().renderActor(ctx, a, null, actorRects, motions[a.id], frame, isSlate, stage);
       }
     }
+    ctx.restore();
     return { shakeAmp, shakeRel, rgbSplit };
   }
 
@@ -83,11 +112,8 @@
       A.drawDiagonalWipe(ctx, prog, "#C62828", "#F2C56B");
     } else if (mode === "paper_pull") {
       A.drawDiagonalWipe(ctx, prog, "#EFE9DC", "#C62828");
-    } else if (mode === "hard_ink_cut" && prog < 0.35) {
-      ctx.save();
-      ctx.fillStyle = `rgba(14,22,36,${(1 - prog / 0.35).toFixed(2)})`;
-      ctx.fillRect(0, 0, 1080, 1920);
-      ctx.restore();
+    } else if (mode === "hard_ink_cut") {
+      A.drawDiagonalWipe(ctx, prog, "#141F33", "#F2C56B");
     }
   }
 
@@ -96,12 +122,13 @@
     const stages = dir?.stages || [];
     const stIdx = Math.max(0, stages.findIndex((s) => s.stage_id === stage.stage_id));
     const prevStage = stIdx > 0 ? stages[stIdx - 1] : null;
+    const nextStage = stIdx + 1 < stages.length ? stages[stIdx + 1] : null;
     const stRel = Math.max(0, frame - (stage.start_frame || 0));
     const stDur = Math.max(1, (stage.end_frame || 1) - (stage.start_frame || 0));
     const sg = stage.scene_graph || {};
     const transMode = stage.camera_transition || sg.camera_transition || (stIdx === 0 ? "cold_open" : "paper_pull");
+    const nextMode = nextStage ? (nextStage.camera_transition || nextStage.scene_graph?.camera_transition || "paper_pull") : null;
 
-    // Detect active twist-silence vacuum
     const tw = dir?.twist_silence_window_ms;
     const ms = (frame / (dir?.fps || 30)) * 1000.0;
     const inVacuum = Boolean(tw && ms >= tw.start_ms && ms <= tw.end_ms);
@@ -111,27 +138,21 @@
     const [curWx, curWy] = _worldPos(stage, stIdx);
     const [prevWx, prevWy] = prevStage ? _worldPos(prevStage, stIdx - 1) : [curWx, curWy];
 
-    // Continuous drafting desk pan / dolly / zoom_detail interpolation
-    const transFrames = CONTINUOUS_MODES.has(transMode) ? 18 : 10;
+    const transFrames = CONTINUOUS_MODES.has(transMode) ? 18 : 7;
     const isContinuous = Boolean(prevStage && prevStage.scene_graph && CONTINUOUS_MODES.has(transMode) && stRel < transFrames);
     const tp = isContinuous ? A.aeEase(A.clamp01(stRel / transFrames)) : 1;
 
     const camWorldX = isContinuous ? A.lerp(prevWx, curWx, tp) : curWx;
     const camWorldY = isContinuous ? A.lerp(prevWy, curWy, tp) : curWy;
     const baseZoom = transMode === "dolly"
-      ? A.lerp(0.94, 1.02, A.easeOutExpo(stRel / Math.max(24, stDur)))
+      ? A.lerp(0.95, 1.02, A.easeOutExpo(stRel / Math.max(24, stDur)))
       : transMode === "zoom_detail"
-      ? A.lerp(0.92, 1.05, A.easeOutExpo(stRel / 22))
-      : 1.0 + 0.025 * A.clamp01(stRel / Math.max(30, stDur));
+      ? A.lerp(0.93, 1.05, A.easeOutExpo(stRel / 22))
+      : 1.0 + 0.024 * A.clamp01(stRel / Math.max(30, stDur));
 
-    const cam = A.computeCamera(frame, {
-      x: 0,
-      y: 0,
-      zoom: baseZoom,
-    });
+    const cam = A.computeCamera(frame, { x: 0, y: 0, zoom: baseZoom });
     const bgCam = Object.assign({}, cam, { x: -(camWorldX % 1080) * 0.25, y: -(camWorldY % 1920) * 0.25 });
 
-    // 1. Draw continuous background world (Daylight/Paper drafting table OR Luminous Prussian-Slate Noir)
     if (isSlate) {
       A.drawSlateStudio(ctx, frame, bgCam, inVacuum ? 1 : 0);
     } else {
@@ -139,7 +160,7 @@
       if (sg.horizon_y) A.drawStudioHorizon(ctx, sg.horizon_y, bgCam, world);
     }
 
-    // 2. Render outgoing + incoming stages in shared world coordinates during continuous desk moves
+    // Outgoing actors ALWAYS stay clamped alive >= cut (never erased into a blank frame during silence vacuum!)
     ctx.save();
     A.applyCam(ctx, cam, 1.0);
     if (isContinuous && prevStage) {
@@ -152,20 +173,22 @@
     }
     ctx.save();
     ctx.translate(curWx - camWorldX, curWy - camWorldY);
-    if (!inVacuum) {
-      if (isContinuous) window.__AUDIT_SKIP_CANVAS_TEXT__ = true;
-      _renderSceneGraphActors(ctx, stage, frame, isSlate);
-      window.__AUDIT_SKIP_CANVAS_TEXT__ = false;
-    }
+    if (isContinuous) window.__AUDIT_SKIP_CANVAS_TEXT__ = true;
+    if (inVacuum) ctx.globalAlpha *= 0.88;
+    _renderSceneGraphActors(ctx, stage, frame, isSlate);
+    window.__AUDIT_SKIP_CANVAS_TEXT__ = false;
     ctx.restore();
     ctx.restore();
 
-    // 3. Crisp polarity transition wipe (crimson_slash / paper_pull / hard_ink_cut)
-    if (!CONTINUOUS_MODES.has(transMode) && stIdx > 0 && stRel < transFrames) {
-      _drawTransitionOverlay(ctx, transMode, stRel / transFrames);
+    // Atomic cut-straddling wipes across [cut - 5f, cut + 7f] (12f total, peak opacity covers exact cut frame)
+    if (nextStage && nextMode && !CONTINUOUS_MODES.has(nextMode)) {
+      const preLead = frame - ((nextStage.start_frame || 0) - 5);
+      if (preLead > 0 && preLead <= 5) _drawTransitionOverlay(ctx, nextMode, preLead / 12);
+    }
+    if (!CONTINUOUS_MODES.has(transMode) && stIdx > 0 && stRel < 7) {
+      _drawTransitionOverlay(ctx, transMode, (stRel + 5) / 12);
     }
 
-    // 4. Optional twist vacuum tension bar (when silence drop occurs inside a grammar stage)
     let overlayHtml = "";
     if (inVacuum) {
       const vacW = (180 + 120 * Math.abs(Math.sin(frame * 0.25))).toFixed(0);

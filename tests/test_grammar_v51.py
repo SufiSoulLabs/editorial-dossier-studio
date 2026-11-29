@@ -119,3 +119,69 @@ def test_all_5_js_layouts_mathematically_bounded_in_safe_zone() -> None:
     """
     out = subprocess.check_output(["node", "-e", node_script], cwd=ROOT, text=True)
     assert "ALL_5_LAYOUTS_AND_VERBS_OK" in out
+
+
+def test_v53_ep004_physical_actors_camera_cue_and_pacing_guard() -> None:
+    from scripts.direct import compile_direction
+    from scripts.foley_timeline import build_foley_events
+    from scripts.validate import validate_script
+
+    ep4_path = ROOT / "episodes/ep004_car_loan_84_month_trap/1_script.json"
+    ep4 = json.loads(ep4_path.read_text(encoding="utf-8"))
+    assert "quietly" not in ep4_path.read_text(encoding="utf-8").lower()
+    summary = validate_script(ep4)
+    assert summary["status"] == "PASS"
+    assert ep4["stages"][0]["world"] == "daylight"
+    assert len(ep4["stages"]) == 6
+
+    # Reject static visual holds > 10.5s
+    too_long = copy.deepcopy(ep4)
+    too_long["stages"][1]["beats"][0]["hold_ms"] = 9500
+    with pytest.raises(ValueError, match="exceeds 10.5s limit"):
+        validate_script(too_long)
+
+    # Reject unsafe Lane-2 zoom > 1.20
+    bad_zoom = copy.deepcopy(ep4)
+    bad_zoom["stages"][2]["beats"][0]["camera_cue"]["scale"] = 1.45
+    with pytest.raises(ValueError, match="exceeds 1.20 safe Lane-2 limit"):
+        validate_script(bad_zoom)
+
+    # Verify camera_cue forwarding + ink_annotate -> pen_underline Foley + JS verb state
+    words = []
+    t = 50.0
+    for st in ep4["stages"]:
+        for b in st["beats"]:
+            words.append({"beat_id": b["beat_id"], "start_ms": t, "onset_ms": t, "end_ms": t + 2100.0})
+            t += 2600.0
+    words_doc = {"duration_ms": t + 500.0, "words": words}
+    safe = json.loads((ROOT / "references/safe_zones_2026.json").read_text(encoding="utf-8"))
+    direction = compile_direction(ep4, words_doc, safe)
+    assert direction["stages"][2]["beats"][0]["camera_cue"]["op"] == "zoom_in"
+    dumped = json.dumps(direction["stages"])
+    assert "$13,916" in dumped and "$58,916" in dumped
+    foley_names = {e["foley"] for e in build_foley_events(ep4, words_doc)}
+    assert "pen_underline" in foley_names
+
+    node_out = subprocess.check_output(
+        [
+            "node",
+            "-e",
+            "const V=require('./web/verbs.js');const s=V.defaultState();"
+            "V.evalVerbNode(s,{verb:'ink_annotate',style:'circle',dur_f:10},10);"
+            "V.evalVerbNode(s,{verb:'ink_annotate',style:'strikethrough',dur_f:10},10);"
+            "if(s.annotations.length!==2||s.annotations[0].prog<0.99)throw new Error('ink_annotate failed');"
+            "console.log('V53_INK_ANNOTATE_OK');",
+        ],
+        cwd=ROOT,
+        text=True,
+    )
+    assert "V53_INK_ANNOTATE_OK" in node_out
+
+    # ep005+ weak conjunction opener guard (while ep001..ep004 remain regression-clean)
+    ep5_weak = copy.deepcopy(ep4)
+    ep5_weak["episode_id"] = "ep005_credit_card_apr"
+    ep5_weak["stages"][0]["beats"][0]["text"] = "So check the hidden rate."
+    with pytest.raises(ValueError, match="weak conjunction opener"):
+        validate_script(ep5_weak)
+
+

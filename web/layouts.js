@@ -77,6 +77,7 @@
       slots.center = slots.primary;
     }
 
+    slots.full = clampRect({ x: innerX, y: topY, w: innerW, h: bodyH });
     return slots;
   }
 

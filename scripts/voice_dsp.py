@@ -1,12 +1,98 @@
 #!/usr/bin/env python3
-"""Pure SciPy/NumPy Broadcast Voice Clarity Strip & Act-2 Clockwork Escalation Pulse (<= 85 lines).
+"""Pure SciPy/NumPy Broadcast Voice Clarity Strip, Act-2 Pulse & Multi-Arc Score Presets (<= 160 lines).
 
 Neutral DSP helper (zero cross-imports from any fenced stage module, zero GPL deps).
 """
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 from scipy.signal import butter, filtfilt, iirpeak
+
+# Realistic semitone shifts around native Dm samples (<= 3 semitones preserves sample realism)
+KEY_SEMITONE_SHIFT: dict[str, int] = {
+    "cm": -2,
+    "c#m": -1,
+    "dbm": -1,
+    "dm": 0,
+    "ebm": 1,
+    "d#m": 1,
+    "em": 2,
+    "fm": 3,
+}
+
+# Distinct harmonic & timbral score arcs built exclusively from our CC0 VSCO-2-CE upright piano & contrabass
+SCORE_ARCS: dict[str, dict[str, Any]] = {
+    "noir_investigative": {
+        "open_chord": ((50, 0.24), (57, 0.20), (64, 0.16), (65, 0.15)),
+        "resolve_chord": ((50, 0.26), (57, 0.22), (62, 0.19), (65, 0.16)),
+        "motif": [62, 65, 64, 57, 58, 62, 60, 57],
+        "bass_seq": [38, 36, 33, 38],
+        "reprise": [62, 65, 57, 64],
+        "coda_chords": ((57, 64, 69), (57, 62, 65)),
+        "pickup_midi": 57,
+        "felt_cutoff_hz": 2200.0,
+        "reverb_wet": 0.22,
+        "piano_stride": 1,
+        "bass_stride": 2,
+        "pulse_gain": 1.0,
+    },
+    "daylight_investigative": {
+        "open_chord": ((53, 0.22), (57, 0.19), (60, 0.17), (64, 0.14)),
+        "resolve_chord": ((50, 0.24), (57, 0.20), (65, 0.18), (69, 0.14)),
+        "motif": [65, 69, 64, 60, 62, 65, 60, 57],
+        "bass_seq": [38, 41, 36, 40],
+        "reprise": [65, 64, 60, 62],
+        "coda_chords": ((60, 65, 69), (57, 64, 69)),
+        "pickup_midi": 60,
+        "felt_cutoff_hz": 2950.0,
+        "reverb_wet": 0.14,
+        "piano_stride": 1,
+        "bass_stride": 2,
+        "pulse_gain": 0.85,
+    },
+    "ledger_tension": {
+        "open_chord": ((50, 0.25), (57, 0.21), (62, 0.17), (63, 0.14)),
+        "resolve_chord": ((50, 0.27), (57, 0.23), (62, 0.18), (65, 0.15)),
+        "motif": [62, 63, 62, 57, 65, 64, 62, 58],
+        "bass_seq": [38, 38, 34, 33],
+        "reprise": [62, 63, 57, 62],
+        "coda_chords": ((57, 62, 65), (58, 62, 69)),
+        "pickup_midi": 58,
+        "felt_cutoff_hz": 2450.0,
+        "reverb_wet": 0.18,
+        "piano_stride": 1,
+        "bass_stride": 2,
+        "pulse_gain": 1.25,
+    },
+    "quiet_elegy": {
+        "open_chord": ((50, 0.22), (57, 0.19), (64, 0.16)),
+        "resolve_chord": ((50, 0.24), (57, 0.20), (62, 0.17), (69, 0.13)),
+        "motif": [57, 64, 62, 53, 57, 65, 62, 50],
+        "bass_seq": [38, 33, 34, 33],
+        "reprise": [57, 64, 62, 57],
+        "coda_chords": ((57, 64, 69), (57, 62, 69)),
+        "pickup_midi": 57,
+        "felt_cutoff_hz": 1850.0,
+        "reverb_wet": 0.30,
+        "piano_stride": 2,
+        "bass_stride": 4,
+        "pulse_gain": 0.45,
+    },
+}
+
+
+def get_score_arc_profile(arc: str = "noir_investigative", key: str = "Dm") -> dict[str, Any]:
+    """Return resolved harmonic + timbral score profile with semitone transposition shift."""
+    norm_arc = str(arc or "noir_investigative").strip().lower()
+    base = SCORE_ARCS.get(norm_arc, SCORE_ARCS["noir_investigative"])
+    shift = KEY_SEMITONE_SHIFT.get(str(key or "Dm").strip().lower(), 0)
+    out = dict(base)
+    out["arc"] = norm_arc if norm_arc in SCORE_ARCS else "noir_investigative"
+    out["key"] = str(key or "Dm").strip() or "Dm"
+    out["semitone_shift"] = shift
+    return out
 
 
 def apply_broadcast_voice_strip(vo_stereo: np.ndarray, sr: int = 48000) -> np.ndarray:
@@ -41,11 +127,12 @@ def synthesize_act2_pulse(
     twist_start_s: float,
     bpm: float = 68.0,
     sr: int = 48000,
+    gain_scale: float = 1.0,
 ) -> np.ndarray:
     """Subtle muted woodblock/clockwork 8th-note momentum pulse strictly across Act 2."""
     bus = np.zeros((total_samples, 2), dtype=np.float32)
     stop_s = max(act2_start_s, twist_start_s - 0.14)
-    if stop_s <= act2_start_s + 0.5:
+    if stop_s <= act2_start_s + 0.5 or gain_scale <= 0.01:
         return bus
 
     # Crisp damped wooden clockwork tick (~32 ms)
@@ -61,7 +148,7 @@ def synthesize_act2_pulse(
     while t < stop_s:
         prog = (t - act2_start_s) / span
         # Gradually swells as tension approaches the 260ms twist silence
-        amp = (0.045 + 0.055 * (prog ** 1.3)) * (1.0 if idx % 2 == 0 else 0.55)
+        amp = (0.045 + 0.055 * (prog**1.3)) * (1.0 if idx % 2 == 0 else 0.55) * float(gain_scale)
         tick = tick_hi if idx % 2 == 0 else tick_lo
         pan_l = 0.85 if idx % 2 == 0 else 0.55
         pan_r = 0.55 if idx % 2 == 0 else 0.85
@@ -73,3 +160,70 @@ def synthesize_act2_pulse(
         t += step_s
         idx += 1
     return bus
+
+
+def pitch_shift_resample(stereo: np.ndarray, semitones: float) -> np.ndarray:
+    """Clean fractional-ratio resample pitch shift (<= 3 semitones preserves realism)."""
+    if abs(semitones) < 1e-3:
+        return stereo
+    ratio = 2.0 ** (semitones / 12.0)
+    n_out = max(16, int(round(len(stereo) / ratio)))
+    x_old = np.linspace(0.0, 1.0, len(stereo), endpoint=False)
+    x_new = np.linspace(0.0, 1.0, n_out, endpoint=False)
+    out = np.empty((n_out, 2), dtype=np.float32)
+    for ch in range(2):
+        out[:, ch] = np.interp(x_new, x_old, stereo[:, ch])
+    return out
+
+
+def apply_felt_voicing(stereo: np.ndarray, cutoff_hz: float = 2200.0, sr: int = 48000) -> np.ndarray:
+    """Warm felt-damper low-pass filter + subtle sub-65Hz clean-up."""
+    nyq = 0.5 * sr
+    b_lp, a_lp = butter(3, cutoff_hz / nyq, btype="low")
+    b_hp, a_hp = butter(2, 65.0 / nyq, btype="high")
+    out = np.empty_like(stereo)
+    for ch in range(2):
+        sig = filtfilt(b_lp, a_lp, stereo[:, ch].astype(np.float64))
+        out[:, ch] = filtfilt(b_hp, a_hp, sig).astype(np.float32)
+    return out
+
+
+def apply_vocal_pocket_eq(stereo: np.ndarray, vo_mono: np.ndarray, sr: int = 48000) -> np.ndarray:
+    """Dynamic -4 dB vocal-pocket dip (~1.8 kHz presence band) + gentle ducking under VO."""
+    b_pk, a_pk = iirpeak(1800.0 / (0.5 * sr), Q=1.1)
+    win = int(sr * 0.04)
+    vo_sq = vo_mono.astype(np.float64) ** 2
+    rms = np.sqrt(np.convolve(vo_sq, np.ones(win, dtype=np.float64) / win, mode="same") + 1e-12)
+    act = np.clip((rms - 0.012) / 0.06, 0.0, 1.0).astype(np.float32)
+
+    out = np.empty_like(stereo)
+    pocket_att = 1.0 - (1.0 - 10.0 ** (-4.0 / 20.0)) * act
+    broad_duck = 1.0 - 0.28 * act
+    for ch in range(2):
+        band = filtfilt(b_pk, a_pk, stereo[:, ch].astype(np.float64)).astype(np.float32)
+        out[:, ch] = (stereo[:, ch] * broad_duck) - band * (1.0 - pocket_att) * 0.55
+    return out
+
+
+def resolve_coda_start_s(
+    script: dict[str, Any], words_doc: dict[str, Any], twist_end_s: float, dur_s: float
+) -> float:
+    """Start Act-3 coda bass drop-out on the penultimate spoken beat of the closing stage (or final 22%)."""
+    stages = script.get("stages") or []
+    beat_start: dict[str, float] = {}
+    for w in words_doc.get("words") or []:
+        bid = w.get("beat_id")
+        if bid and bid not in beat_start:
+            beat_start[bid] = float(w.get("onset_ms", w.get("start_ms", 0.0))) / 1000.0
+    if stages:
+        last_beats = [b["beat_id"] for b in (stages[-1].get("beats") or []) if b.get("beat_id") in beat_start]
+        if len(last_beats) >= 2:
+            cand = beat_start[last_beats[-2]]
+            if twist_end_s + 1.4 <= cand <= dur_s - 1.2:
+                return cand
+        elif last_beats:
+            cand = beat_start[last_beats[0]]
+            if twist_end_s + 1.4 <= cand <= dur_s - 1.2:
+                return cand
+    return max(twist_end_s + 1.8, dur_s * 0.78)
+

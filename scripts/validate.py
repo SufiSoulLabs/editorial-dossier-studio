@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from scripts.scene_grammar import DEFAULT_HISTORY_PATH, validate_scene_graph
+from scripts.scene_grammar import DEFAULT_HISTORY_PATH, interpolate_computed_values, validate_scene_graph
 
 ALLOWED_WORLDS = {"daylight", "paper", "slate"}
 ALLOWED_ARCHETYPES = {
@@ -33,6 +33,96 @@ BANNED_CTA_PATTERNS = [
     r"\bhit\s+the\s+like\b",
     r"\bshare\s+this\s+reel\b",
 ]
+_NUM_PUNCH_RE = re.compile(r"\$[0-9][0-9,\.]*[kKmMbB]?|[0-9]+(?:\.[0-9]+)?%")
+_STOP_WORDS = {
+    "that", "this", "with", "from", "into", "your", "have", "been", "they", "them",
+    "then", "than", "just", "only", "more", "most", "over", "each", "when", "what",
+    "will", "were", "does", "dont", "cant", "youre", "youve", "every", "which",
+}
+
+
+def _norm_num(tok: str) -> str:
+    return tok.lower().replace(",", "").strip()
+
+
+def _content_words(text: str) -> set[str]:
+    toks = re.findall(r"[a-z0-9]+", text.lower())
+    return {t for t in toks if (len(t) >= 4 or t.isdigit()) and t not in _STOP_WORDS}
+
+
+def _validate_anti_spoiler(script: dict[str, Any]) -> list[str]:
+    """Block Frame-0 numeric punchline spoilers in headers/ribbons and repeated-text pre_silence_ms twists."""
+    errors: list[str] = []
+    computed = script.get("computed_values") or {}
+
+    for st in script.get("stages") or []:
+        sid = str(st.get("stage_id", "?"))
+        beats = st.get("beats") or []
+        sg = st.get("scene_graph") or {}
+        actors = sg.get("actors") or []
+        if not beats or not actors:
+            continue
+        b0_id = str(beats[0].get("beat_id", ""))
+        b_idx_map = {str(b.get("beat_id", "")): i for i, b in enumerate(beats)}
+
+        # 1. Frame-0 numeric punchline spoiler check (header/ribbon/quote leaking Beat 1+ stats at Beat 0)
+        b0_nums = {_norm_num(m.group(0)) for m in _NUM_PUNCH_RE.finditer(str(beats[0].get("text", "")))}
+        later_nums = {
+            _norm_num(m.group(0))
+            for b in beats[1:]
+            for m in _NUM_PUNCH_RE.finditer(str(b.get("text", "")))
+        } - b0_nums
+        if later_nums:
+            for a in actors:
+                aid = str(a.get("id", "?"))
+                ent = str(a.get("enter_beat") or b0_id)
+                if ent != b0_id:
+                    continue
+                is_hdr_or_quote = a.get("slot") in ("header", "top") or a.get("type") in ("pull_quote", "stat_plate")
+                if not is_hdr_or_quote:
+                    continue
+                f0_fields = ["quote", "headline_serif", "eyebrow", "citation", "sublabel"]
+                if not a.get("ribbon_enter_beat") or str(a.get("ribbon_enter_beat")) == b0_id:
+                    f0_fields.append("ribbon")
+                for fk in f0_fields:
+                    val = a.get(fk)
+                    if not isinstance(val, str) or not val.strip():
+                        continue
+                    resolved = str(interpolate_computed_values(val, computed))
+                    for m in _NUM_PUNCH_RE.finditer(resolved):
+                        tok = _norm_num(m.group(0))
+                        if tok in later_nums:
+                            errors.append(
+                                f"{sid}.{aid}.{fk}: Frame-0 spoiler leaks numeric punchline '{m.group(0)}' "
+                                "before it is spoken (defer with enter_beat or ribbon_enter_beat)"
+                            )
+
+        # 2. Repeated-text pre_silence_ms twist check (don't waste 260ms silence on an already-displayed header)
+        for ti, bt in enumerate(beats):
+            if int(bt.get("pre_silence_ms", 0)) <= 0:
+                continue
+            bid = str(bt.get("beat_id", "?"))
+            tw_words = _content_words(str(bt.get("text", "")))
+            if len(tw_words) < 3:
+                continue
+            prior_screen_words: set[str] = set()
+            for a in actors:
+                ent = str(a.get("enter_beat") or b0_id)
+                ent_i = b_idx_map.get(ent, 0)
+                if ent_i >= ti:
+                    continue
+                for fk in ("quote", "ribbon", "headline_serif", "eyebrow", "value", "sublabel"):
+                    val = a.get(fk)
+                    if isinstance(val, str) and val.strip():
+                        prior_screen_words.update(_content_words(str(interpolate_computed_values(val, computed))))
+            overlap = tw_words & prior_screen_words
+            ratio = len(overlap) / float(len(tw_words))
+            if ratio >= 0.60:
+                errors.append(
+                    f"{bid}: pre_silence_ms twist beat repeats text already spoiled on screen in {sid} "
+                    f"({ratio * 100:.0f}% overlap: {sorted(overlap)})"
+                )
+    return errors
 
 
 def count_spoken_words(text: str) -> int:
@@ -191,13 +281,26 @@ def validate_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HIST
 
     ep_id = str(script.get("episode_id", ""))
     ep_num_m = re.match(r"^ep(\d+)", ep_id, flags=re.IGNORECASE)
-    is_ep5_plus = bool(ep_num_m and int(ep_num_m.group(1)) >= 5)
-    if is_ep5_plus and all_beats:
+    ep_num = int(ep_num_m.group(1)) if ep_num_m else 0
+    if ep_num >= 5 and all_beats:
         b1_txt = str(all_beats[0].get("text", "")).strip()
         if re.match(r"^(so|and|but|or|well)\b", b1_txt, flags=re.IGNORECASE):
             errors.append(
                 f"B01: weak conjunction opener '{b1_txt}' banned for ep005+; lead with a strong concrete hook"
             )
+
+    pv = str(script.get("pacing_version", ""))
+    if ep_num >= 6 or pv >= "v5.4":
+        from scripts.prop_gen import check_matte_prop_subject
+
+        errors.extend(_validate_anti_spoiler(script))
+        for p in script.get("props") or []:
+            if isinstance(p, dict):
+                bad = check_matte_prop_subject(f"{p.get('key', '')} {p.get('subject', '')}")
+                if bad:
+                    errors.append(
+                        f"props.{p.get('key', '?')}: banned gloss/3D trigger word(s) {bad} (flat matte gouache only)"
+                    )
 
     errors.extend(validate_scene_graph(script, history_path=history_path))
 

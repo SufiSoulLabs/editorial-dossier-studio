@@ -19,11 +19,19 @@ from typing import Any
 
 import numpy as np
 import soundfile as sf
-from scipy.signal import butter, fftconvolve, filtfilt, iirpeak, resample_poly
+from scipy.signal import fftconvolve, resample_poly
 
 from scripts.ffmpeg_metrics import measure_ebur128_ffmpeg
 from scripts.foley_timeline import build_foley_events
-from scripts.voice_dsp import apply_broadcast_voice_strip, synthesize_act2_pulse
+from scripts.voice_dsp import (
+    apply_broadcast_voice_strip,
+    apply_felt_voicing,
+    apply_vocal_pocket_eq,
+    get_score_arc_profile,
+    pitch_shift_resample,
+    resolve_coda_start_s,
+    synthesize_act2_pulse,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 SR = 48000
@@ -54,51 +62,6 @@ def _load_48k_stereo(path: Path) -> np.ndarray:
     return data
 
 
-def _pitch_shift_resample(stereo: np.ndarray, semitones: float) -> np.ndarray:
-    """Clean fractional-ratio resample pitch shift (<= 3 semitones preserves realism)."""
-    if abs(semitones) < 1e-3:
-        return stereo
-    ratio = 2.0 ** (semitones / 12.0)
-    n_out = max(16, int(round(len(stereo) / ratio)))
-    x_old = np.linspace(0.0, 1.0, len(stereo), endpoint=False)
-    x_new = np.linspace(0.0, 1.0, n_out, endpoint=False)
-    out = np.empty((n_out, 2), dtype=np.float32)
-    for ch in range(2):
-        out[:, ch] = np.interp(x_new, x_old, stereo[:, ch])
-    return out
-
-
-def _apply_felt_voicing(stereo: np.ndarray, cutoff_hz: float = 2200.0) -> np.ndarray:
-    """2.2 kHz warm felt-damper low-pass filter + subtle sub-65Hz clean-up."""
-    nyq = 0.5 * SR
-    b_lp, a_lp = butter(3, cutoff_hz / nyq, btype="low")
-    b_hp, a_hp = butter(2, 65.0 / nyq, btype="high")
-    out = np.empty_like(stereo)
-    for ch in range(2):
-        sig = filtfilt(b_lp, a_lp, stereo[:, ch].astype(np.float64))
-        out[:, ch] = filtfilt(b_hp, a_hp, sig).astype(np.float32)
-    return out
-
-
-def _apply_vocal_pocket_eq(stereo: np.ndarray, vo_mono: np.ndarray) -> np.ndarray:
-    """Dynamic -4 dB vocal-pocket dip (~1.8 kHz presence band) + gentle ducking under VO."""
-    b_pk, a_pk = iirpeak(1800.0 / (0.5 * SR), Q=1.1)
-    # Build smooth 40ms speech activity envelope [0..1]
-    win = int(SR * 0.04)
-    vo_sq = vo_mono.astype(np.float64) ** 2
-    kernel = np.ones(win, dtype=np.float64) / win
-    rms = np.sqrt(np.convolve(vo_sq, kernel, mode="same") + 1e-12)
-    act = np.clip((rms - 0.012) / 0.06, 0.0, 1.0).astype(np.float32)
-
-    out = np.empty_like(stereo)
-    pocket_att = 1.0 - (1.0 - 10.0 ** (-4.0 / 20.0)) * act  # -4.0 dB vocal pocket
-    broad_duck = 1.0 - 0.28 * act
-    for ch in range(2):
-        band = filtfilt(b_pk, a_pk, stereo[:, ch].astype(np.float64)).astype(np.float32)
-        out[:, ch] = (stereo[:, ch] * broad_duck) - band * (1.0 - pocket_att) * 0.55
-    return out
-
-
 def _place(buf: np.ndarray, clip: np.ndarray, start_s: float, gain: float = 1.0, max_dur_s: float | None = None) -> None:
     idx = int(round(start_s * SR))
     if idx < 0 or idx >= len(buf):
@@ -115,20 +78,28 @@ def synthesize_3act_score(
     total_samples: int,
     silence_window_ms: tuple[float, float] | None,
     bpm: float = 68.0,
+    *,
+    arc: str = "noir_investigative",
+    key: str = "Dm",
+    coda_start_s: float | None = None,
 ) -> np.ndarray:
-    """Render 3-Act Dm Noir Felt-Voiced Piano + Contrabass Pizzicato bed with CC0 dark-room IR."""
+    """Render 3-Act CC0 Felt-Voiced Piano + Contrabass Pizzicato bed with real arc variation & coda drop-out."""
+    profile = get_score_arc_profile(arc, key)
+    shift = int(profile["semitone_shift"])
     inst_dir = ROOT / "assets/instruments"
     piano_bank = {m: _load_48k_stereo(inst_dir / fn) for m, fn in PIANO_SAMPLES.items()}
     bass_bank = {m: _load_48k_stereo(inst_dir / fn) for m, fn in BASS_SAMPLES.items()}
     ir = _load_48k_stereo(inst_dir / "dark_room_ir.wav")
 
     def piano_note(midi: int) -> np.ndarray:
-        nearest = min(piano_bank, key=lambda k: abs(k - midi))
-        return _pitch_shift_resample(piano_bank[nearest], midi - nearest)
+        target = midi + shift
+        nearest = min(piano_bank, key=lambda k: abs(k - target))
+        return pitch_shift_resample(piano_bank[nearest], target - nearest)
 
     def bass_note(midi: int) -> np.ndarray:
-        nearest = min(bass_bank, key=lambda k: abs(k - midi))
-        return _pitch_shift_resample(bass_bank[nearest], midi - nearest)
+        target = midi + shift
+        nearest = min(bass_bank, key=lambda k: abs(k - target))
+        return pitch_shift_resample(bass_bank[nearest], target - nearest)
 
     dur_s = total_samples / float(SR)
     beat_s = 60.0 / max(48.0, bpm)
@@ -137,51 +108,61 @@ def synthesize_3act_score(
 
     twist_s = (silence_window_ms[0] / 1000.0) if silence_window_ms else dur_s * 0.62
     twist_end_s = (silence_window_ms[1] / 1000.0) if silence_window_ms else twist_s + 0.26
+    coda_s = coda_start_s if coda_start_s is not None else max(twist_end_s + 1.8, dur_s * 0.78)
 
-    # Act 1 (0 -> ~24%): Warm Dm9 bloom + sparse D4->F4 motif + D2->C2->A1 bass
-    for midi, vel in ((50, 0.24), (57, 0.20), (64, 0.16), (65, 0.15)):
+    for midi, vel in profile["open_chord"]:
         _place(piano_bus, piano_note(midi), 0.01, gain=vel, max_dur_s=3.4)
 
-    t = beat_s * 2.0
-    step = 0
+    motif, bass_seq, reprise = profile["motif"], profile["bass_seq"], profile["reprise"]
+    p_stride, b_stride = int(profile["piano_stride"]), int(profile["bass_stride"])
+    coda_chords = profile["coda_chords"]
+    t, step, resolved = beat_s * 2.0, 0, False
     while t < dur_s - 0.65:
         if silence_window_ms and (twist_s - 0.15) <= t <= (twist_end_s + 0.02):
             t += beat_s
             continue
         if t < twist_s:
-            # Act 1 & Act 2 investigative pulse in D minor
             act2 = t >= dur_s * 0.24
-            motif = [62, 65, 64, 57, 58, 62, 60, 57]
-            note = motif[step % len(motif)]
-            _place(piano_bus, piano_note(note), t, gain=0.18 if act2 else 0.14, max_dur_s=beat_s * 2.4)
-            if step % 2 == 0:
-                b_midi = [38, 36, 33, 38][((step // 2) % 4)]
+            if step % p_stride == 0:
+                _place(piano_bus, piano_note(motif[step % len(motif)]), t, gain=0.18 if act2 else 0.14, max_dur_s=beat_s * 2.4)
+            if step % b_stride == 0:
+                b_midi = bass_seq[(step // b_stride) % len(bass_seq)]
                 _place(bass_bus, bass_note(b_midi), t, gain=0.34 if act2 else 0.26, max_dur_s=beat_s * 1.9)
+        elif not resolved and abs(t - (twist_end_s + 0.05)) < beat_s:
+            resolved = True
+            for midi, vel in profile["resolve_chord"]:
+                _place(piano_bus, piano_note(midi), twist_end_s + 0.03, gain=vel, max_dur_s=3.8)
+            _place(bass_bus, bass_note(bass_seq[0]), twist_end_s + 0.03, gain=0.40, max_dur_s=2.0)
+        elif t >= coda_s:
+            # Act-3 Coda Drop-Out: silence contrabass & thin to solo felt-piano chords for intimate sting
+            if step % 2 == 0:
+                chord = coda_chords[(step // 2) % len(coda_chords)]
+                for ci, midi in enumerate(chord):
+                    _place(piano_bus, piano_note(midi), t, gain=0.14 - 0.015 * ci, max_dur_s=beat_s * 2.8)
         else:
-            # Act 3 resolution: warm Dm root + sparse reprise into loop
-            if abs(t - (twist_end_s + 0.05)) < beat_s:
-                for midi, vel in ((50, 0.26), (57, 0.22), (62, 0.19), (65, 0.16)):
-                    _place(piano_bus, piano_note(midi), twist_end_s + 0.03, gain=vel, max_dur_s=3.8)
-                _place(bass_bus, bass_note(38), twist_end_s + 0.03, gain=0.40, max_dur_s=2.4)
-            else:
-                reprise = [62, 65, 57, 64]
+            if step % p_stride == 0:
                 _place(piano_bus, piano_note(reprise[step % len(reprise)]), t, gain=0.15, max_dur_s=beat_s * 2.2)
-                if step % 2 == 0:
-                    _place(bass_bus, bass_note(38 if step % 4 == 0 else 33), t, gain=0.25, max_dur_s=beat_s * 1.8)
+            if step % b_stride == 0 and (t + beat_s * 1.6) < coda_s:
+                b_midi = bass_seq[0] if (step // b_stride) % 2 == 0 else bass_seq[-1]
+                _place(bass_bus, bass_note(b_midi), t, gain=0.25, max_dur_s=beat_s * 1.6)
         t += beat_s
         step += 1
 
-    # Pickup A3 near end for seamless loop back into 0.00s Dm9
     if dur_s > 4.0:
-        _place(piano_bus, piano_note(57), max(0.0, dur_s - 0.55), gain=0.14, max_dur_s=0.52)
+        _place(piano_bus, piano_note(int(profile["pickup_midi"])), max(0.0, dur_s - 0.55), gain=0.14, max_dur_s=0.52)
 
-    piano_felt = _apply_felt_voicing(piano_bus, cutoff_hz=2200.0)
-    # Convolve piano gently with CC0 dark-room IR (22% wet)
+    coda_idx = int(round(coda_s * SR))
+    if 0 < coda_idx < total_samples:
+        fade_n = min(coda_idx, int(SR * 0.18))
+        bass_bus[coda_idx - fade_n : coda_idx] *= np.linspace(1.0, 0.0, fade_n, dtype=np.float32)[:, None]
+        bass_bus[coda_idx:] = 0.0
+
+    piano_felt = apply_felt_voicing(piano_bus, cutoff_hz=float(profile["felt_cutoff_hz"]), sr=SR)
     wet = np.empty_like(piano_felt)
     for ch in range(2):
         wet[:, ch] = fftconvolve(piano_felt[:, ch], ir[:, ch], mode="full")[:total_samples]
-    score = 0.78 * piano_felt + 0.22 * wet + bass_bus
-    return score.astype(np.float32)
+    w_mix = float(profile["reverb_wet"])
+    return ((1.0 - w_mix) * piano_felt + w_mix * wet + bass_bus).astype(np.float32)
 
 
 def apply_hard_silence_gate(
@@ -194,7 +175,6 @@ def apply_hard_silence_gate(
     ramp = max(1, int(round(ramp_ms * SR / 1000.0)))
     if i1 <= i0:
         return out
-    # Linear fade-out BEFORE i0 and fade-in AFTER i1 so [i0:i1] is dead silent (<= -90 dBFS)
     pre0 = max(0, i0 - ramp)
     if i0 > pre0:
         out[pre0:i0] *= np.linspace(1.0, 0.0, i0 - pre0, dtype=np.float32)[:, None]
@@ -216,15 +196,24 @@ def mix_and_master_episode(
     vo_stereo = apply_broadcast_voice_strip(_load_48k_stereo(vo_dry_path), sr=SR)
     vo_mono = np.mean(vo_stereo, axis=1)
     n_samples = len(vo_stereo)
+    dur_s = n_samples / float(SR)
 
     tw = words_doc.get("twist_silence_window_ms")
     silence_win = (float(tw["start_ms"]), float(tw["end_ms"])) if tw else None
-    bpm = float(script.get("audio_mood", {}).get("bpm", 68.0))
+    mood = script.get("audio_mood") or {}
+    bpm = float(mood.get("bpm", 68.0))
+    arc = str(mood.get("arc", "noir_investigative"))
+    key = str(mood.get("key", "Dm"))
+    profile = get_score_arc_profile(arc, key)
+    twist_s = (silence_win[0] / 1000.0) if silence_win else dur_s * 0.62
+    twist_end_s = (silence_win[1] / 1000.0) if silence_win else twist_s + 0.26
+    coda_s = resolve_coda_start_s(script, words_doc, twist_end_s, dur_s)
 
-    score = synthesize_3act_score(n_samples, silence_win, bpm=bpm)
-    twist_s = (silence_win[0] / 1000.0) if silence_win else (n_samples / float(SR)) * 0.62
-    score += synthesize_act2_pulse(n_samples, (n_samples / float(SR)) * 0.24, twist_s, bpm=bpm, sr=SR)
-    score = _apply_vocal_pocket_eq(score, vo_mono)
+    score = synthesize_3act_score(n_samples, silence_win, bpm=bpm, arc=arc, key=key, coda_start_s=coda_s)
+    score += synthesize_act2_pulse(
+        n_samples, dur_s * 0.24, twist_s, bpm=bpm, sr=SR, gain_scale=float(profile["pulse_gain"])
+    )
+    score = apply_vocal_pocket_eq(score, vo_mono, sr=SR)
 
     # Layer visual-synced multi-hit stereo CC0 Foley (constant-power panning L/R)
     foley_bus = np.zeros((n_samples, 2), dtype=np.float32)
@@ -249,7 +238,7 @@ def mix_and_master_episode(
         sw_len = int(SR * 0.55)
         sw_start = max(0, sw_end - sw_len)
         t_sw = np.linspace(0.0, 1.0, sw_end - sw_start, dtype=np.float32)
-        swell = (t_sw ** 2.6) * np.sin(2.0 * np.pi * (73.4 * t_sw * 0.55)) * 0.045
+        swell = (t_sw**2.6) * np.sin(2.0 * np.pi * (73.4 * t_sw * 0.55)) * 0.045
         foley_bus[sw_start:sw_end] += swell[:, None]
 
     # Combine VO (close-mic centered) + subtle score bed (-12.4 dB below VO) + Stereo Foley

@@ -203,6 +203,7 @@
 <script src="verbs.js"></script>
 <script src="actors_charts.js"></script>
 <script src="actors_physical.js"></script>
+<script src="actors_cinema.js"></script>
 <script src="actors.js"></script>
 <script src="camera.js"></script>
 <script src="grain.js"></script>
@@ -256,7 +257,11 @@
     if (scene.cam) window.AECore.applyPrintCraftPass(ctx, renderIdx, scene.cam, isSlate);
     root.className = `world-${world}`;
 
-    l1.innerHTML = window.KineticWidgets.renderMinimalChrome(st, stIdx, DIR.stages.length, renderIdx, total, isSlate, DIR.stages);
+    l1.innerHTML = window.KineticWidgets.renderMinimalChrome(
+      scene.chromeStage || st,
+      scene.chromeStIdx !== undefined ? scene.chromeStIdx : stIdx,
+      DIR.stages.length, renderIdx, total, isSlate, DIR.stages
+    );
     l2.innerHTML = scene.overlayHtml;
     l3.innerHTML = isLoopLock ? "" : window.KineticWidgets.renderCenteredCaptions(bt, frameIdx, DIR.fps, isSlate);
     window.renderGrain(document.getElementById("grain-canvas"), renderIdx, world);

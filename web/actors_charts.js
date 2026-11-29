@@ -174,7 +174,9 @@
         ctx.fillStyle = _barColor(s.accent, pal);
         ctx.beginPath(); ctx.arc(ex, ey, 7, 0, Math.PI * 2); ctx.fill();
         if (s.end_label && trace > 0.7) {
-          text(ctx, s.end_label, ex - 10, ey - 14, 180, {
+          const dy = coords[idx + 1][1] - coords[idx][1];
+          const lblY = dy > 4 ? Math.min(rect.y + rect.h - 16, ey + 26) : Math.max(y0 + 18, ey - 16);
+          text(ctx, s.end_label, ex - 6, lblY, 180, {
             font: '700 17px "IBM Plex Mono", monospace', color: _barColor(s.accent, pal), align: "right",
           });
         }
@@ -222,14 +224,24 @@
     ctx.restore();
   }
 
-  function drawScaleRig(ctx, actor, rect, motion, isSlate) {
-    const text = MT(), pal = _palette(isSlate);
+  function drawScaleRig(ctx, actor, rect, motion, isSlate, stage, frame) {
+    const A = AE(), text = MT(), pal = _palette(isSlate);
     const trace = motion.traceProg ?? 1;
+    const fStart = actor.enter_beat ? _beatStart(stage, actor.enter_beat) : (stage?.start_frame ?? 0);
+    const stRel = frame !== undefined ? Math.max(0, frame - (fStart >= 0 ? fStart : 0)) : 90;
+    const useSpring = frame !== undefined && actor.stagger_drops !== false;
     const lw = Number(actor.left_weight ?? 1.0), rw = Number(actor.right_weight ?? 0.6);
     const targetTilt = Math.max(-0.24, Math.min(0.24, (rw - lw) * 0.24));
-    const tilt = targetTilt * trace;
+    const leftDrop = useSpring ? A.clamp01((stRel - 4) / 16) : 1;
+    const rightDrop = useSpring ? A.clamp01((stRel - 26) / 16) : 1;
+    const tilt = useSpring
+      ? (-0.18 * A.dampedSpring(Math.max(0, stRel - 8), 18, 0.48)
+        + (targetTilt + 0.18) * A.dampedSpring(Math.max(0, stRel - 30), 20, 0.50)
+        + (stRel > 58 ? Math.sin((stRel - 58) * 0.14) * 0.012 : 0))
+      : targetTilt * trace;
     const cx = rect.cx, baseY = rect.y + rect.h - 32, pivotY = rect.y + Math.round(rect.h * 0.30);
-    const arm = Math.min(242, Math.floor(rect.w * 0.34));
+    // Safe-margin arm clamp guarantees saucer pans + labels stay strictly inside rect (fixes 0:39 left clip)
+    const arm = Math.min(220, Math.max(116, Math.floor(rect.w / 2 - 118)));
 
     ctx.save();
     ctx.fillStyle = isSlate ? "rgba(0,0,0,0.34)" : "rgba(22,31,48,0.14)";
@@ -248,19 +260,24 @@
     ctx.fillStyle = "#F2C56B"; ctx.beginPath(); ctx.arc(cx, pivotY, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
     [
-      { px: lx, py: ly, lbl: actor.left_label || "LEFT", val: actor.left_value || "", icon: actor.left_icon, col: actor.left_accent === "gain" ? pal.gain : pal.loss },
-      { px: rx, py: ry, lbl: actor.right_label || "RIGHT", val: actor.right_value || "", icon: actor.right_icon, col: actor.right_accent === "loss" ? pal.loss : pal.gain },
+      { px: lx, py: ly, drop: leftDrop, lbl: actor.left_label || "LEFT", val: actor.left_value || "", icon: actor.left_icon, col: actor.left_accent === "gain" ? pal.gain : pal.loss },
+      { px: rx, py: ry, drop: rightDrop, lbl: actor.right_label || "RIGHT", val: actor.right_value || "", icon: actor.right_icon, col: actor.right_accent === "loss" ? pal.loss : pal.gain },
     ].forEach((side) => {
       const panY = side.py + 96;
       ctx.strokeStyle = pal.muted; ctx.lineWidth = 1.8;
       ctx.beginPath(); ctx.moveTo(side.px, side.py); ctx.lineTo(side.px - 62, panY); ctx.moveTo(side.px, side.py); ctx.lineTo(side.px + 62, panY); ctx.stroke();
       if (side.icon) {
-        _drawPanObject(ctx, side.px, panY, side.icon, side.col, isSlate);
-        // Cupped brass saucer pan beneath physical object
+        if (side.drop > 0.02) {
+          const dropOff = (1 - A.easeOutExpo(side.drop)) * 90;
+          ctx.save(); ctx.globalAlpha *= Math.min(1, side.drop * 2.5);
+          _drawPanObject(ctx, side.px, panY - dropOff, side.icon, side.col, isSlate);
+          ctx.restore();
+        }
         ctx.fillStyle = "#D4A33A"; ctx.strokeStyle = "#161F30"; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(side.px - 74, panY); ctx.quadraticCurveTo(side.px, panY + 18, side.px + 74, panY); ctx.closePath(); ctx.fill(); ctx.stroke();
-        text(ctx, side.val, side.px, panY + 48, 220, { font: '700 30px "IBM Plex Mono", monospace', color: side.col, align: "center" });
-        text(ctx, side.lbl, side.px, panY + 76, 236, { font: '700 22px "IBM Plex Mono", monospace', color: pal.muted, align: "center" });
+        const lblW = Math.min(210, Math.max(120, Math.round(arm * 1.1)));
+        text(ctx, side.val, side.px, panY + 48, lblW, { font: '700 30px "IBM Plex Mono", monospace', color: side.col, align: "center" });
+        text(ctx, side.lbl, side.px, panY + 76, lblW + 12, { font: '700 22px "IBM Plex Mono", monospace', color: pal.muted, align: "center" });
       } else {
         ctx.fillStyle = side.col; ctx.fillRect(side.px - 74, panY, 148, 10);
         text(ctx, side.val, side.px, panY - 14, 196, { font: '700 30px "IBM Plex Mono", monospace', color: side.col, align: "center" });

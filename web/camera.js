@@ -28,9 +28,14 @@
       const dur = Math.max(6, Number(cue.dur_f || 16));
       const p = A.aeEase(A.clamp01((frame - bt.start_frame) / dur));
       const targetRect = cue.target && actorRects[cue.target] ? actorRects[cue.target] : null;
-      const goalScale = cue.op === "pull_back" ? 1.0 : Math.min(1.18, Math.max(1.0, Number(cue.scale || 1.16)));
-      const goalCx = cue.op === "pull_back" ? safe.x + safe.w / 2 : (targetRect ? targetRect.cx : safe.x + safe.w / 2);
-      const goalCy = cue.op === "pull_back" ? safe.y + safe.h / 2 : (targetRect ? targetRect.cy + Number(cue.offset_y || 0) : safe.y + safe.h / 2);
+      const reqScale = Math.min(1.18, Math.max(1.0, Number(cue.scale || 1.16)));
+      const maxSafeScale = targetRect && targetRect.w > safe.w * 0.82 ? 1.03 : reqScale;
+      const goalScale = cue.op === "pull_back" ? 1.0 : Math.min(reqScale, maxSafeScale);
+      const rawCx = cue.op === "pull_back" ? safe.x + safe.w / 2 : (targetRect ? targetRect.cx : safe.x + safe.w / 2);
+      const rawCy = cue.op === "pull_back" ? safe.y + safe.h / 2 : (targetRect ? targetRect.cy + Number(cue.offset_y || 0) : safe.y + safe.h / 2);
+      const padX = (safe.w / 2) / Math.max(1, goalScale), padY = (safe.h / 2) / Math.max(1, goalScale);
+      const goalCx = Math.max(safe.x + padX, Math.min(safe.x2 - padX, rawCx));
+      const goalCy = Math.max(safe.y + padY, Math.min(safe.y2 - padY, rawCy));
       curScale = A.lerp(curScale, goalScale, p);
       curCx = A.lerp(curCx, goalCx, p);
       curCy = A.lerp(curCy, goalCy, p);
@@ -91,8 +96,15 @@
       ctx.translate(-cue.cx, -cue.cy);
     }
 
+    const activeIntercut = actors.find((a) => a.type === "kinetic_intercut" && motions[a.id]?.alpha > 0.05);
+    if (activeIntercut) {
+      GA().renderActor(ctx, activeIntercut, actorRects[activeIntercut.id], actorRects, motions[activeIntercut.id], frame, true, stage);
+      ctx.restore();
+      return { shakeAmp, shakeRel, rgbSplit };
+    }
+
     for (const a of actors) {
-      if (a.type !== "connector_arrow") {
+      if (a.type !== "connector_arrow" && a.type !== "kinetic_intercut") {
         GA().renderActor(ctx, a, actorRects[a.id], actorRects, motions[a.id], frame, isSlate, stage);
       }
     }
@@ -103,6 +115,16 @@
     }
     ctx.restore();
     return { shakeAmp, shakeRel, rgbSplit };
+  }
+
+  function _activeIntercutWorld(stage, frame) {
+    const actors = stage?.scene_graph?.actors || [];
+    for (const a of actors) {
+      if (a.type !== "kinetic_intercut") continue;
+      const m = GV().evalActorVerbs(a, stage, frame);
+      if (m && m.alpha > 0.05) return a.world_override || "slate";
+    }
+    return null;
   }
 
   function _drawTransitionOverlay(ctx, mode, prog) {
@@ -133,7 +155,8 @@
     const ms = (frame / (dir?.fps || 30)) * 1000.0;
     const inVacuum = Boolean(tw && ms >= tw.start_ms && ms <= tw.end_ms);
 
-    const world = stage.world || "daylight";
+    const intercutWorld = _activeIntercutWorld(stage, frame);
+    const world = intercutWorld || stage.world || "daylight";
     const isSlate = world === "slate";
     const [curWx, curWy] = _worldPos(stage, stIdx);
     const [prevWx, prevWy] = prevStage ? _worldPos(prevStage, stIdx - 1) : [curWx, curWy];
@@ -190,13 +213,22 @@
     }
 
     let overlayHtml = "";
-    if (inVacuum) {
+    const rawVac = sg.vacuum_label;
+    if (inVacuum && rawVac !== "") {
       const vacW = (180 + 120 * Math.abs(Math.sin(frame * 0.25))).toFixed(0);
-      const lbl = (sg.vacuum_label || "AUDITING TRUE COST").replace(/</g, "&lt;");
+      const lbl = (rawVac || "AUDITING TRUE COST").replace(/</g, "&lt;");
       overlayHtml = `<div class="hud-safe vacuum-bar" style="top:340px;"><div class="vac-lbl tabular">${lbl}</div><div class="vac-rule" style="width:${vacW}px;"></div></div>`;
     }
 
-    return { worldOverride: world, cam, overlayHtml };
+    // Sync folio header swap cleanly to the pan midpoint (tp >= 0.5) so headers never flash 8f early
+    const holdPrevChrome = Boolean(isContinuous && prevStage && tp < 0.5);
+    return {
+      worldOverride: holdPrevChrome ? (prevStage.world || world) : world,
+      cam,
+      overlayHtml,
+      chromeStage: holdPrevChrome ? prevStage : stage,
+      chromeStIdx: holdPrevChrome ? stIdx - 1 : stIdx,
+    };
   }
 
   function renderCover(ctx, dir) {

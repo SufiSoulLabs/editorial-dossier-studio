@@ -32,8 +32,15 @@ def test_anti_spoiler_catches_ep005_leaks_and_passes_when_deferred(tmp_path: Pat
     assert "Frame-0 spoiler leaks numeric punchline '9%'" in msg
     assert "pre_silence_ms twist beat repeats text already spoiled on screen" in msg
 
-    # Deferring spoilers via ribbon_enter_beat / enter_beat + novel twist line passes cleanly
+    # Deferring spoilers via ribbon_enter_beat / enter_beat + novel twist line + matte props passes cleanly
     ep6_ok = copy.deepcopy(ep6_bad)
+    ep6_ok["props"] = [
+        {"key": "paper_house", "subject": "flat cream paper American gabled house with terracotta roof and ink windows", "seed": 601},
+        {"key": "brass_pendulum", "subject": "flat matte ochre and dark slate architectural pendulum with charcoal ink lines", "seed": 602},
+    ]
+    ep6_ok["cover"]["scene_graph"]["actors"][0]["prop_key"] = "paper_house"
+    ep6_ok["stages"][0]["scene_graph"]["actors"][0]["prop_key"] = "paper_house"
+    ep6_ok["stages"][2]["scene_graph"]["actors"][0]["prop_key"] = "brass_pendulum"
     ep6_ok["stages"][0]["scene_graph"]["actors"][1]["ribbon_enter_beat"] = "B04"
     ep6_ok["stages"][1]["scene_graph"]["actors"][1]["enter_beat"] = "B06"
     ep6_ok["stages"][2]["scene_graph"]["actors"][1]["quote"] = "The hidden clock inside every payment."
@@ -47,7 +54,7 @@ def test_anti_spoiler_catches_ep005_leaks_and_passes_when_deferred(tmp_path: Pat
             "kicker": "AMORTIZATION",
             "headline": "The Bank\nEats First.",
             "stamp": "FRONT-LOADED",
-            "watermark_prop": "ceramic_house",
+            "watermark_prop": "paper_house",
         }
     )
     summary = validate_script(ep6_ok, history_path=hist)
@@ -183,3 +190,51 @@ def test_audit_max_static_hold_catches_frozen_and_passes_dynamic(tmp_path: Path)
     )
     res_dyn = audit_max_static_hold(dynamic, tmp_path / "d_out", max_hold_s=4.5)
     assert res_dyn["max_static_hold_s"] <= 1.0 and res_dyn["static_hold_ok"] is True
+
+
+def test_batch3_matte_prop_lock_and_6ep_anti_repeat() -> None:
+    from scripts.prop_gen import build_house_prompt, check_matte_prop_subject
+    from scripts.scene_grammar import check_anti_repeat, extract_prop_archetypes, extract_scale_icons
+
+    for bad_prompt in (
+        "antique carved ochre wood and clear glass hourglass",
+        "glossy ceramic mug with metallic handle",
+        "3D chrome padlock",
+    ):
+        assert check_matte_prop_subject(bad_prompt), f"Missed banned material in {bad_prompt!r}"
+        with pytest.raises(ValueError, match="banned gloss/3D trigger"):
+            build_house_prompt(bad_prompt)
+
+    ok_prompt = build_house_prompt("flat matte cream paper boarding pass stub with charcoal ink perforations")
+    assert "Minimalist 2D flat matte gouache" in ok_prompt
+
+    # Real references/history.jsonl must reject recycled hourglass, coin_stack & cash_bundle on ep006
+    ep6_recycled = {
+        "episode_id": "ep006_recycled_test",
+        "pacing_version": "v5.4",
+        "props": [{"key": "vintage_hourglass", "subject": "flat matte paper hourglass with ink lines"}],
+        "stages": [
+            {
+                "stage_id": "S1",
+                "world": "paper",
+                "camera_transition": "dolly",
+                "scene_graph": {
+                    "layout": "timeline_rail",
+                    "actors": [{"id": "sc", "type": "scale_rig", "left_icon": "coin_stack", "right_icon": "cash_bundle"}],
+                },
+            }
+        ],
+    }
+    assert extract_prop_archetypes(ep6_recycled) == ["hourglass"]
+    assert extract_scale_icons(ep6_recycled) == ["coin_stack", "cash_bundle"]
+    errs = "\n".join(check_anti_repeat(ep6_recycled))
+    assert "reused prop_archetypes ['hourglass']" in errs
+    assert "reused scale_icons" in errs and "coin_stack" in errs and "cash_bundle" in errs
+
+    # Fresh original metaphors pass 6-episode anti-repeat cleanly
+    ep6_fresh = copy.deepcopy(ep6_recycled)
+    ep6_fresh["props"] = [{"key": "airline_ticket_stub", "subject": "flat matte cream boarding pass stub"}]
+    ep6_fresh["stages"][0]["scene_graph"]["actors"][0]["left_icon"] = "boarding_stub"
+    ep6_fresh["stages"][0]["scene_graph"]["actors"][0]["right_icon"] = "baggage_tag"
+    assert check_anti_repeat(ep6_fresh) == []
+

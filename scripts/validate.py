@@ -291,7 +291,16 @@ def validate_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HIST
 
     pv = str(script.get("pacing_version", ""))
     if ep_num >= 6 or pv >= "v5.4":
+        from scripts.prop_gen import check_matte_prop_subject
+
         errors.extend(_validate_anti_spoiler(script))
+        for p in script.get("props") or []:
+            if isinstance(p, dict):
+                bad = check_matte_prop_subject(f"{p.get('key', '')} {p.get('subject', '')}")
+                if bad:
+                    errors.append(
+                        f"props.{p.get('key', '?')}: banned gloss/3D trigger word(s) {bad} (flat matte gouache only)"
+                    )
 
     errors.extend(validate_scene_graph(script, history_path=history_path))
 

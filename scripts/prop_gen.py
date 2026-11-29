@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -32,6 +33,25 @@ HOUSE_STYLE_SUFFIX = (
     ", completely blank smooth surfaces with zero lettering, flat front-three-quarter view, "
     "centered with generous margin on a completely flat uniform solid light grey background"
 )
+BANNED_GLOSS_PROMPT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("clear glass", re.compile(r"\bclear\s+glass\b", re.IGNORECASE)),
+    ("carved wood", re.compile(r"\bcarved\s+(?:[a-z]+\s+)?wood\b", re.IGNORECASE)),
+    ("ceramic", re.compile(r"\bceramic\b", re.IGNORECASE)),
+    ("metallic", re.compile(r"\bmetallic\b", re.IGNORECASE)),
+    ("glossy", re.compile(r"\bglossy\b", re.IGNORECASE)),
+    ("3D", re.compile(r"\b3d\b", re.IGNORECASE)),
+    ("chrome", re.compile(r"\bchrome\b", re.IGNORECASE)),
+    ("shiny", re.compile(r"\bshiny\b", re.IGNORECASE)),
+    ("polished", re.compile(r"\bpolished\b", re.IGNORECASE)),
+    ("brushed brass", re.compile(r"\bbrushed\s+brass\b", re.IGNORECASE)),
+)
+
+
+def check_matte_prop_subject(subject: str) -> list[str]:
+    """Return list of banned gloss/3D trigger terms found in a prop subject prompt."""
+    txt = str(subject or "")
+    return [label for label, pat in BANNED_GLOSS_PROMPT_PATTERNS if pat.search(txt)]
+
 
 app = modal.App(APP_NAME)
 model_cache = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True)
@@ -69,6 +89,12 @@ prop_gpu_image = (
 
 def build_house_prompt(subject: str) -> str:
     """Wrap any episode prop subject in our locked matte New Yorker gouache house style."""
+    banned = check_matte_prop_subject(subject)
+    if banned:
+        raise ValueError(
+            f"Prop subject contains banned gloss/3D trigger word(s) {banned}: {subject!r}. "
+            "Use flat matte paper/ink wording only."
+        )
     clean = str(subject).strip().rstrip(".")
     return f"{HOUSE_STYLE_PREFIX}{clean}{HOUSE_STYLE_SUFFIX}"
 

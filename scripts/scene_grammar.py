@@ -106,8 +106,46 @@ def interpolate_computed_values(obj: Any, computed: dict[str, Any] | None) -> An
     return obj
 
 
+_PROP_MODIFIERS = {
+    "brass", "sand", "ceramic", "vintage", "antique", "wooden", "ochre", "slate",
+    "old", "miniature", "gold", "silver", "red", "dark", "cream", "paper", "index",
+}
+_PROP_ROOTS = ("hourglass", "house", "brain", "tape_reel", "car_key", "ledger", "stopwatch", "clock")
+
+
+def extract_prop_archetypes(script: dict[str, Any]) -> list[str]:
+    """Normalize episode props into canonical archetype slugs so renames cannot bypass anti-repeat."""
+    found: list[str] = []
+    for p in script.get("props") or []:
+        if not isinstance(p, dict):
+            continue
+        key = str(p.get("key", "")).strip().lower()
+        subj = str(p.get("subject", "")).strip().lower()
+        root = next((r for r in _PROP_ROOTS if r in key or r.replace("_", " ") in subj), None)
+        if not root and key:
+            parts = [tok for tok in key.split("_") if tok and tok not in _PROP_MODIFIERS]
+            root = "_".join(parts) if parts else key
+        if root and root not in found:
+            found.append(root)
+    return found
+
+
+def extract_scale_icons(script: dict[str, Any]) -> list[str]:
+    """Collect all scale_rig left_icon/right_icon tokens declared across stages."""
+    found: list[str] = []
+    for st in script.get("stages") or []:
+        for a in (st.get("scene_graph") or {}).get("actors") or []:
+            if a.get("type") != "scale_rig":
+                continue
+            for k in ("left_icon", "right_icon"):
+                val = str(a.get(k) or "").strip().lower()
+                if val and val not in found:
+                    found.append(val)
+    return found
+
+
 def extract_episode_fingerprint(script: dict[str, Any]) -> dict[str, Any]:
-    """Build compact structural fingerprint for references/history.jsonl anti-repeat checks."""
+    """Build compact structural & visual-metaphor fingerprint for references/history.jsonl anti-repeat checks."""
     stages = script.get("stages", [])
     seq: list[list[str]] = []
     opener_cam = "cold_open"
@@ -126,6 +164,8 @@ def extract_episode_fingerprint(script: dict[str, Any]) -> dict[str, Any]:
         "opener_camera_path": opener_cam,
         "closer_layout": seq[-1][0] if seq else "unknown",
         "stage_sequence": seq,
+        "prop_archetypes": extract_prop_archetypes(script),
+        "scale_icons": extract_scale_icons(script),
     }
 
 
@@ -141,11 +181,12 @@ def load_history(history_path: Path = DEFAULT_HISTORY_PATH) -> list[dict[str, An
 
 
 def check_anti_repeat(script: dict[str, Any], history_path: Path = DEFAULT_HISTORY_PATH) -> list[str]:
-    """Reject reuse of opener, closer, or >50% (layout, primary_actor) sequence vs previous 2 episodes."""
+    """Reject opener/closer/>50% layout repeats vs last 2 eps, and prop/scale icon repeats vs last 6 eps (ep006+)."""
     errors: list[str] = []
     fp = extract_episode_fingerprint(script)
     ep_id = fp["episode_id"]
-    prior = [row for row in load_history(history_path) if row.get("episode_id") != ep_id][-2:]
+    all_prior = [row for row in load_history(history_path) if row.get("episode_id") != ep_id]
+    prior = all_prior[-2:]
     cur_pairs = [tuple(x) for x in fp["stage_sequence"]]
 
     for prev in prior:
@@ -169,6 +210,20 @@ def check_anti_repeat(script: dict[str, Any], history_path: Path = DEFAULT_HISTO
                     f"Anti-repeat violation vs {pid}: {overlap * 100:.0f}% (layout, primary_actor) "
                     f"sequence overlap (> 50% limit)"
                 )
+
+    ep_m = re.match(r"^ep(\d+)", str(ep_id), flags=re.IGNORECASE)
+    enforce_6ep = bool((ep_m and int(ep_m.group(1)) >= 6) or str(script.get("pacing_version", "")) >= "v5.4")
+    if enforce_6ep:
+        cur_props = set(fp.get("prop_archetypes") or [])
+        cur_icons = set(fp.get("scale_icons") or [])
+        for prev in all_prior[-6:]:
+            pid = prev.get("episode_id", "prev")
+            dup_props = sorted(cur_props & set(prev.get("prop_archetypes") or []))
+            if dup_props:
+                errors.append(f"Anti-repeat (6-ep) violation vs {pid}: reused prop_archetypes {dup_props}")
+            dup_icons = sorted(cur_icons & set(prev.get("scale_icons") or []))
+            if dup_icons:
+                errors.append(f"Anti-repeat (6-ep) violation vs {pid}: reused scale_icons {dup_icons}")
     return errors
 
 

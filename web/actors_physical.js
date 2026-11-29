@@ -106,17 +106,18 @@
     const stackStep = Math.round(unitH * 0.92);
     const tops = [];
 
+    const firstBid = stage?.beats?.[0]?.beat_id;
     cols.forEach((c, idx) => {
       const bStart = _beatStart(stage, c.enter_beat);
+      const lead = c.enter_beat && c.enter_beat === firstBid ? 6 : 0;
       const colP = bStart >= 0
-        ? A.clamp01((frame - bStart - Number(c.delay_f || 0)) / 14)
+        ? A.clamp01((frame - bStart + lead - Number(c.delay_f || 0)) / 14)
         : A.clamp01(((motion.traceProg ?? 1) * cols.length - idx * 0.55) / 0.85);
       const cx = rect.x + 16 + Math.round(colW * (idx + 0.5));
       const nUnits = Math.max(1, Number(c.units || 1));
       const fillCol = c.accent === "loss" ? "#C62828" : c.accent === "gain" ? "#1C6B5A"
         : c.accent === "brass" ? "#C4912A" : kind === "boxes" ? "#B88E56" : "#256D5C";
 
-      // Soft cast shadow on tabletop
       ctx.fillStyle = isSlate ? "rgba(0,0,0,0.34)" : "rgba(22,31,48,0.14)";
       ctx.beginPath(); ctx.ellipse(cx + 4, baseY + 5, unitW * 0.56 * Math.max(0.25, colP), 10, 0, 0, Math.PI * 2); ctx.fill();
 
@@ -137,23 +138,21 @@
 
       if (c.highlight && colP > 0.75) {
         const pulse = 0.5 + 0.5 * Math.sin(frame * 0.18);
-        ctx.strokeStyle = `rgba(198,40,40,${(0.32 + 0.45 * pulse).toFixed(2)})`;
-        ctx.lineWidth = 2.6;
-        Pr.roundRect(ctx, cx - unitW / 2 - 10, topY - 4, unitW + 28, baseY - topY + 12, 6);
-        ctx.stroke();
+        ctx.strokeStyle = `rgba(198,40,40,${(0.32 + 0.45 * pulse).toFixed(2)})`; ctx.lineWidth = 2.6;
+        Pr.roundRect(ctx, cx - unitW / 2 - 10, topY - 4, unitW + 28, baseY - topY + 12, 6); ctx.stroke();
       }
       if (colP > 0.45) {
         text(ctx, c.display || "", cx, topY - 14, colW + 8, {
-          font: '700 24px "IBM Plex Mono", monospace', color: c.accent === "loss" ? _toneCol("loss", isSlate) : ink, align: "center",
+          font: '700 26px "IBM Plex Mono", monospace', color: c.accent === "loss" ? _toneCol("loss", isSlate) : ink, align: "center",
         });
         if (c.delta && colP > 0.7) {
           ctx.fillStyle = c.accent === "loss" ? "#C62828" : "#8C5E08";
-          Pr.roundRect(ctx, cx - 42, topY - 64, 84, 24, 3); ctx.fill();
-          text(ctx, c.delta, cx, topY - 47, 80, { font: '700 14px "IBM Plex Mono", monospace', color: "#FFF", align: "center" });
+          Pr.roundRect(ctx, cx - 48, topY - 68, 96, 28, 3); ctx.fill();
+          text(ctx, c.delta, cx, topY - 48, 90, { font: '700 18px "IBM Plex Mono", monospace', color: "#FFF", align: "center" });
         }
       }
-      text(ctx, c.label || "", cx, baseY + 32, colW - 4, {
-        font: '700 16px "IBM Plex Mono", monospace', color: colP > 0.05 ? muted : "rgba(74,86,107,0.34)", align: "center",
+      text(ctx, c.label || "", cx, baseY + 36, colW - 4, {
+        font: '700 22px "IBM Plex Mono", monospace', color: colP > 0.05 ? muted : "rgba(74,86,107,0.34)", align: "center",
       });
     });
 
@@ -162,11 +161,11 @@
       if (activeTops.length >= 2) {
         ctx.strokeStyle = isSlate ? "#F2C56B" : "#9E6D12"; ctx.lineWidth = 4.5; ctx.lineCap = "round";
         ctx.beginPath();
-        activeTops.forEach(([x, y], i) => { const ty = y - 78; if (i === 0) ctx.moveTo(x, ty); else ctx.lineTo(x, ty); });
+        activeTops.forEach(([x, y], i) => { const ty = y - 82; if (i === 0) ctx.moveTo(x, ty); else ctx.lineTo(x, ty); });
         ctx.stroke();
         const last = activeTops[activeTops.length - 1];
         ctx.fillStyle = isSlate ? "#F2C56B" : "#9E6D12";
-        ctx.beginPath(); ctx.arc(last[0], last[1] - 78, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(last[0], last[1] - 82, 7, 0, Math.PI * 2); ctx.fill();
       }
     }
     ctx.restore();
@@ -177,71 +176,75 @@
     const cards = actor.cards || [];
     if (!cards.length) return;
     const muted = isSlate ? "#B8C4D8" : "#4A566B";
-    const gap = 16;
-    const cardW = Math.floor((rect.w - gap * (cards.length - 1) - 16) / cards.length);
-    const cardH = Math.min(288, Math.max(210, rect.h - 140));
-    const cy = rect.cy + 14;
-    const tilts = [-0.032, 0.024, -0.020, 0.030];
+    const gap = 14;
+    const cardW = Math.floor((rect.w - gap * (cards.length - 1) - 12) / cards.length);
+    const cardH = Math.min(346, Math.max(246, rect.h - 110));
+    const cy = rect.cy + 8;
+    const tilts = [-0.028, 0.022, -0.018, 0.026];
+    const firstBid = stage?.beats?.[0]?.beat_id;
 
     ctx.save();
     if (actor.title) {
-      text(ctx, actor.title, rect.cx, rect.y + 34, rect.w - 24, {
-        font: '700 18px "IBM Plex Mono", monospace', color: muted, align: "center",
-      });
+      text(ctx, actor.title, rect.cx, rect.y + 30, rect.w - 20, { font: '700 22px "IBM Plex Mono", monospace', color: muted, align: "center" });
     }
     cards.forEach((c, idx) => {
       const bStart = _beatStart(stage, c.enter_beat);
+      const lead = c.enter_beat && c.enter_beat === firstBid ? 6 : 0;
       const p = bStart >= 0
-        ? A.clamp01((frame - bStart - Number(c.delay_f || 0)) / 12)
+        ? A.clamp01((frame - bStart + lead - Number(c.delay_f || 0)) / 12)
         : A.clamp01(((motion.traceProg ?? 1) * cards.length - idx * 0.55) / 0.75);
       if (p <= 0.02) return;
-      const cx = rect.x + 8 + idx * (cardW + gap) + Math.round(cardW / 2);
+      const cx = rect.x + 6 + idx * (cardW + gap) + Math.round(cardW / 2);
       const drop = (1 - A.easeOutExpo(p)) * 42;
       const col = _toneCol(c.tone || "ink", false);
-      const wash = c.tone === "loss" ? "#F9ECEA" : c.tone === "warn" ? "#F7F1E2" : c.tone === "gain" ? "#ECF5F2" : "#FFFDF8";
-      const barFrac = Math.max(0.18, Math.min(1.0, Number(c.meter ?? (1 - idx * 0.18))));
+      const wash = c.tone === "loss" ? "#FAF0EE" : c.tone === "warn" ? "#F8F2E4" : c.tone === "gain" ? "#EEF6F3" : "#FFFDF8";
+      const barFrac = Math.max(0.20, Math.min(1.0, Number(c.meter ?? (1 - idx * 0.18))));
 
       ctx.save();
       ctx.globalAlpha *= A.clamp01(p * 1.8);
-      ctx.fillStyle = isSlate ? "rgba(0,0,0,0.34)" : "rgba(22,31,48,0.13)";
+      ctx.fillStyle = isSlate ? "rgba(0,0,0,0.34)" : "rgba(22,31,48,0.14)";
       ctx.beginPath(); ctx.ellipse(cx + 3, cy + cardH / 2 + 12, cardW * 0.45, 9, 0, 0, Math.PI * 2); ctx.fill();
 
-      ctx.translate(cx, cy - drop);
-      ctx.rotate(tilts[idx % tilts.length]);
+      ctx.translate(cx, cy - drop); ctx.rotate(tilts[idx % tilts.length]);
       ctx.fillStyle = wash; Pr.roundRect(ctx, -cardW / 2, -cardH / 2, cardW, cardH, 3); ctx.fill();
-      ctx.strokeStyle = c.tone === "loss" ? "#C62828" : "rgba(22,31,48,0.24)";
-      ctx.lineWidth = c.tone === "loss" ? 2.2 : 1.4; ctx.stroke();
-      ctx.fillStyle = col; ctx.fillRect(-cardW / 2, -cardH / 2, cardW, 6);
+      ctx.strokeStyle = c.tone === "loss" ? "#C62828" : "rgba(22,31,48,0.28)";
+      ctx.lineWidth = c.tone === "loss" ? 2.4 : 1.5; ctx.stroke();
+      ctx.fillStyle = col; ctx.fillRect(-cardW / 2, -cardH / 2, cardW, 7);
 
-      // Mini illustrative bar window inside each desk slip
-      const winW = cardW - 24, winH = 74, winY = -cardH / 2 + 46;
+      // 4 archival L-shaped corner registration crop marks
+      const cm = 10, bx = cardW / 2 - 7, by = cardH / 2 - 7;
+      ctx.strokeStyle = "rgba(22,31,48,0.34)"; ctx.lineWidth = 1.4;
+      [[-bx, -by + 6, 1, 1], [bx, -by + 6, -1, 1], [-bx, by, 1, -1], [bx, by, -1, -1]].forEach(([x0, y0, sx, sy]) => {
+        ctx.beginPath(); ctx.moveTo(x0, y0 + sy * cm); ctx.lineTo(x0, y0); ctx.lineTo(x0 + sx * cm, y0); ctx.stroke();
+      });
+
+      // Crosshatched archival valuation meter window
+      const winW = cardW - 24, winH = 82, winY = -cardH / 2 + 52;
       ctx.fillStyle = "#EFE9DC"; ctx.fillRect(-winW / 2, winY, winW, winH);
-      ctx.fillStyle = col; ctx.fillRect(-winW / 2 + 8, winY + winH - Math.round((winH - 14) * barFrac) - 6, winW - 16, Math.round((winH - 14) * barFrac));
-      ctx.strokeStyle = "rgba(22,31,48,0.22)"; ctx.lineWidth = 1; ctx.strokeRect(-winW / 2, winY, winW, winH);
-
-      text(ctx, c.top_tag || "", 0, -cardH / 2 + 30, cardW - 16, {
-        font: '700 13px "IBM Plex Mono", monospace', color: "#4A566B", align: "center", skipAudit: true,
-      });
-      text(ctx, c.value || "", 0, winY + winH + 46, cardW - 14, {
-        font: '700 28px "IBM Plex Mono", monospace', color: col, align: "center", skipAudit: true,
-      });
-      if (c.sublabel) {
-        text(ctx, c.sublabel, 0, winY + winH + 74, cardW - 14, {
-          font: '700 13px "IBM Plex Mono", monospace', color: "#4A566B", align: "center", skipAudit: true,
-        });
+      const fillH = Math.round((winH - 14) * barFrac), fy0 = winY + winH - fillH - 6;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(-winW / 2 + 6, fy0, winW - 12, fillH); ctx.clip();
+      ctx.fillStyle = col; ctx.fillRect(-winW / 2 + 6, fy0, winW - 12, fillH);
+      ctx.strokeStyle = "rgba(255,253,248,0.28)"; ctx.lineWidth = 1.4;
+      for (let d = -winW; d < winW + winH; d += 10) {
+        ctx.beginPath(); ctx.moveTo(-winW / 2 + d, fy0 + fillH); ctx.lineTo(-winW / 2 + d + fillH, fy0); ctx.stroke();
       }
-      if (c.stamp && p > 0.72) {
-        ctx.save(); ctx.translate(0, cardH / 2 - 26); ctx.rotate(-0.07);
-        ctx.strokeStyle = "#C62828"; ctx.lineWidth = 2;
-        Pr.roundRect(ctx, -(cardW - 24) / 2, -13, cardW - 24, 26, 2); ctx.stroke();
-        text(ctx, c.stamp, 0, 5, cardW - 30, { font: '700 13px "IBM Plex Mono", monospace', color: "#C62828", align: "center", skipAudit: true });
+      ctx.restore();
+      ctx.strokeStyle = "rgba(22,31,48,0.28)"; ctx.lineWidth = 1.2; ctx.strokeRect(-winW / 2, winY, winW, winH);
+
+      text(ctx, c.top_tag || "", 0, -cardH / 2 + 36, cardW - 22, { font: '700 22px "IBM Plex Mono", monospace', color: "#344054", align: "center", skipAudit: true });
+      text(ctx, c.value || "", 0, winY + winH + 46, cardW - 14, { font: '700 32px "IBM Plex Mono", monospace', color: col, align: "center", skipAudit: true });
+      if (c.sublabel) text(ctx, c.sublabel, 0, winY + winH + 78, cardW - 16, { font: '700 20px "IBM Plex Mono", monospace', color: "#4A566B", align: "center", skipAudit: true });
+      if (c.stamp && p > 0.65) {
+        ctx.save(); ctx.translate(0, cardH / 2 - 30); ctx.rotate(-0.06);
+        ctx.strokeStyle = c.tone === "loss" ? "#C62828" : col; ctx.lineWidth = 2.2;
+        Pr.roundRect(ctx, -(cardW - 22) / 2, -16, cardW - 22, 32, 2); ctx.stroke();
+        text(ctx, c.stamp, 0, 6, cardW - 28, { font: '700 18px "IBM Plex Mono", monospace', color: c.tone === "loss" ? "#C62828" : col, align: "center", skipAudit: true });
         ctx.restore();
       }
       ctx.restore();
 
-      text(ctx, c.footer || "", cx, cy + cardH / 2 + 38, cardW + 4, {
-        font: '700 15px "IBM Plex Mono", monospace', color: muted, align: "center",
-      });
+      text(ctx, c.footer || "", cx, cy + cardH / 2 + 42, cardW + 4, { font: '700 22px "IBM Plex Mono", monospace', color: muted, align: "center" });
     });
     ctx.restore();
   }

@@ -177,3 +177,11 @@ def test_v53_ep004_physical_actors_camera_cue_and_pacing_guard() -> None:
     )
     assert "V53_INK_ANNOTATE_OK" in node_out
 
+    # ep005+ weak conjunction opener guard (while ep001..ep004 remain regression-clean)
+    ep5_weak = copy.deepcopy(ep4)
+    ep5_weak["episode_id"] = "ep005_credit_card_apr"
+    ep5_weak["stages"][0]["beats"][0]["text"] = "So check the hidden rate."
+    with pytest.raises(ValueError, match="weak conjunction opener"):
+        validate_script(ep5_weak)
+
+

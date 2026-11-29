@@ -146,7 +146,7 @@
       }
     }
 
-    const baseRel = isOpenerActor ? frame + 10 : frame - enterStart;
+    const baseRel = isOpenerActor ? frame + 10 : (enterIdx === 0 ? (frame - enterStart) + 6 : frame - enterStart);
     if (actor.verbs) evalVerbNode(state, actor.verbs, baseRel);
 
     // Evaluate any beat-triggered verb overlays (allows persistent stage mutations across beats!)

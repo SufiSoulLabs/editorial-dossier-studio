@@ -112,11 +112,8 @@
       A.drawDiagonalWipe(ctx, prog, "#C62828", "#F2C56B");
     } else if (mode === "paper_pull") {
       A.drawDiagonalWipe(ctx, prog, "#EFE9DC", "#C62828");
-    } else if (mode === "hard_ink_cut" && prog < 0.35) {
-      ctx.save();
-      ctx.fillStyle = `rgba(14,22,36,${(1 - prog / 0.35).toFixed(2)})`;
-      ctx.fillRect(0, 0, 1080, 1920);
-      ctx.restore();
+    } else if (mode === "hard_ink_cut") {
+      A.drawDiagonalWipe(ctx, prog, "#141F33", "#F2C56B");
     }
   }
 
@@ -125,12 +122,13 @@
     const stages = dir?.stages || [];
     const stIdx = Math.max(0, stages.findIndex((s) => s.stage_id === stage.stage_id));
     const prevStage = stIdx > 0 ? stages[stIdx - 1] : null;
+    const nextStage = stIdx + 1 < stages.length ? stages[stIdx + 1] : null;
     const stRel = Math.max(0, frame - (stage.start_frame || 0));
     const stDur = Math.max(1, (stage.end_frame || 1) - (stage.start_frame || 0));
     const sg = stage.scene_graph || {};
     const transMode = stage.camera_transition || sg.camera_transition || (stIdx === 0 ? "cold_open" : "paper_pull");
+    const nextMode = nextStage ? (nextStage.camera_transition || nextStage.scene_graph?.camera_transition || "paper_pull") : null;
 
-    // Detect active twist-silence vacuum
     const tw = dir?.twist_silence_window_ms;
     const ms = (frame / (dir?.fps || 30)) * 1000.0;
     const inVacuum = Boolean(tw && ms >= tw.start_ms && ms <= tw.end_ms);
@@ -140,27 +138,21 @@
     const [curWx, curWy] = _worldPos(stage, stIdx);
     const [prevWx, prevWy] = prevStage ? _worldPos(prevStage, stIdx - 1) : [curWx, curWy];
 
-    // Continuous drafting desk pan / dolly / zoom_detail interpolation
-    const transFrames = CONTINUOUS_MODES.has(transMode) ? 18 : 10;
+    const transFrames = CONTINUOUS_MODES.has(transMode) ? 18 : 7;
     const isContinuous = Boolean(prevStage && prevStage.scene_graph && CONTINUOUS_MODES.has(transMode) && stRel < transFrames);
     const tp = isContinuous ? A.aeEase(A.clamp01(stRel / transFrames)) : 1;
 
     const camWorldX = isContinuous ? A.lerp(prevWx, curWx, tp) : curWx;
     const camWorldY = isContinuous ? A.lerp(prevWy, curWy, tp) : curWy;
     const baseZoom = transMode === "dolly"
-      ? A.lerp(0.94, 1.02, A.easeOutExpo(stRel / Math.max(24, stDur)))
+      ? A.lerp(0.95, 1.02, A.easeOutExpo(stRel / Math.max(24, stDur)))
       : transMode === "zoom_detail"
-      ? A.lerp(0.92, 1.05, A.easeOutExpo(stRel / 22))
-      : 1.0 + 0.025 * A.clamp01(stRel / Math.max(30, stDur));
+      ? A.lerp(0.93, 1.05, A.easeOutExpo(stRel / 22))
+      : 1.0 + 0.024 * A.clamp01(stRel / Math.max(30, stDur));
 
-    const cam = A.computeCamera(frame, {
-      x: 0,
-      y: 0,
-      zoom: baseZoom,
-    });
+    const cam = A.computeCamera(frame, { x: 0, y: 0, zoom: baseZoom });
     const bgCam = Object.assign({}, cam, { x: -(camWorldX % 1080) * 0.25, y: -(camWorldY % 1920) * 0.25 });
 
-    // 1. Draw continuous background world (Daylight/Paper drafting table OR Luminous Prussian-Slate Noir)
     if (isSlate) {
       A.drawSlateStudio(ctx, frame, bgCam, inVacuum ? 1 : 0);
     } else {
@@ -168,7 +160,7 @@
       if (sg.horizon_y) A.drawStudioHorizon(ctx, sg.horizon_y, bgCam, world);
     }
 
-    // 2. Render outgoing + incoming stages in shared world coordinates during continuous desk moves
+    // Outgoing actors ALWAYS stay clamped alive >= cut (never erased into a blank frame during silence vacuum!)
     ctx.save();
     A.applyCam(ctx, cam, 1.0);
     if (isContinuous && prevStage) {
@@ -181,20 +173,22 @@
     }
     ctx.save();
     ctx.translate(curWx - camWorldX, curWy - camWorldY);
-    if (!inVacuum) {
-      if (isContinuous) window.__AUDIT_SKIP_CANVAS_TEXT__ = true;
-      _renderSceneGraphActors(ctx, stage, frame, isSlate);
-      window.__AUDIT_SKIP_CANVAS_TEXT__ = false;
-    }
+    if (isContinuous) window.__AUDIT_SKIP_CANVAS_TEXT__ = true;
+    if (inVacuum) ctx.globalAlpha *= 0.88;
+    _renderSceneGraphActors(ctx, stage, frame, isSlate);
+    window.__AUDIT_SKIP_CANVAS_TEXT__ = false;
     ctx.restore();
     ctx.restore();
 
-    // 3. Crisp polarity transition wipe (crimson_slash / paper_pull / hard_ink_cut)
-    if (!CONTINUOUS_MODES.has(transMode) && stIdx > 0 && stRel < transFrames) {
-      _drawTransitionOverlay(ctx, transMode, stRel / transFrames);
+    // Atomic cut-straddling wipes across [cut - 5f, cut + 7f] (12f total, peak opacity covers exact cut frame)
+    if (nextStage && nextMode && !CONTINUOUS_MODES.has(nextMode)) {
+      const preLead = frame - ((nextStage.start_frame || 0) - 5);
+      if (preLead > 0 && preLead <= 5) _drawTransitionOverlay(ctx, nextMode, preLead / 12);
+    }
+    if (!CONTINUOUS_MODES.has(transMode) && stIdx > 0 && stRel < 7) {
+      _drawTransitionOverlay(ctx, transMode, (stRel + 5) / 12);
     }
 
-    // 4. Optional twist vacuum tension bar (when silence drop occurs inside a grammar stage)
     let overlayHtml = "";
     if (inVacuum) {
       const vacW = (180 + 120 * Math.abs(Math.sin(frame * 0.25))).toFixed(0);

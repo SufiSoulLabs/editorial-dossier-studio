@@ -259,12 +259,12 @@
         // Cupped brass saucer pan beneath physical object
         ctx.fillStyle = "#D4A33A"; ctx.strokeStyle = "#161F30"; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(side.px - 74, panY); ctx.quadraticCurveTo(side.px, panY + 18, side.px + 74, panY); ctx.closePath(); ctx.fill(); ctx.stroke();
-        text(ctx, side.val, side.px, panY + 44, 188, { font: '700 26px "IBM Plex Mono", monospace', color: side.col, align: "center" });
-        text(ctx, side.lbl, side.px, panY + 68, 192, { font: '700 14px "IBM Plex Mono", monospace', color: pal.muted, align: "center" });
+        text(ctx, side.val, side.px, panY + 48, 220, { font: '700 30px "IBM Plex Mono", monospace', color: side.col, align: "center" });
+        text(ctx, side.lbl, side.px, panY + 76, 236, { font: '700 22px "IBM Plex Mono", monospace', color: pal.muted, align: "center" });
       } else {
         ctx.fillStyle = side.col; ctx.fillRect(side.px - 74, panY, 148, 10);
-        text(ctx, side.val, side.px, panY - 14, 176, { font: '700 28px "IBM Plex Mono", monospace', color: side.col, align: "center" });
-        text(ctx, side.lbl, side.px, panY + 34, 184, { font: '700 15px "IBM Plex Mono", monospace', color: pal.muted, align: "center" });
+        text(ctx, side.val, side.px, panY - 14, 196, { font: '700 30px "IBM Plex Mono", monospace', color: side.col, align: "center" });
+        text(ctx, side.lbl, side.px, panY + 38, 224, { font: '700 22px "IBM Plex Mono", monospace', color: pal.muted, align: "center" });
       }
     });
     ctx.restore();

@@ -71,7 +71,7 @@
       "world_pos": [0, 0],
       "eyebrow": "EXHIBIT A // THE MONTHLY PAYMENT BAIT",
       "wit_label": "LOW PAYMENT, LONG CHAIN",
-      "payload": { "arc_label": "01 BAIT" },
+      "payload": { "arc_label": "01 BAIT", "act_label": "01 BAIT" },
       "scene_graph": {
         "layout": "asymmetric_2_1",
         "horizon_y": 1120,
@@ -81,9 +81,11 @@
             "type": "stat_plate",
             "slot": "header",
             "framed": false,
-            "eyebrow": "DEALERSHIP PITCH // {principal_usd} AT {apr_pct}",
-            "value": "{pmt_84_usd} × 84 MOS",
-            "accent": "brass",
+            "display_style": "editorial_masthead",
+            "headline_serif": "“84 MONTHS”",
+            "headline_size": 98,
+            "ribbon": "HIDDEN COST: {int_84_usd} IN INTEREST",
+            "accent": "loss",
             "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 14 }
           },
           {
@@ -140,18 +142,27 @@
       "world_pos": [1180, 0],
       "eyebrow": "EXHIBIT B // THE INTEREST STAIRCASE",
       "wit_label": "SAME CAR, DOUBLE THE INTEREST",
-      "payload": { "arc_label": "02 STACK" },
+      "payload": { "arc_label": "02 STACK", "act_label": "02 STACK" },
       "scene_graph": {
         "layout": "solo_center",
         "horizon_y": 1135,
         "actors": [
+          {
+            "id": "s2_hdr",
+            "type": "stat_plate",
+            "slot": "header",
+            "framed": false,
+            "eyebrow": "INTEREST PAID ON {principal_usd} AT {apr_pct} APR",
+            "value": "{int_36_short} → {int_84_short}",
+            "accent": "brass",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 14 }
+          },
           {
             "id": "s2_stacks",
             "type": "stacked_units",
             "unit_kind": "bills",
             "slot": "primary",
             "show_trendline": true,
-            "title": "INTEREST PAID ON {principal_usd} AT {apr_pct} APR",
             "columns": [
               { "label": "36 MO", "units": 2, "display": "{int_36_short}", "accent": "gain", "enter_beat": "B04" },
               { "label": "48 MO", "units": 3, "display": "{int_48_short}", "delta": "{delta_48_short}", "accent": "brass", "enter_beat": "B05" },
@@ -197,7 +208,7 @@
       "is_twist_stage": true,
       "eyebrow": "EXHIBIT C // INSIDE THE FINANCE SHEET",
       "wit_label": "FOLLOW THE FINE PRINT",
-      "payload": { "arc_label": "03 $13.9K" },
+      "payload": { "arc_label": "03 $13.9K", "act_label": "03 $13.9K TRAP" },
       "scene_graph": {
         "layout": "solo_center",
         "vacuum_label": "AUDITING THE 84-MONTH CONTRACT",
@@ -254,22 +265,31 @@
       "world_pos": [2360, 0],
       "eyebrow": "EXHIBIT D // THE UNDERWATER CURVE",
       "wit_label": "VALUE FALLS FASTER THAN DEBT",
-      "payload": { "arc_label": "04 YR 4" },
+      "payload": { "arc_label": "04 YR 4", "act_label": "03 $13.9K TRAP" },
       "scene_graph": {
         "layout": "solo_center",
         "horizon_y": 1135,
         "actors": [
           {
+            "id": "s4_hdr",
+            "type": "stat_plate",
+            "slot": "header",
+            "framed": false,
+            "eyebrow": "YEAR-FOUR EQUITY GAP",
+            "value": "{val_yr4_short} CAR  ·  {bal_yr4_short} OWED",
+            "accent": "loss",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 14 }
+          },
+          {
             "id": "s4_slips",
             "type": "strip_sequence",
             "card_kind": "invoice",
             "slot": "primary",
-            "title": "CAR VALUE FADES WHILE DEBT STAYS HEAVY",
             "cards": [
-              { "top_tag": "YEAR 1", "value": "{val_yr1_short}", "sublabel": "EST VALUE", "footer": "DRIVE OFF", "tone": "gain", "meter": 0.80, "enter_beat": "B09", "delay_f": 0 },
-              { "top_tag": "YEAR 2", "value": "{val_yr2_short}", "sublabel": "EST VALUE", "footer": "SLIPPING", "tone": "brass", "meter": 0.67, "enter_beat": "B09", "delay_f": 10 },
-              { "top_tag": "YEAR 3", "value": "{val_yr3_short}", "sublabel": "EST VALUE", "footer": "HALF LEFT", "tone": "warn", "meter": 0.55, "enter_beat": "B10", "delay_f": 0 },
-              { "top_tag": "STILL OWED", "value": "{bal_yr4_short}", "sublabel": "ON {val_yr4_short} CAR", "footer": "YEAR 4", "tone": "loss", "meter": 0.44, "stamp": "UNDERWATER", "enter_beat": "B10", "delay_f": 10 }
+              { "top_tag": "YEAR 1", "value": "{val_yr1_short}", "sublabel": "VALUE", "footer": "YEAR 1", "tone": "gain", "meter": 0.80, "stamp": "DRIVE OFF", "enter_beat": "B09", "delay_f": 0 },
+              { "top_tag": "YEAR 2", "value": "{val_yr2_short}", "sublabel": "VALUE", "footer": "YEAR 2", "tone": "brass", "meter": 0.67, "stamp": "SLIPPING", "enter_beat": "B09", "delay_f": 10 },
+              { "top_tag": "YEAR 3", "value": "{val_yr3_short}", "sublabel": "VALUE", "footer": "YEAR 3", "tone": "warn", "meter": 0.55, "stamp": "HALF LEFT", "enter_beat": "B10", "delay_f": 0 },
+              { "top_tag": "OWED", "value": "{bal_yr4_short}", "sublabel": "{val_yr4_short} CAR", "footer": "YEAR 4", "tone": "loss", "meter": 0.44, "stamp": "UNDERWATER", "enter_beat": "B10", "delay_f": 10 }
             ],
             "verbs": { "verb": "draw_trace", "dur_f": 20 }
           }
@@ -301,7 +321,7 @@
       "world_pos": [2360, 0],
       "eyebrow": "EXHIBIT E // THE TRUE STICKER PRICE",
       "wit_label": "SEVEN YEARS FOR ONE CAR",
-      "payload": { "arc_label": "05 $59K" },
+      "payload": { "arc_label": "05 $59K", "act_label": "03 $13.9K TRAP" },
       "scene_graph": {
         "layout": "solo_center",
         "actors": [
@@ -327,8 +347,13 @@
             "count_to": 58916,
             "count_fmt": "usd_int",
             "stamp": "DEALER'S FAVORITE",
-            "sublabel": "84 MONTHS AT {apr_pct} APR  //  {extra_int_usd} EXTRA",
+            "sublabel": "84 MONTHS AT {apr_pct} APR",
             "accent": "loss",
+            "breakdown": [
+              { "label": "CAR PRICE", "value": "{principal_usd}", "accent": "brass" },
+              { "label": "84M INTEREST", "value": "{int_84_usd}", "accent": "loss" },
+              { "label": "VS 48M EXTRA", "value": "{extra_int_usd}", "accent": "loss" }
+            ],
             "enter_beat": "B12",
             "verbs": { "verb": "stamp_slam", "dur_f": 18, "shake_amp": 12, "rgb_split": 9 }
           }
@@ -361,7 +386,7 @@
       "world_pos": [3540, 0],
       "eyebrow": "EXHIBIT F // THE 48-MONTH RULE",
       "wit_label": "OWN THE CAR, NOT THE PAYMENT",
-      "payload": { "arc_label": "06 FIX" },
+      "payload": { "arc_label": "06 FIX", "act_label": "04 RULE" },
       "scene_graph": {
         "layout": "solo_center",
         "horizon_y": 1120,
@@ -380,18 +405,27 @@
             "right_value": "{int_84_short} INT",
             "right_weight": 1.18,
             "right_accent": "loss",
-            "verbs": { "verb": "draw_trace", "dur_f": 24 }
+            "exit_beat": "B14",
+            "verbs": { "verb": "draw_trace", "dur_f": 20 }
           },
           {
-            "id": "s6_rule",
+            "id": "s6_thesis",
             "type": "pull_quote",
-            "slot": "footer",
+            "slot": "primary",
             "framed": false,
-            "font_size": 40,
-            "quote": "Negotiate total price, never the payment.",
+            "font_size": 84,
+            "eyebrow": "DOSSIER 004 TAKEAWAY",
+            "quote": "Negotiate the total price, never the monthly payment.",
             "citation": "MAX 48-MONTH AUTO RULE",
             "accent": "gain",
-            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 14 }
+            "enter_beat": "B14",
+            "verbs": {
+              "mode": "sequence",
+              "items": [
+                { "verb": "ink_wipe", "dir": "ltr", "dur_f": 12 },
+                { "verb": "draw_trace", "dur_f": 14 }
+              ]
+            }
           }
         ]
       },
@@ -401,15 +435,15 @@
           "text": "Cap it at forty-eight months and save six thousand.",
           "hold_ms": 260,
           "foley": "box_thud",
-          "action": { "op": "weigh_terms", "targets": ["s6_scale", "s6_rule"] },
-          "verbs": [{ "actor": "s6_scale", "verb": "draw_trace", "dur_f": 24 }]
+          "action": { "op": "weigh_terms", "target": "s6_scale" },
+          "verbs": [{ "actor": "s6_scale", "verb": "draw_trace", "dur_f": 20 }]
         },
         {
           "beat_id": "B14",
           "text": "Which is why the monthly payment is the bait,",
           "hold_ms": 0,
           "foley": "paper_flip_soft",
-          "action": { "op": "loop_prime", "target": "s6_rule" }
+          "action": { "op": "reveal_thesis", "target": "s6_thesis" }
         }
       ]
     }

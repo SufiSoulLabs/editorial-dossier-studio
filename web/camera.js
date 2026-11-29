@@ -28,9 +28,14 @@
       const dur = Math.max(6, Number(cue.dur_f || 16));
       const p = A.aeEase(A.clamp01((frame - bt.start_frame) / dur));
       const targetRect = cue.target && actorRects[cue.target] ? actorRects[cue.target] : null;
-      const goalScale = cue.op === "pull_back" ? 1.0 : Math.min(1.18, Math.max(1.0, Number(cue.scale || 1.16)));
-      const goalCx = cue.op === "pull_back" ? safe.x + safe.w / 2 : (targetRect ? targetRect.cx : safe.x + safe.w / 2);
-      const goalCy = cue.op === "pull_back" ? safe.y + safe.h / 2 : (targetRect ? targetRect.cy + Number(cue.offset_y || 0) : safe.y + safe.h / 2);
+      const reqScale = Math.min(1.18, Math.max(1.0, Number(cue.scale || 1.16)));
+      const maxSafeScale = targetRect && targetRect.w > safe.w * 0.82 ? 1.03 : reqScale;
+      const goalScale = cue.op === "pull_back" ? 1.0 : Math.min(reqScale, maxSafeScale);
+      const rawCx = cue.op === "pull_back" ? safe.x + safe.w / 2 : (targetRect ? targetRect.cx : safe.x + safe.w / 2);
+      const rawCy = cue.op === "pull_back" ? safe.y + safe.h / 2 : (targetRect ? targetRect.cy + Number(cue.offset_y || 0) : safe.y + safe.h / 2);
+      const padX = (safe.w / 2) / Math.max(1, goalScale), padY = (safe.h / 2) / Math.max(1, goalScale);
+      const goalCx = Math.max(safe.x + padX, Math.min(safe.x2 - padX, rawCx));
+      const goalCy = Math.max(safe.y + padY, Math.min(safe.y2 - padY, rawCy));
       curScale = A.lerp(curScale, goalScale, p);
       curCx = A.lerp(curCx, goalCx, p);
       curCy = A.lerp(curCy, goalCy, p);

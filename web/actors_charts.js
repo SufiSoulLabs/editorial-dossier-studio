@@ -174,7 +174,9 @@
         ctx.fillStyle = _barColor(s.accent, pal);
         ctx.beginPath(); ctx.arc(ex, ey, 7, 0, Math.PI * 2); ctx.fill();
         if (s.end_label && trace > 0.7) {
-          text(ctx, s.end_label, ex - 10, ey - 14, 180, {
+          const dy = coords[idx + 1][1] - coords[idx][1];
+          const lblY = dy > 4 ? Math.min(rect.y + rect.h - 16, ey + 26) : Math.max(y0 + 18, ey - 16);
+          text(ctx, s.end_label, ex - 6, lblY, 180, {
             font: '700 17px "IBM Plex Mono", monospace', color: _barColor(s.accent, pal), align: "right",
           });
         }

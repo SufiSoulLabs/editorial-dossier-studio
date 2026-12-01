@@ -2,6 +2,7 @@
   "$schema": "reel-maker/thresholds-v1.json",
   "engine_version": "v5.4-frozen",
   "max_static_hold_s": 4.5,
+  "legacy_max_visual_hold_s": 10.5,
   "silence_target_dbfs": -120.0,
   "silence_qa_floor_dbfs": -48.0,
   "ocr_min_legible_pct": 95.0,

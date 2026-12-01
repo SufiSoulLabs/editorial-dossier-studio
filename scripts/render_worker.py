@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Zero-disk streaming Playwright renderer (4 tabs -> 16-frame queue -> 1 FFmpeg BT.709 pipe).
 
-Runs inside Modal 4-CPU / 8 GiB container (zero local Playwright per 4 GB Laptop Law).
+Runs inside Modal 4-CPU / 8 GiB container (zero local Playwright; cloud-only render).
 Fails loudly on any browser pageerror or console.error (SCARS.md).
 """
 from __future__ import annotations

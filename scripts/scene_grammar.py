@@ -10,6 +10,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from scripts.ffmpeg_metrics import load_thresholds
+
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_HISTORY_PATH = ROOT / "references/history.jsonl"
 
@@ -37,7 +39,7 @@ ALLOWED_VERBS = {
     "ink_annotate",
 }
 ALLOWED_CAMERA_CUES = {"zoom_in", "pull_back"}
-MAX_VISUAL_HOLD_S = 10.5
+MAX_VISUAL_HOLD_S = float(load_thresholds()["max_static_hold_s"])
 ALLOWED_CAMERA_TRANSITIONS = {
     "cold_open",
     "pan",
@@ -285,8 +287,12 @@ def validate_scene_graph(script: dict[str, Any], *, history_path: Path = DEFAULT
                 if a.get(k):
                     transition_beats.add(str(a[k]))
 
+        th = load_thresholds()
+        ep_m = re.match(r"^ep(\d+)", str(script.get("episode_id", "")), flags=re.IGNORECASE)
+        is_v54 = bool((ep_m and int(ep_m.group(1)) >= 6) or str(script.get("pacing_version", "")) >= "v5.4")
+        hold_limit_s = float(th["max_static_hold_s"]) if is_v54 else float(th["legacy_max_visual_hold_s"])
         wpm = float((script.get("voice") or {}).get("target_wpm") or 150)
-        strict_stage_cap = script.get("pacing_version") == "v5.3" or len(stages) >= 5
+        strict_stage_cap = is_v54 or script.get("pacing_version") == "v5.3" or len(stages) >= 5
         hold_s = 0.0
         stage_s = 0.0
         has_mid_shift = False
@@ -318,11 +324,11 @@ def validate_scene_graph(script: dict[str, Any], *, history_path: Path = DEFAULT
             ) / 1000.0
             hold_s += beat_s
             stage_s += beat_s
-            if hold_s > MAX_VISUAL_HOLD_S:
-                errors.append(f"{sid}.{bid}: static visual hold {hold_s:.1f}s exceeds {MAX_VISUAL_HOLD_S}s limit")
+            if hold_s > hold_limit_s:
+                errors.append(f"{sid}.{bid}: static visual hold {hold_s:.1f}s exceeds {hold_limit_s}s limit")
 
-        if strict_stage_cap and stage_s > MAX_VISUAL_HOLD_S and not has_mid_shift:
-            errors.append(f"{sid}: stage duration {stage_s:.1f}s exceeds {MAX_VISUAL_HOLD_S}s without mid-stage camera/actor shift")
+        if strict_stage_cap and stage_s > hold_limit_s and not has_mid_shift:
+            errors.append(f"{sid}: stage duration {stage_s:.1f}s exceeds {hold_limit_s}s without mid-stage camera/actor shift")
 
     errors.extend(check_anti_repeat(script, history_path=history_path))
     return errors

@@ -69,12 +69,18 @@
         slots[`node_${i}`] = clampRect({ x: innerX + i * (nW + nGap), y: railY, w: nW, h: railH });
       }
       slots.primary = slots.rail;
+    } else if (layoutName === "cold_open") {
+      // Bold 3-second scroll-stopper: <=4 frameless serif words over a giant 60-70% width hero illustration
+      const hlH = 148;
+      slots.cold_headline = clampRect({ x: innerX, y: topY, w: innerW, h: hlH });
+      slots.header = slots.cold_headline;
+      slots.hero = clampRect({ x: innerX, y: topY + hlH + 14, w: innerW, h: Math.max(360, bodyH - hlH - 14) });
+      slots.primary = slots.hero;
     } else {
-      // solo_center (default)
-      const soloW = Math.min(innerW, 772);
-      const soloX = innerX + Math.floor((innerW - soloW) / 2);
-      slots.primary = clampRect({ x: soloX, y: topY, w: soloW, h: bodyH });
+      // solo_center (default): full safe width so hero matte illustrations span 60-70% of 1080px cleanly
+      slots.primary = clampRect({ x: innerX, y: topY, w: innerW, h: bodyH });
       slots.center = slots.primary;
+      slots.hero = slots.primary;
     }
 
     slots.full = clampRect({ x: innerX, y: topY, w: innerW, h: bodyH });

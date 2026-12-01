@@ -2,10 +2,21 @@
 """Neutral FFmpeg ITU-R BS.1770-4 loudness & cut-integrity frame auditor (shared without stage cross-imports)."""
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 from pathlib import Path
 from typing import Any
+
+_ROOT = Path(__file__).resolve().parent.parent
+
+
+def load_thresholds() -> dict[str, Any]:
+    """Load Single Source of Truth numeric thresholds from config/thresholds.json (local or Modal /app)."""
+    for cand in (_ROOT / "config/thresholds.json", Path("/app/config/thresholds.json")):
+        if cand.exists():
+            return json.loads(cand.read_text(encoding="utf-8"))
+    raise FileNotFoundError("Missing config/thresholds.json SSOT file")
 
 
 def measure_ebur128_ffmpeg(wav_path: Path, ffmpeg_bin: str = "ffmpeg") -> dict[str, float]:
@@ -101,7 +112,7 @@ def audit_max_static_hold(
     vid_path: Path,
     tmp_dir: Path,
     *,
-    max_hold_s: float = 4.5,
+    max_hold_s: float | None = None,
     sample_step_s: float = 0.5,
     min_delta: float = 3.0,
 ) -> dict[str, Any]:
@@ -112,6 +123,8 @@ def audit_max_static_hold(
     import numpy as np
 
     _ = tmp_dir  # retained in signature for call-site parity with audit_cut_and_tail_frames
+    if max_hold_s is None:
+        max_hold_s = float(load_thresholds()["max_static_hold_s"])
     fps = 1.0 / max(0.1, sample_step_s)
     vf = f"fps={fps:.4f},crop=824:680:64:420,scale=16:16:flags=area"
     proc = subprocess.run(

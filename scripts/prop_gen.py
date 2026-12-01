@@ -245,7 +245,7 @@ def generate_props_batch_l40s(specs: list[dict[str, Any]]) -> dict[str, Any]:
             Image.fromarray((pred * 255).astype(np.uint8)).resize(raw_img.size, Image.Resampling.BILINEAR),
             dtype=np.float32,
         ) / 255.0
-        hero = _decontaminate_and_crop(raw_img, alpha_768, max_side=int(sp.get("max_side", 512)))
+        hero = _decontaminate_and_crop(raw_img, alpha_768, max_side=int(sp.get("max_side", 768)))
         xray = _build_blueprint_xray(hero)
         hb, xb = _to_png(hero), _to_png(xray)
         results[key] = {
@@ -306,7 +306,7 @@ def main(script: str = "episodes/ep002_memory_rewrite/1_script.json", force: boo
         ):
             print(f"[prop-gen] Cache HIT for '{key}' ({p_hash}); $0.00.")
             continue
-        to_run.append({"key": key, "prompt": prompt, "seed": seed, "max_side": int(sp.get("max_side", 512)), "prompt_hash": p_hash})
+        to_run.append({"key": key, "prompt": prompt, "seed": seed, "max_side": int(sp.get("max_side", 768)), "prompt_hash": p_hash})
 
     if not to_run:
         return

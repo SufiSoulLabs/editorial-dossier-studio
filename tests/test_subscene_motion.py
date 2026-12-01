@@ -32,11 +32,13 @@ def test_anti_spoiler_catches_ep005_leaks_and_passes_when_deferred(tmp_path: Pat
     assert "Frame-0 spoiler leaks numeric punchline '9%'" in msg
     assert "pre_silence_ms twist beat repeats text already spoiled on screen" in msg
 
-    # Deferring spoilers via ribbon_enter_beat / enter_beat + novel twist line + matte props passes cleanly
+    # Deferring spoilers via ribbon_enter_beat / enter_beat + novel twist line + 4 matte props passes cleanly
     ep6_ok = copy.deepcopy(ep6_bad)
     ep6_ok["props"] = [
         {"key": "paper_house", "subject": "flat cream paper American gabled house with terracotta roof and ink windows", "seed": 601},
         {"key": "brass_pendulum", "subject": "flat matte ochre and dark slate architectural pendulum with charcoal ink lines", "seed": 602},
+        {"key": "folded_deed", "subject": "flat matte ivory paper property deed folded in thirds with crimson seal", "seed": 603},
+        {"key": "mail_envelope", "subject": "flat matte cream paper monthly statement envelope with charcoal ink flap", "seed": 604},
     ]
     ep6_ok["cover"]["scene_graph"]["actors"][0]["prop_key"] = "paper_house"
     ep6_ok["stages"][0]["scene_graph"]["actors"][0]["prop_key"] = "paper_house"
@@ -65,6 +67,17 @@ def test_anti_spoiler_catches_ep005_leaks_and_passes_when_deferred(tmp_path: Pat
     ep6_bad_wm["stages"][0]["scene_graph"]["actors"][-1]["watermark_prop"] = "missing_prop"
     with pytest.raises(ValueError, match="kinetic_intercut watermark_prop"):
         validate_script(ep6_bad_wm, history_path=hist)
+
+    # Fewer than 4 props or burned-in EP.06 eyebrow must fail loudly on ep006+
+    ep6_few = copy.deepcopy(ep6_ok)
+    ep6_few["props"] = ep6_few["props"][:2]
+    with pytest.raises(ValueError, match="outside 4..6 bespoke matte prop range"):
+        validate_script(ep6_few, history_path=hist)
+
+    ep6_epnum = copy.deepcopy(ep6_ok)
+    ep6_epnum["stages"][0]["eyebrow"] = "EXHIBIT B // EP.06 MORTGAGE"
+    with pytest.raises(ValueError, match="burned-in episode number forbidden"):
+        validate_script(ep6_epnum, history_path=hist)
 
 
 def test_js_kinetic_intercut_mutate_beat_scale_clamp_and_pan_midpoint() -> None:
@@ -237,4 +250,61 @@ def test_batch3_matte_prop_lock_and_6ep_anti_repeat() -> None:
     ep6_fresh["stages"][0]["scene_graph"]["actors"][0]["left_icon"] = "boarding_stub"
     ep6_fresh["stages"][0]["scene_graph"]["actors"][0]["right_icon"] = "baggage_tag"
     assert check_anti_repeat(ep6_fresh) == []
+
+
+def test_pass2_hero_art_cold_open_clean_chrome_and_oled_x264() -> None:
+    rw_src = (ROOT / "scripts/render_worker.py").read_text(encoding="utf-8")
+    assert "aq-mode=3:aq-strength=0.9" in rw_src
+    pg_src = (ROOT / "scripts/prop_gen.py").read_text(encoding="utf-8")
+    assert 'get("max_side", 768)' in pg_src
+
+    node_code = r"""
+    global.window = global;
+    require('./web/ae_core.js');
+    require('./web/ae_props_desk.js');
+    require('./web/ae_props_hybrid.js');
+    require('./web/layouts.js');
+    require('./web/verbs.js');
+    require('./web/actors_cinema.js');
+    require('./web/actors.js');
+    require('./web/kinetic_widgets.js');
+
+    // 1. Verify cold_open layout + hero prop 60-70% width (648..756px) inside x:[64..888] + zero SPECIMEN by default
+    const slots = window.GrammarLayouts.solveLayout('cold_open', [
+      { id: 'hl', slot: 'cold_headline' }, { id: 'hero', slot: 'hero' },
+    ]);
+    for (const r of [slots.cold_headline, slots.hero]) {
+      if (r.x < 64 || r.x + r.w > 888 || r.y < 378 || r.y + r.h > 1206) {
+        throw new Error('cold_open slot escaped safe zone: ' + JSON.stringify(r));
+      }
+    }
+    let capturedOpts = null;
+    window.AEHybridProps.hasProp = () => true;
+    window.AEHybridProps.drawHybridProp = (_ctx, _k, _cx, _cy, opts) => { capturedOpts = opts; return { drawW: opts.targetWidth, drawH: 500 }; };
+    const ctx = { save(){}, restore(){}, translate(){}, scale(){}, rotate(){}, beginPath(){}, closePath(){}, fillRect(){}, measureText(s){ return { width: s.length * 10 }; }, fillText(){} };
+    window.GrammarActors.renderActor(ctx, {
+      id: 'hero', type: 'gouache_prop', slot: 'hero', prop_key: 'gift_card', width_pct: 0.65, specimen_label: 'SPECIMEN 06',
+    }, slots.hero, slots, window.GrammarVerbs.defaultState(), 0, false, { stage_id: 'S1', beats: [{ beat_id: 'B01', start_frame: 0 }] });
+    if (!capturedOpts || capturedOpts.targetWidth < 648 || capturedOpts.targetWidth > 756) {
+      throw new Error('Hero prop width outside 60-70% of 1080px: ' + JSON.stringify(capturedOpts));
+    }
+    if (capturedOpts.showSpecimen !== false) throw new Error('SPECIMEN brackets should be off by default');
+
+    // 2. Verify cold_open headline Frame-0 opacity=1.0 and clean 1-line EXHIBIT B eyebrow (no FOLIO / EP.XX / arc-track)
+    let hlAlpha = 0, hlDrawn = '';
+    const ctx2 = Object.assign({}, ctx, { fillText(s) { hlDrawn = s; hlAlpha = this.globalAlpha; }, globalAlpha: 0.2 });
+    window.GrammarCinemaActors.drawColdOpenHeadline(ctx2, { headline_serif: 'The Forgotten Loan', accent: 'loss' }, slots.cold_headline, false);
+    if (hlAlpha !== 1.0 || hlDrawn !== 'The Forgotten Loan') throw new Error('cold_open Frame-0 failed: ' + hlAlpha + ' ' + hlDrawn);
+
+    const html = window.KineticWidgets.renderMinimalChrome(
+      { eyebrow: 'EXHIBIT B // EP.06 01 PHANTOM CURRENCY' }, 0, 4, 0, 1200, false, [], true
+    );
+    if (html.includes('FOLIO') || html.includes('EP.06') || html.includes('arc-track') || !html.includes('EXHIBIT B // PHANTOM CURRENCY')) {
+      throw new Error('Clean chrome failed: ' + html);
+    }
+    console.log('PASS2_HERO_COLDOPEN_CHROME_OK');
+    """
+    out = subprocess.check_output(["node", "-e", node_code], cwd=ROOT, text=True)
+    assert "PASS2_HERO_COLDOPEN_CHROME_OK" in out
+
 

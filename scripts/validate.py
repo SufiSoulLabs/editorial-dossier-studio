@@ -291,16 +291,23 @@ def validate_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HIST
 
     pv = str(script.get("pacing_version", ""))
     if ep_num >= 6 or pv >= "v5.4":
+        from scripts.ffmpeg_metrics import load_thresholds
         from scripts.prop_gen import check_matte_prop_subject
 
+        th = load_thresholds()
         errors.extend(_validate_anti_spoiler(script))
-        for p in script.get("props") or []:
-            if isinstance(p, dict):
-                bad = check_matte_prop_subject(f"{p.get('key', '')} {p.get('subject', '')}")
-                if bad:
-                    errors.append(
-                        f"props.{p.get('key', '?')}: banned gloss/3D trigger word(s) {bad} (flat matte gouache only)"
-                    )
+        props = [p for p in (script.get("props") or []) if isinstance(p, dict)]
+        p_cfg = th.get("props_per_episode") or {"min": 4, "max": 6}
+        if not is_smoke and not (int(p_cfg["min"]) <= len(props) <= int(p_cfg["max"])):
+            errors.append(f"props count={len(props)} outside {p_cfg['min']}..{p_cfg['max']} bespoke matte prop range (ep006+)")
+        for p in props:
+            bad = check_matte_prop_subject(f"{p.get('key', '')} {p.get('subject', '')}")
+            if bad:
+                errors.append(f"props.{p.get('key', '?')}: banned gloss/3D trigger word(s) {bad} (flat matte gouache only)")
+        for st in stages:
+            eb = str(st.get("eyebrow", ""))
+            if re.search(r"\bep\.?\s*\d+|\bepisode\s+\d+", eb, flags=re.IGNORECASE):
+                errors.append(f"{st.get('stage_id', '?')}: burned-in episode number forbidden in eyebrow '{eb}' (use EXHIBIT B // <PILLAR>)")
 
     errors.extend(validate_scene_graph(script, history_path=history_path))
 

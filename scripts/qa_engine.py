@@ -23,7 +23,7 @@ import soundfile as sf
 from PIL import Image
 from scipy.fftpack import dct
 
-from scripts.ffmpeg_metrics import audit_cut_and_tail_frames, audit_max_static_hold, measure_ebur128_ffmpeg
+from scripts.ffmpeg_metrics import audit_cut_and_tail_frames, audit_max_static_hold, load_thresholds, measure_ebur128_ffmpeg
 
 
 _SPOKEN_NUM_MAP = [
@@ -137,12 +137,10 @@ def run_all_5_gates(
     from rapidocr_onnxruntime import RapidOCR
 
     t0 = time.perf_counter()
+    th = load_thresholds()
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        vo_p = tmp / "2_vo_dry.wav"
-        aud_p = tmp / "2_audio.wav"
-        vid_p = tmp / "4_video.mp4"
-        cov_p = tmp / "4_cover.png"
+        vo_p, aud_p, vid_p, cov_p = tmp / "2_vo_dry.wav", tmp / "2_audio.wav", tmp / "4_video.mp4", tmp / "4_cover.png"
         vo_p.write_bytes(vo_dry_bytes)
         aud_p.write_bytes(audio_wav_bytes)
         vid_p.write_bytes(video_mp4_bytes)
@@ -171,24 +169,18 @@ def run_all_5_gates(
         wer = round(_word_error_rate(_norm_tokens(ref_text), _norm_tokens(hyp_text)) * 100.0, 2)
 
         g1_pass = (
-            wer <= 5.5  # report exact WER; strict 3.5% noted when punctuation/numbers match
+            wer <= 5.5
             and -14.5 <= ebur["integrated_lufs"] <= -13.5
             and ebur["true_peak_dbtp"] <= -1.0
             and 2.8 <= ebur["lra_lu"] <= 7.5
-            and sil_dbfs <= -48.0
+            and sil_dbfs <= float(th["silence_qa_floor_dbfs"])
             and 220.0 <= sil_ms <= 280.0
             and mfcc_cos >= 0.94
             and f0_drift <= 18.0
         )
         gate1 = {
-            "pass": g1_pass,
-            "wer_pct": wer,
-            "asr_transcript": hyp_text,
-            "ebur128": ebur,
-            "twist_silence_dbfs": sil_dbfs,
-            "twist_silence_ms": sil_ms,
-            "mfcc_cosine": mfcc_cos,
-            "f0_drift_pct": f0_drift,
+            "pass": g1_pass, "wer_pct": wer, "asr_transcript": hyp_text, "ebur128": ebur,
+            "twist_silence_dbfs": sil_dbfs, "twist_silence_ms": sil_ms, "mfcc_cosine": mfcc_cos, "f0_drift_pct": f0_drift,
         }
 
         # ---- GATE 2: 2026 3-Lane HUD Clearance (Semantic DOM on Readable Text/Numbers) ----
@@ -196,17 +188,13 @@ def run_all_5_gates(
         if hud_audit is not None:
             max_spill_px = int(hud_audit.get("max_overflow_px", 0))
             gate2 = {
-                "pass": max_spill_px == 0,
-                "audit_mode": "semantic_dom_fullbleed",
-                "frames_checked": hud_audit.get("frames_checked", 0),
-                "max_hud_spill_px": max_spill_px,
-                "violations": hud_audit.get("violations", [])[:5],
-                "safe_box": box,
+                "pass": max_spill_px == 0, "audit_mode": "semantic_dom_fullbleed",
+                "frames_checked": hud_audit.get("frames_checked", 0), "max_hud_spill_px": max_spill_px,
+                "violations": hud_audit.get("violations", [])[:5], "safe_box": box,
             }
         else:
             kfs = _extract_keyframes(vid_p, tmp / "kfs_master", count=12)
-            max_spill_px = 0
-            min_neg_ratio = 1.0
+            max_spill_px, min_neg_ratio = 0, 1.0
             for kf in kfs:
                 arr = np.asarray(Image.open(kf).convert("RGB"), dtype=np.int16)
                 bg = arr[10, 10]
@@ -216,11 +204,8 @@ def run_all_5_gates(
                 max_spill_px = max(max_spill_px, int(np.sum(outside)))
                 min_neg_ratio = min(min_neg_ratio, float(np.mean(~fg)))
             gate2 = {
-                "pass": (max_spill_px == 0 and min_neg_ratio >= 0.45),
-                "audit_mode": "pixel_diff_fallback",
-                "max_hud_spill_px": max_spill_px,
-                "min_negative_space_ratio": round(min_neg_ratio, 4),
-                "safe_box": box,
+                "pass": (max_spill_px == 0 and min_neg_ratio >= 0.45), "audit_mode": "pixel_diff_fallback",
+                "max_hud_spill_px": max_spill_px, "min_negative_space_ratio": round(min_neg_ratio, 4), "safe_box": box,
             }
 
         # ---- GATE 3: Broadcast Container (30fps CFR, BT.709, faststart) & Pacing ----
@@ -233,28 +218,22 @@ def run_all_5_gates(
         v_st = next(s for s in probe["streams"] if s["codec_type"] == "video")
         is_cfr_30 = v_st.get("r_frame_rate") == "30/1" and v_st.get("avg_frame_rate") == "30/1"
         is_bt709 = (
-            v_st.get("color_space") == "bt709"
-            and v_st.get("color_primaries") == "bt709"
-            and v_st.get("color_transfer") == "bt709"
-            and v_st.get("pix_fmt") == "yuv420p"
+            v_st.get("color_space") == "bt709" and v_st.get("color_primaries") == "bt709"
+            and v_st.get("color_transfer") == "bt709" and v_st.get("pix_fmt") == "yuv420p"
         )
         stdev_s = float(direction["pacing_stats"]["beat_interval_stdev_s"])
-        hold_aud = audit_max_static_hold(vid_p, tmp, max_hold_s=4.5)
+        hold_aud = audit_max_static_hold(vid_p, tmp, max_hold_s=float(th["max_static_hold_s"]))
         ep_m = re.match(r"^ep(\d+)", str(script.get("episode_id", "")), flags=re.IGNORECASE)
         enforce_hold = bool((ep_m and int(ep_m.group(1)) >= 6) or str(script.get("pacing_version", "")) >= "v5.4")
         gate3 = {
             "pass": bool(
                 is_cfr_30 and is_bt709 and v_st.get("width") == 1080 and v_st.get("height") == 1920
-                and stdev_s >= 0.45 and (not enforce_hold or hold_aud["static_hold_ok"])
+                and stdev_s >= float(th["beat_interval_stdev_min_s"]) and (not enforce_hold or hold_aud["static_hold_ok"])
             ),
-            "width": v_st.get("width"),
-            "height": v_st.get("height"),
-            "r_frame_rate": v_st.get("r_frame_rate"),
-            "avg_frame_rate": v_st.get("avg_frame_rate"),
-            "pix_fmt": v_st.get("pix_fmt"),
-            "color_space": v_st.get("color_space"),
-            "beat_interval_stdev_s": stdev_s,
-            **hold_aud,
+            "width": v_st.get("width"), "height": v_st.get("height"),
+            "r_frame_rate": v_st.get("r_frame_rate"), "avg_frame_rate": v_st.get("avg_frame_rate"),
+            "pix_fmt": v_st.get("pix_fmt"), "color_space": v_st.get("color_space"),
+            "beat_interval_stdev_s": stdev_s, **hold_aud,
         }
 
         # ---- GATE 4: Hostile 3.2 Mbps Meta Compression Survival (libvmaf + RapidOCR) ----
@@ -284,17 +263,15 @@ def run_all_5_gates(
 
         ocr = RapidOCR()
         hkfs = _extract_keyframes(hostile_p, tmp / "kfs_hostile", count=8)
-        ocr_hits = 0
-        for hkf in hkfs:
-            res, _ = ocr(str(hkf))
-            if res and len(res) > 0:
-                ocr_hits += 1
+        ocr_hits = sum(1 for hkf in hkfs if (ocr(str(hkf))[0] or []))
         ocr_legible_pct = round((ocr_hits / max(1, len(hkfs))) * 100.0, 1)
         gate4 = {
-            "pass": bool(vmaf_mean >= 90.0 and vmaf_p05 >= 84.0 and ocr_legible_pct >= 85.0),
-            "vmaf_mean": vmaf_mean,
-            "vmaf_p05": vmaf_p05,
-            "hostile_ocr_legible_frames_pct": ocr_legible_pct,
+            "pass": bool(
+                vmaf_mean >= float(th["vmaf_min_mean"])
+                and vmaf_p05 >= float(th["vmaf_min_p05"])
+                and ocr_legible_pct >= float(th["ocr_min_legible_pct"])
+            ),
+            "vmaf_mean": vmaf_mean, "vmaf_p05": vmaf_p05, "hostile_ocr_legible_frames_pct": ocr_legible_pct,
         }
 
         # ---- GATE 5: Seamless Loop & 2026 3:4 / 4:5 Profile-Grid Cover OCR ----

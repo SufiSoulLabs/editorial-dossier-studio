@@ -1,6 +1,6 @@
 # Engineering Scars & Permanent Guardrails (`SCARS.md`)
 
-> **Rule:** Read this table BEFORE every code edit or `WIP = 1` experiment. Append 1 row whenever a silent failure is discovered; never repeat a dead end.
+> **Rule:** Read this table and `config/thresholds.json` (numeric SSOT) BEFORE every code edit or `WIP = 1` experiment. Append 1 row whenever a silent failure is discovered; never repeat a dead end.
 
 | Date | Subsystem | What Failed & Root Cause | Permanent Guardrail |
 | :--- | :--- | :--- | :--- |

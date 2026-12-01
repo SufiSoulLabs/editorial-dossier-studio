@@ -13,7 +13,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_HISTORY_PATH = ROOT / "references/history.jsonl"
 
-ALLOWED_LAYOUTS = {"solo_center", "split_lr", "stack_tb", "asymmetric_2_1", "timeline_rail"}
+ALLOWED_LAYOUTS = {"cold_open", "solo_center", "split_lr", "stack_tb", "asymmetric_2_1", "timeline_rail"}
 ALLOWED_ACTORS = {
     "gouache_prop",
     "stat_plate",
@@ -269,6 +269,10 @@ def validate_scene_graph(script: dict[str, Any], *, history_path: Path = DEFAULT
                 errors.append(f"{sid}.{aid}: gouache_prop key '{a.get('prop_key')}' not declared in script.props")
             if atype == "kinetic_intercut" and a.get("watermark_prop") and a["watermark_prop"] not in prop_keys:
                 errors.append(f"{sid}.{aid}: kinetic_intercut watermark_prop '{a['watermark_prop']}' not in script.props")
+            if a.get("display_style") == "cold_open" or a.get("slot") == "cold_headline":
+                hl_words = str(a.get("headline_serif") or a.get("quote") or a.get("value") or "").split()
+                if len(hl_words) > 4:
+                    errors.append(f"{sid}.{aid}: cold_open headline exceeds 4-word limit ({len(hl_words)} words)")
             if atype == "connector_arrow":
                 if a.get("from") not in actor_ids or a.get("to") not in actor_ids:
                     errors.append(f"{sid}.{aid}: connector_arrow from/to must reference actor ids in {sid}")

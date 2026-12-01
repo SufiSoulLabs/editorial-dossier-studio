@@ -206,7 +206,29 @@
     ctx.restore();
   }
 
-  const api = { beatStart, evalMutationState, drawKineticIntercut, drawThesisPlaque, drawMutateBanner, drawHangingTag };
+  function drawColdOpenHeadline(ctx, actor, rect, isSlate) {
+    // Frame-0 scroll-stopper: opacity=1.0 at t=0.0s, zero fade-in from blank, <=4 bold frameless serif words
+    const text = MT();
+    const ink = isSlate ? "#FAF7F0" : "#161F30";
+    const accent = actor.accent === "gain" ? (isSlate ? "#3AD2BE" : "#0B7A6E")
+      : actor.accent === "brass" ? (isSlate ? "#F2C56B" : "#8C5E08") : (isSlate ? "#FF6B57" : "#C62828");
+    const raw = String(actor.headline_serif || actor.quote || actor.value || "").trim();
+    const words = raw.split(/\s+/).filter(Boolean).slice(0, 4);
+    const label = words.join(" ");
+    const fSize = Math.min(104, Math.max(76, Number(actor.headline_size || actor.font_size || 96)));
+    ctx.save();
+    ctx.globalAlpha = 1.0;
+    const baseY = rect.cy + Math.round(fSize * 0.28);
+    text(ctx, label, rect.cx, baseY, rect.w - 16, {
+      font: `400 ${fSize}px "Instrument Serif", Georgia, serif`, color: ink,
+    });
+    const ruleW = Math.min(rect.w * 0.42, 280);
+    ctx.fillStyle = accent;
+    ctx.fillRect(rect.cx - ruleW / 2, Math.min(rect.y + rect.h - 10, baseY + 22), ruleW, 4);
+    ctx.restore();
+  }
+
+  const api = { beatStart, evalMutationState, drawKineticIntercut, drawThesisPlaque, drawMutateBanner, drawHangingTag, drawColdOpenHeadline };
   if (typeof window !== "undefined") window.GrammarCinemaActors = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

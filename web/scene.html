@@ -260,7 +260,7 @@
     l1.innerHTML = window.KineticWidgets.renderMinimalChrome(
       scene.chromeStage || st,
       scene.chromeStIdx !== undefined ? scene.chromeStIdx : stIdx,
-      DIR.stages.length, renderIdx, total, isSlate, DIR.stages
+      DIR.stages.length, renderIdx, total, isSlate, DIR.stages, isGrammar
     );
     l2.innerHTML = scene.overlayHtml;
     l3.innerHTML = isLoopLock ? "" : window.KineticWidgets.renderCenteredCaptions(bt, frameIdx, DIR.fps, isSlate);

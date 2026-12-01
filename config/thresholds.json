@@ -1,0 +1,26 @@
+{
+  "$schema": "reel-maker/thresholds-v1.json",
+  "engine_version": "v5.4-frozen",
+  "max_static_hold_s": 4.5,
+  "silence_target_dbfs": -120.0,
+  "silence_qa_floor_dbfs": -48.0,
+  "ocr_min_legible_pct": 95.0,
+  "beat_interval_stdev_min_s": 0.45,
+  "vmaf_min_mean": 90.0,
+  "vmaf_min_p05": 84.0,
+  "safe_zone_ig": {
+    "x_min": 64,
+    "x_max": 888,
+    "y_min": 270,
+    "y_max": 1375
+  },
+  "hero_prop_width_pct": {
+    "min": 0.60,
+    "max": 0.70
+  },
+  "props_per_episode": {
+    "min": 4,
+    "max": 6
+  },
+  "min_pytest_count": 32
+}

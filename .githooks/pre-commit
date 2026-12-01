@@ -2,23 +2,58 @@
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"
+GIT_DIR="$(git rev-parse --git-dir)"
 cd "$ROOT"
+
+# 1. Block direct commits on main (permit clean branch merges & squash merges)
+BRANCH="$(git symbolic-ref --short HEAD 2>/dev/null || true)"
+if [ "$BRANCH" = "main" ] && [ ! -f "$GIT_DIR/MERGE_HEAD" ] && [ ! -f "$GIT_DIR/SQUASH_MSG" ]; then
+  echo "[pre-commit] BLOCKED: direct commit on 'main' forbidden. Branch first and merge cleanly." >&2
+  exit 1
+fi
+
+# 2. Block real .env files and large media (> 5 MB) from staging
+while IFS= read -r staged; do
+  [ -z "$staged" ] && continue
+  base="$(basename "$staged")"
+  if [[ "$base" == .env || "$base" == .env.* ]] && [[ "$base" != ".env.example" ]]; then
+    echo "[pre-commit] BLOCKED: staged secret env file '$staged'." >&2
+    exit 1
+  fi
+  if [ -f "$staged" ]; then
+    sz="$(wc -c < "$staged")"
+    if [ "$sz" -gt 5242880 ]; then
+      echo "[pre-commit] BLOCKED: staged file '$staged' is ${sz} bytes (> 5 MB limit)." >&2
+      exit 1
+    fi
+  fi
+done < <(git diff --cached --name-only --diff-filter=ACM)
 
 PY="python3"
 if [ -x ".venv/bin/python" ]; then
   PY=".venv/bin/python"
 fi
 
+# 3. Check JS syntax across web/*.js
 if command -v node >/dev/null 2>&1; then
   for f in web/*.js; do
     node --check "$f"
   done
 fi
 
-"$PY" -m pytest tests/ -q
+# 4. Run pytest and enforce minimum test-count floor from config/thresholds.json (>= 32)
+MIN_TESTS="$("$PY" -c "import json; print(json.load(open('config/thresholds.json')).get('min_pytest_count', 32))")"
+OUT="$("$PY" -m pytest tests/ -q)"
+echo "$OUT"
+PASSED="$(echo "$OUT" | grep -Eo '[0-9]+ passed' | tail -n 1 | awk '{print $1}')"
+if [ -z "$PASSED" ] || [ "$PASSED" -lt "$MIN_TESTS" ]; then
+  echo "[pre-commit] BLOCKED: only '${PASSED:-0}' pytest tests ran (floor=${MIN_TESTS})." >&2
+  exit 1
+fi
 
+# 5. Validate all episode scripts
 for script_json in episodes/*/1_script.json; do
   "$PY" -m scripts.validate "$script_json" >/dev/null
 done
 
-echo "[pre-commit] All JS syntax, hygiene locks, contract tests, and episode schemas PASS."
+echo "[pre-commit] PASS (${PASSED} tests >= ${MIN_TESTS}, JS syntax, hygiene, drift & episode schemas OK)."

@@ -72,22 +72,29 @@
   function drawGouacheProp(ctx, actor, rect, motion, frame, isSlate) {
     const H = HP();
     if (!H || !H.hasProp(actor.prop_key)) return;
-    const hasSpec = Boolean(actor.specimen_label);
-    const maxH = Math.min(rect.h - (hasSpec ? 110 : 34), rect.w * 0.88, actor.max_height || 390);
+    const isHero = rect.w >= 620 || actor.slot === "hero" || actor.slot === "primary" || actor.slot === "full";
+    const widthPct = Math.max(0.60, Math.min(0.70, Number(actor.width_pct || 0.65)));
+    const targetWidth = isHero ? Math.min(rect.w - 16, Math.round(1080 * widthPct)) : 0;
+    const maxH = Math.min(rect.h - 20, actor.max_height || (isHero ? 620 : 420));
     const bob = actor.bob ? Math.sin(frame * 0.10) * 4.5 : 0;
     const breath = actor.bob ? 1.0 + 0.014 * Math.sin(frame * 0.085) : 1.0;
     const rot = (actor.spin_speed ? frame * actor.spin_speed : 0) + (actor.rot_rad || 0) + motion.rot;
     const split = actor.xray_only ? 0 : Math.max(actor.xray_split || 0, motion.xraySplit || 0);
-    H.drawHybridProp(ctx, actor.prop_key, rect.cx, rect.cy + bob - (hasSpec ? 14 : 0), {
-      height: Math.max(120, maxH), maxWidth: Math.max(140, rect.w - (hasSpec ? 56 : 30)),
-      scale: motion.scale * breath, rotRad: rot, squash: motion.squash, vx: motion.vx, vy: motion.vy,
+    H.drawHybridProp(ctx, actor.prop_key, rect.cx, rect.cy + bob, {
+      targetWidth, maxHeight: Math.max(180, maxH), height: Math.max(140, maxH),
+      maxWidth: Math.max(160, rect.w - 16), scale: motion.scale * breath, rotRad: rot,
+      squash: motion.squash, vx: motion.vx, vy: motion.vy,
       shadow: actor.shadow !== undefined ? actor.shadow : !isSlate, xrayOnly: Boolean(actor.xray_only),
-      xraySplit: split, specimenLabel: actor.specimen_label || "", specimenProg: motion.traceProg ?? 1, isSlate,
+      xraySplit: split, specimenLabel: actor.specimen_label || "", showSpecimen: actor.show_specimen === true,
+      specimenProg: motion.traceProg ?? 1, isSlate,
     });
     if (motion.dustRel >= 0 && motion.dustRel < 16) P().drawDustPuffs(ctx, rect.cx, rect.cy + maxH / 2 + 4, motion.dustRel);
   }
 
   function drawStatPlate(ctx, actor, rect, motion, isSlate, stage, frame) {
+    if (actor.display_style === "cold_open" && window.GrammarCinemaActors) {
+      window.GrammarCinemaActors.drawColdOpenHeadline(ctx, actor, rect, isSlate); return;
+    }
     const Pr = P(), CA = window.GrammarCinemaActors;
     const mut = CA ? CA.evalMutationState(actor, stage, frame) : { active: false, prog: 0 };
     const bg = isSlate ? "rgba(18,28,44,0.95)" : "#FFFDF8";

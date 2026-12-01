@@ -73,13 +73,20 @@
     const img = CACHE[key];
     if (!img || !img.naturalWidth) return false;
     const xrayImg = CACHE[`${key}_xray`];
-    const targetH = opts.height || 310;
     const scale = opts.scale ?? 1.0;
     const rot = opts.rotRad || 0;
     const squash = opts.squash || 0;
     const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
-    let drawH = targetH * scale;
-    let drawW = drawH * aspect;
+    let drawW, drawH;
+    if (opts.targetWidth) {
+      drawW = opts.targetWidth * scale;
+      drawH = drawW / Math.max(0.1, aspect);
+      const maxH = (opts.maxHeight || opts.height || 620) * scale;
+      if (drawH > maxH) { drawH = maxH; drawW = drawH * aspect; }
+    } else {
+      drawH = (opts.height || 310) * scale;
+      drawW = drawH * aspect;
+    }
     if (opts.maxWidth && drawW > opts.maxWidth) {
       drawW = opts.maxWidth;
       drawH = drawW / Math.max(0.1, aspect);
@@ -144,11 +151,11 @@
       drawActor(ctx);
     }
 
-    // 3. Optional 100% bbox-relative Swiss SPECIMEN brackets (zero blind interior anchors)
-    if (opts.specimenLabel) {
+    // 3. Strictly opt-in Swiss SPECIMEN brackets (off by default in v5.4-frozen for uncluttered art)
+    if (opts.specimenLabel && opts.showSpecimen === true) {
       drawSpecimenFrame(ctx, cx, cy, drawW, drawH, opts.specimenProg ?? 1.0, opts.specimenLabel, Boolean(opts.isSlate));
     }
-    return true;
+    return { drawW, drawH };
   }
 
   window.AEHybridProps = { preloadProps, hasProp, drawHybridProp, drawSpecimenFrame };

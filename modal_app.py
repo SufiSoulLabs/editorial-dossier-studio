@@ -51,6 +51,7 @@ audio_gpu_image = (
     .run_commands(_STATIC_FFMPEG_CMD)
     .pip_install("torch==2.6.0", "torchaudio==2.6.0", index_url=TORCH_CU124)
     .pip_install("qwen-tts", "soundfile", "numpy", "scipy")
+    .add_local_dir("config", remote_path="/app/config")
     .add_local_python_source("scripts")
 )
 
@@ -63,6 +64,7 @@ render_cpu_image = (
     .run_commands("playwright install chromium && playwright install-deps chromium")
     .add_local_dir("web", remote_path="/app/web")
     .add_local_dir("assets/fonts", remote_path="/app/assets/fonts")
+    .add_local_dir("config", remote_path="/app/config")
     .add_local_python_source("scripts")
 )
 
@@ -86,6 +88,7 @@ qa_cpu_image = (
         "scipy>=1.14",
         "soundfile>=0.12",
     )
+    .add_local_dir("config", remote_path="/app/config")
     .add_local_python_source("scripts")
 )
 

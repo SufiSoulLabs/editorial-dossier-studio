@@ -117,10 +117,23 @@
     return out;
   }
 
-  function renderMinimalChrome(stage, stIdx, totalStages, frameIdx, totalFrames, isSlate, stages) {
+  function _cleanEyebrow(raw) {
+    return String(raw || "EXHIBIT B")
+      .replace(/\bEP\.?\s*\d+\s*(?:\/\/|·|:|-)?\s*/gi, "")
+      .replace(/(\/\/\s*)\d{2}\s+/g, "$1")
+      .trim();
+  }
+
+  function renderMinimalChrome(stage, stIdx, totalStages, frameIdx, totalFrames, isSlate, stages, cleanChrome) {
+    if (cleanChrome) {
+      return `
+      <div class="hud-safe chrome-bar ${isSlate ? "slate" : "day"}">
+        <span class="chrome-eyebrow tabular">${esc(_cleanEyebrow(stage.eyebrow))}</span>
+      </div>`;
+    }
     const all = stages && stages.length ? stages : [stage];
     const labels = ["01 DECOY", "02 CREEP", "03 $1,420", "04 FIX"];
-    // Group stages into <= 4 clean macro acts (zero unreadable ant-text on 5-6 stage episodes!)
+    // Group stages into <= 4 clean macro acts (legacy ep001/ep002 parity)
     const acts = [];
     if (all.length <= 4) {
       all.forEach((s, i) => acts.push({

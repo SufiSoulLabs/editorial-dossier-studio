@@ -4,7 +4,7 @@
 Gate 1: Broadcast Audio, Voice & Silence Integrity (faster-whisper WER, ebur128, silence floor, MFCC/F0).
 Gate 2: 2026 3-Lane HUD Clearance, >=45% Negative Space & Role-Aware WCAG.
 Gate 3: Sub-Frame AV Sync, Beat Stdev >= 0.45s & BT.709 30.000fps CFR Container.
-Gate 4: Hostile 3.2 Mbps Meta Compression Survival (libvmaf >= 90, RapidOCR >= 98%, Noir shadow check).
+Gate 4: Hostile 3.2 Mbps Meta Compression Survival (libvmaf >= 90, RapidOCR >= 95%, Noir shadow check).
 Gate 5: Seamless Loop & 2026 3:4 / 4:5 Profile-Grid Cover OCR Integrity.
 """
 from __future__ import annotations

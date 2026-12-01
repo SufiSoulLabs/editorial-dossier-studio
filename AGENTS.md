@@ -8,7 +8,7 @@
 5. **One In, One Out & Single Voice SSOT:** Never splice two TTS engines in one episode. Replacing any engine MUST delete the losing engine in the same commit.
 6. **Artifact Gate & Champion Parity:** Never advance or publish until the Founder watches/listens (`2_audio.wav`, `4_video.mp4`) and verifies full sight+sound parity against `ep002` Champion.
 7. **Hygiene & Isolation:** Every `.py`/`.js` file `<= 350` lines; root docs strictly 3 files (`README.md`, `AGENTS.md`, `SCARS.md`); zero `*_old*`/`*_legacy*`/`*_backup*` files; end every coding turn with `git diff --stat`.
-8. **4 GB Laptop Law:** Local host runs CLI, audits, git, and playback ONLY — zero local Playwright or GPU ML runs (use GitHub Actions + Modal).
+8. **Cloud-Only Heavy Compute:** Local host runs CLI, audits, git, and playback ONLY — zero local Playwright or GPU ML runs (use GitHub Actions + Modal).
 
 ## Zone B — Project Card (`v5.4-frozen`)
 - **Brand & North Star:** **Exhibit B** (US hidden money & consumer math) — quiet *New Yorker* short-film soul (`ep002` Champion benchmark, NOT clean finance explainers like archived `ep005`).

@@ -10,12 +10,14 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-import re
 import time
 from pathlib import Path
 from typing import Any
 
 import modal
+
+from scripts.budget import check_budget_before_dispatch, record_modal_usage
+from scripts.ffmpeg_metrics import BANNED_GLOSS_PROMPT_PATTERNS, check_matte_prop_subject
 
 APP_NAME = "editorial-dossier-prop-gen"
 VOLUME_NAME = "reel-maker-model-cache"
@@ -33,25 +35,6 @@ HOUSE_STYLE_SUFFIX = (
     ", completely blank smooth surfaces with zero lettering, flat front-three-quarter view, "
     "centered with generous margin on a completely flat uniform solid light grey background"
 )
-BANNED_GLOSS_PROMPT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("clear glass", re.compile(r"\bclear\s+glass\b", re.IGNORECASE)),
-    ("carved wood", re.compile(r"\bcarved\s+(?:[a-z]+\s+)?wood\b", re.IGNORECASE)),
-    ("ceramic", re.compile(r"\bceramic\b", re.IGNORECASE)),
-    ("metallic", re.compile(r"\bmetallic\b", re.IGNORECASE)),
-    ("glossy", re.compile(r"\bglossy\b", re.IGNORECASE)),
-    ("3D", re.compile(r"\b3d\b", re.IGNORECASE)),
-    ("chrome", re.compile(r"\bchrome\b", re.IGNORECASE)),
-    ("shiny", re.compile(r"\bshiny\b", re.IGNORECASE)),
-    ("polished", re.compile(r"\bpolished\b", re.IGNORECASE)),
-    ("brushed brass", re.compile(r"\bbrushed\s+brass\b", re.IGNORECASE)),
-)
-
-
-def check_matte_prop_subject(subject: str) -> list[str]:
-    """Return list of banned gloss/3D trigger terms found in a prop subject prompt."""
-    txt = str(subject or "")
-    return [label for label, pat in BANNED_GLOSS_PROMPT_PATTERNS if pat.search(txt)]
-
 
 app = modal.App(APP_NAME)
 model_cache = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True)
@@ -84,6 +67,7 @@ prop_gpu_image = (
         "numpy>=2.0.0",
         "scipy>=1.14.0",
     )
+    .add_local_python_source("scripts")
 )
 
 
@@ -266,7 +250,11 @@ def generate_props_batch_l40s(specs: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 @app.local_entrypoint()
-def main(script: str = "episodes/ep002_memory_rewrite/1_script.json", force: bool = False) -> None:
+def main(
+    script: str = "episodes/ep002_memory_rewrite/1_script.json",
+    force: bool = False,
+    override_soft_halt: bool = False,
+) -> None:
     script_path = Path(script).resolve()
     ep_dir = script_path.parent
     doc = json.loads(script_path.read_text(encoding="utf-8"))
@@ -311,7 +299,9 @@ def main(script: str = "episodes/ep002_memory_rewrite/1_script.json", force: boo
     if not to_run:
         return
 
+    check_budget_before_dispatch("l40s", 25.0 + 4.0 * len(to_run), override_soft_halt=override_soft_halt)
     res = generate_props_batch_l40s.remote(to_run)
+    usage = record_modal_usage("prop_gen", "l40s", float(res["elapsed_s"]) + 2.0, str(doc.get("episode_id", ep_dir.name)))
     for sp in to_run:
         key = sp["key"]
         item = res["props"][key]
@@ -326,4 +316,4 @@ def main(script: str = "episodes/ep002_memory_rewrite/1_script.json", force: boo
             "spdx": ["Apache-2.0", "MIT"],
         }
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"generated": [s["key"] for s in to_run], "elapsed_s": res["elapsed_s"], "billed_cost_usd": res["billed_cost_usd"]}, indent=2))
+    print(json.dumps({"generated": [s["key"] for s in to_run], "elapsed_s": res["elapsed_s"], "billed_cost_usd": res["billed_cost_usd"], "usage": usage}, indent=2))

@@ -229,7 +229,7 @@
       <div style="width:100%;display:flex;flex-direction:column;gap:18px;padding-top:8px;">
         <div style="font-family:var(--font-editorial);font-size:34px;font-weight:600;line-height:1.25;color:${fg};text-align:center;">${cap}</div>
         <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid ${rule};padding-top:14px;font-family:var(--font-mono);font-size:18px;font-weight:700;letter-spacing:0.14em;color:${sub};">
-          <span>@DOLLARMECHANICS</span><span>${num} &rarr;</span>
+          <span>EXHIBIT B</span><span>${num} &rarr;</span>
         </div>
       </div>`;
   }
@@ -253,7 +253,7 @@
           <div>${items}</div>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid rgba(242,197,107,0.34);padding-top:18px;font-family:var(--font-mono);font-size:19px;font-weight:700;letter-spacing:0.14em;color:#F2C56B;">
-          <span>${esc(slide.footer || "@DOLLARMECHANICS")}</span><span>${esc(slide.num || "06 / 06")}</span>
+          <span>${esc(slide.footer || "EXHIBIT B")}</span><span>${esc(slide.num || "06 / 06")}</span>
         </div>
       </div>`;
   }

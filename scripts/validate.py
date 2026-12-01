@@ -291,8 +291,7 @@ def validate_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HIST
 
     pv = str(script.get("pacing_version", ""))
     if ep_num >= 6 or pv >= "v5.4":
-        from scripts.ffmpeg_metrics import load_thresholds
-        from scripts.prop_gen import check_matte_prop_subject
+        from scripts.ffmpeg_metrics import check_matte_prop_subject, load_thresholds
 
         th = load_thresholds()
         errors.extend(_validate_anti_spoiler(script))

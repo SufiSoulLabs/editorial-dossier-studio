@@ -19,6 +19,26 @@ def load_thresholds() -> dict[str, Any]:
     raise FileNotFoundError("Missing config/thresholds.json SSOT file")
 
 
+BANNED_GLOSS_PROMPT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("clear glass", re.compile(r"\bclear\s+glass\b", re.IGNORECASE)),
+    ("carved wood", re.compile(r"\bcarved\s+(?:[a-z]+\s+)?wood\b", re.IGNORECASE)),
+    ("ceramic", re.compile(r"\bceramic\b", re.IGNORECASE)),
+    ("metallic", re.compile(r"\bmetallic\b", re.IGNORECASE)),
+    ("glossy", re.compile(r"\bglossy\b", re.IGNORECASE)),
+    ("3D", re.compile(r"\b3d\b", re.IGNORECASE)),
+    ("chrome", re.compile(r"\bchrome\b", re.IGNORECASE)),
+    ("shiny", re.compile(r"\bshiny\b", re.IGNORECASE)),
+    ("polished", re.compile(r"\bpolished\b", re.IGNORECASE)),
+    ("brushed brass", re.compile(r"\bbrushed\s+brass\b", re.IGNORECASE)),
+)
+
+
+def check_matte_prop_subject(subject: str) -> list[str]:
+    """Return list of banned gloss/3D trigger terms found in a prop subject prompt."""
+    txt = str(subject or "")
+    return [label for label, pat in BANNED_GLOSS_PROMPT_PATTERNS if pat.search(txt)]
+
+
 def measure_ebur128_ffmpeg(wav_path: Path, ffmpeg_bin: str = "ffmpeg") -> dict[str, float]:
     """Authoritative ITU-R BS.1770-4 measurement via FFmpeg ebur128=peak=true."""
     cmd = [

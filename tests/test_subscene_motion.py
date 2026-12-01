@@ -46,6 +46,7 @@ def test_anti_spoiler_catches_ep005_leaks_and_passes_when_deferred(tmp_path: Pat
     ep6_ok["stages"][0]["scene_graph"]["actors"][1]["ribbon_enter_beat"] = "B04"
     ep6_ok["stages"][1]["scene_graph"]["actors"][1]["enter_beat"] = "B06"
     ep6_ok["stages"][2]["scene_graph"]["actors"][1]["quote"] = "The hidden clock inside every payment."
+    ep6_ok["stages"][3]["beats"][-1]["camera_cue"] = {"op": "pull_back"}
     # Also verify kinetic_intercut with valid watermark_prop validates
     ep6_ok["stages"][0]["scene_graph"]["actors"].append(
         {

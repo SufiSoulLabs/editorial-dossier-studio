@@ -1,6 +1,6 @@
-/* v4.2 Story-Arc Header & Smart Numeric Frameless Editorial Captions (<= 145 lines).
- * Converts TTS-spelled number phrases ("fourteen-twenty", "forty percent", "nineteen-fifty")
- * into crisp editorial numerals ("$1,420", "40%", "$19.50") while preserving -33ms CTC sync.
+/* v5.4 Story-Arc Header & General Smart Numeric Editorial Captions (<= 350 lines).
+ * Deterministic English spoken-number parser + magazine shorthand formatter (1A strict $, 2A shorthand)
+ * preserving word-level -33ms CTC highlight timing spans across any future episode.
  */
 (function () {
   "use strict";
@@ -8,52 +8,14 @@
   const clamp01 = (x) => Math.max(0, Math.min(1, x));
   const easeOutCubic = (x) => 1 - Math.pow(1 - clamp01(x), 3);
   const NUM_RE = /(\$?\d[\d.,]*%?)/;
-  const SINGLE_MAP = {
-    "zero-dollar": "$0",
-    "fourteen-dollar": "$14",
-    "nineteen-fifty": "$19.50",
-    "twenty-nineteen": "2019",
-    "thirty-five": "$35",
-    "fourteen-twenty": "$1,420",
-    "two-thousand": "2000",
-    "six-hour": "6-hour",
-    "one-percent": "1%",
-    "twenty-eight": "28%",
-    "thirty-five": "35",
-    "three-hundred": "$300K",
-  };
-  const PHRASE_MAP = [
-    [["one", "point", "zero", "seven", "million"], "$1.07M"],
-    [["one", "hundred", "thousand"], "$100K"],
-    [["three", "hundred", "thousand"], "$300K"],
-    [["seven", "sixty-nine", "thousand"], "$769K"],
-    [["seven", "sixty", "nine", "thousand"], "$769K"],
-    [["two", "eighty-two", "thousand"], "$282K"],
-    [["two", "eighty", "two", "thousand"], "$282K"],
-    [["fifty-nine", "thousand", "dollars"], "$59K"],
-    [["fifty", "nine", "thousand", "dollars"], "$59K"],
-    [["fourteen", "thousand", "dollars"], "$14K"],
-    [["six", "thousand", "dollars"], "$6K"],
-    [["forty-five", "thousand"], "$45K"],
-    [["forty", "five", "thousand"], "$45K"],
-    [["fifty-nine", "thousand"], "$59K"],
-    [["fifty", "nine", "thousand"], "$59K"],
-    [["twenty-two", "thousand"], "$22K"],
-    [["twenty", "two", "thousand"], "$22K"],
-    [["fourteen", "thousand"], "$14K"],
-    [["eight", "thousand"], "$8K"],
-    [["six", "thousand"], "$6K"],
-    [["seven", "hundred", "one"], "$701"],
-    [["seven", "hundred"], "$700"],
-    [["eighty-four", "months"], "84 mos"],
-    [["eighty-four", "month"], "84-mo"],
-    [["forty-eight", "months"], "48 mos"],
-    [["forty-eight", "month"], "48-mo"],
-    [["one", "million"], "$1M"],
-    [["seven", "percent"], "7%"],
-    [["eight", "percent"], "8%"],
-  ];
-  const PCT_MAP = { forty: "40%", nineteen: "19%", ninety: "90%", one: "1%", "twenty-eight": "28%", sixty: "60%", eight: "8%" };
+  const UNITS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 };
+  const TEENS = { ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+  const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+  const SMALL = { ...UNITS, ...TEENS, ...TENS };
+  const SCALES = { thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12 };
+  const SCALE_SYM = { thousand: "K", million: "M", billion: "B", trillion: "T" };
+  const HYPHEN_UNITS = new Set(["hour", "year", "day"]);
+  const SUFFIX_WORDS = new Set(["dollar", "dollars", "percent", "month", "months"]);
 
   function esc(str) {
     return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -82,37 +44,133 @@
     return val.toFixed(1);
   }
 
-  function _cleanTok(w) {
-    return String(w?.display || "").toLowerCase().replace(/[.,!?;:'"’”]+$/g, "");
+  function _splitWord(w) {
+    const raw = String(w?.display || ""), m = raw.match(/^(['"‘“\u2014\u2013]*)(.*?)([.,!?;:'"’”\u2014\u2013]*)$/);
+    const low = (m ? m[2] : raw).toLowerCase();
+    return { raw: w, lead: m ? m[1] : "", low, trail: m ? m[3] : "", parts: low ? low.split("-") : [], hyphen: low.includes("-") };
+  }
+
+  const _isNumPart = (t) => t in SMALL || t in SCALES || t === "hundred" || t === "point" || t === "and" || t === "oh" || t === "a";
+  const _stripZeros = (s) => s.replace(/(\.\d*?[1-9])0+$/, "$1").replace(/\.0+$/, "");
+  const _fmtScale = (num, sym) => `${_stripZeros(num.toFixed(2))}${sym}`;
+  const _wordAllowed = (tw) => tw.parts.length > 0 && tw.parts.every(
+    (p, idx) => _isNumPart(p) || (idx === tw.parts.length - 1 && (SUFFIX_WORDS.has(p) || (tw.hyphen && HYPHEN_UNITS.has(p))))
+  );
+
+  function _parsePairTail(flat, idx, allowOh) {
+    if (idx >= flat.length) return null;
+    const t = flat[idx].tok, nxt = flat[idx + 1]?.tok;
+    if (allowOh && t === "oh" && nxt in UNITS && UNITS[nxt] > 0) return { val: UNITS[nxt], next: idx + 2 };
+    if (t in TEENS) return { val: TEENS[t], next: idx + 1 };
+    if (t in TENS) return nxt in UNITS && UNITS[nxt] > 0 ? { val: TENS[t] + UNITS[nxt], next: idx + 2 } : { val: TENS[t], next: idx + 1 };
+    return null;
+  }
+
+  function _parseFrac(flat, idx) {
+    const parts = [];
+    let j = idx;
+    while (j < flat.length) {
+      const t = flat[j].tok;
+      if (t in UNITS) { parts.push(String(UNITS[t])); j += 1; }
+      else if (t in TEENS) { parts.push(String(TEENS[t])); j += 1; break; }
+      else if (t in TENS) { const tail = _parsePairTail(flat, j, false); parts.push(String(tail.val)); j = tail.next; break; }
+      else break;
+    }
+    return parts.length ? { frac: parts.join(""), next: j } : null;
+  }
+
+  function _parseSpokenSpan(toks, startW) {
+    const flat = [];
+    for (let k = startW; k < toks.length && k < startW + 16; k++) {
+      if ((k > startW && (toks[k - 1].trail || toks[k].lead)) || !_wordAllowed(toks[k])) break;
+      toks[k].parts.forEach((tok, j, arr) => flat.push({ tok, wIdx: k, isLast: j === arr.length - 1, hyphenInWord: toks[k].hyphen && j > 0 }));
+    }
+    if (!flat.length) return null;
+
+    let current = 0, p = 0, isZero = false;
+    const t0 = flat[0].tok;
+    if (t0 === "a" && flat[1] && (flat[1].tok === "hundred" || flat[1].tok in SCALES)) { current = 1; p = 1; }
+    else if (t0 in SMALL) { current = SMALL[t0]; p = 1; isZero = t0 === "zero"; }
+    else return null;
+
+    let total = 0, lastScale = Infinity, lastScaleP = 0;
+    let paired = false, hasScale = false, hasDecimal = false, decText = "", decScale = "", isYear = false;
+    while (p < flat.length) {
+      const t = flat[p].tok;
+      if (t === "point" && !paired) {
+        const fd = _parseFrac(flat, p + 1);
+        if (!fd) break;
+        hasDecimal = true; decText = `${total + current}.${fd.frac}`; p = fd.next;
+        if (p < flat.length && flat[p].tok in SCALES) { decScale = SCALE_SYM[flat[p].tok]; hasScale = true; p += 1; }
+        break;
+      }
+      if (isZero) break;
+      if (t === "and" && ((total > 0 && current === 0) || (current >= 100 && current % 100 === 0))) {
+        if (p + 1 < flat.length && SMALL[flat[p + 1].tok] > 0) { p += 1; continue; }
+        break;
+      }
+      if (t === "hundred" && current >= 1 && current <= 99 && !paired) {
+        current *= 100; hasScale = true; p += 1;
+      } else if (t in SCALES) {
+        const sc = SCALES[t];
+        if (sc >= lastScale) { p = lastScaleP; current = 0; break; }
+        if (current === 0) break;
+        total += current * sc; current = 0; lastScale = sc; lastScaleP = p + 1; paired = false; hasScale = true; p += 1;
+      } else if (t in SMALL || (t === "oh" && total === 0 && (current === 19 || current === 20) && !paired)) {
+        const v = SMALL[t];
+        if (v > 0 && (current === 0 || current % 100 === 0)) { current += v; p += 1; }
+        else if (current % 100 >= 20 && current % 100 <= 90 && current % 10 === 0 && t in UNITS && UNITS[t] > 0) { current += UNITS[t]; p += 1; }
+        else if (total === 0 && !paired && current >= 1 && current <= 99) {
+          const allowYear = current === 19 || current === 20;
+          const tail = _parsePairTail(flat, p, allowYear);
+          if (!tail) break;
+          const sameWord = flat[tail.next - 1].wIdx === startW;
+          const nextScale = tail.next < flat.length && flat[tail.next].tok in SCALES;
+          if (!sameWord && !nextScale && !(allowYear && flat[tail.next - 1].isLast)) break;
+          if (allowYear && !nextScale) isYear = true;
+          current = current * 100 + tail.val; paired = true; p = tail.next;
+        } else break;
+      } else break;
+    }
+
+    let isDollar = false, unitSuffix = "";
+    if (p < flat.length) {
+      const u = flat[p];
+      if (u.tok === "dollar" || u.tok === "dollars") { isDollar = true; p += 1; }
+      else if (u.tok === "percent") { unitSuffix = "%"; p += 1; }
+      else if (u.tok === "months") { unitSuffix = " mos"; p += 1; }
+      else if (u.tok === "month") { unitSuffix = "-mo"; p += 1; }
+      else if (HYPHEN_UNITS.has(u.tok) && u.hyphenInWord && u.isLast) { unitSuffix = `-${u.tok}`; p += 1; }
+    }
+
+    const lastTok = flat[p - 1];
+    if (!lastTok || !lastTok.isLast) return null;
+    const endW = lastTok.wIdx, val = total + current;
+    if (isDollar || unitSuffix) isYear = false;
+    else if (val === 2000 && !hasDecimal && endW === startW && toks[startW].low === "two-thousand") isYear = true;
+    if (!hasScale && !hasDecimal && !isDollar && !unitSuffix && !isYear && val >= 0 && val <= 10) return null;
+
+    let numStr;
+    if (isYear) numStr = String(val);
+    else if (hasDecimal) numStr = `${_stripZeros(decText)}${decScale}`;
+    else if (val >= 1e12) numStr = _fmtScale(val / 1e12, "T");
+    else if (val >= 1e9) numStr = _fmtScale(val / 1e9, "B");
+    else if (val >= 1e6) numStr = _fmtScale(val / 1e6, "M");
+    else if (val >= 1000) numStr = val % 100 === 0 ? _fmtScale(val / 1000, "K") : val.toLocaleString("en-US");
+    else numStr = String(val);
+
+    return { endW, display: `${toks[startW].lead}${isDollar ? "$" : ""}${numStr}${unitSuffix}${toks[endW].trail}` };
   }
 
   function formatDisplayWords(rawWords) {
-    const out = [];
+    const toks = rawWords.map(_splitWord), out = [];
     for (let i = 0; i < rawWords.length; i++) {
-      const w = rawWords[i];
-      let matched = false;
-      for (const [seq, repl] of PHRASE_MAP) {
-        if (i + seq.length <= rawWords.length && seq.every((tok, k) => _cleanTok(rawWords[i + k]) === tok)) {
-          out.push({ display: repl, start_ms: w.start_ms, end_ms: rawWords[i + seq.length - 1].end_ms || w.end_ms });
-          i += seq.length - 1;
-          matched = true;
-          break;
-        }
-      }
-      if (matched) continue;
-      const low = _cleanTok(w);
-      const next = rawWords[i + 1];
-      const nextLow = next ? _cleanTok(next) : "";
-      if (PCT_MAP[low] && nextLow === "percent") {
-        out.push({ display: PCT_MAP[low], start_ms: w.start_ms, end_ms: next.end_ms || w.end_ms });
-        i += 1;
-        continue;
-      }
-      if (SINGLE_MAP[low]) {
-        out.push({ display: SINGLE_MAP[low], start_ms: w.start_ms, end_ms: w.end_ms });
-        continue;
-      }
-      out.push(w);
+      const m = _parseSpokenSpan(toks, i);
+      if (m) {
+        const first = rawWords[i], last = rawWords[m.endW];
+        out.push({ display: m.display, start_ms: first.start_ms, end_ms: last.end_ms || first.end_ms });
+        i = m.endW;
+      } else out.push(rawWords[i]);
     }
     return out;
   }
@@ -259,7 +317,7 @@
   }
 
   window.KineticWidgets = {
-    clamp01, easeOutCubic, esc, beatState, hasOp, animateNumber,
+    clamp01, easeOutCubic, esc, beatState, hasOp, animateNumber, formatDisplayWords,
     renderMinimalChrome, renderCenteredCaptions, renderCarouselCaption, renderDossierStamp,
   };
 })();

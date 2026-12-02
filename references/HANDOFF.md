@@ -6,6 +6,6 @@
 - **Sole Champion Benchmark:** **`ep002_v5_master.mp4`** (`references/champion_ep002/`) — quiet *New Yorker* short-film soul.
 - **Archived Anti-Pattern:** **`ep005_mortgage_bank_eats_first`** archived in `SCARS.md` (NOT flagship).
 - **Locked `v5.4-frozen` Stack:** `60–70%` width matte hero art (`4–6` props batched at `768px` on Modal `L40S`), bold Frame-0 `cold_open`, `kinetic_intercut`, `mutate_beat`, 3-beat closer, clean 1-line `EXHIBIT B` eyebrow, OLED `aq-mode=3` H.264, stereo multi-hit Foley + 4 score arcs + Act-3 coda bass drop-out, Anti-Spoiler + `4.5s` static-hold QA.
-- **Gate 1 WER Normalizer:** Pure-stdlib spoken-number canonicalization runs via `scripts/num_norm.py` (imported by `scripts/qa_engine.py`).
+- **Spoken Numbers (WER + Captions):** Pure-stdlib WER canonicalization runs via `scripts/num_norm.py` (imported by `scripts/qa_engine.py`); `web/kinetic_widgets.js` runs general spoken-number caption shorthand (`1A` strict `$`, `2A` magazine shorthand).
 - **Verify Command:** `.venv/bin/pytest tests/ -q` (never `unittest`).
 - **Next Step:** Plan & render **`ep006_gift_card_breakage`** (`5–6` big matte illustrations + bold `cold_open`), verify sight+sound parity vs. `ep002`, and begin 14 days of live posting.

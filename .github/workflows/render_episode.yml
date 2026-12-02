@@ -41,7 +41,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg libsndfile1
-          pip install -q pytest numpy scipy soundfile modal requests
+          pip install -q -e ".[dev]"
 
       - name: Run full offline pytest suite & validate target episode script (fail-fast)
         env:

@@ -1,0 +1,545 @@
+{
+  "$schema": "reel-maker/script-v1.json",
+  "episode_id": "ep006_airline_miles_bank",
+  "pacing_version": "v5.4",
+  "title": "Airlines Aren't Airlines: The $7B Frequent Flyer Bank",
+  "target_duration_s": 45.0,
+  "art_seed": 6012,
+  "computed_values": {
+    "rev_usd": "$100",
+    "flight_cost_usd": "$95",
+    "flight_cost_neg_usd": "-$95",
+    "flight_profit_usd": "$5",
+    "flight_margin_pct": "5%",
+    "miles_profit_usd": "$50",
+    "miles_margin_pct": "50%",
+    "margin_mult": "10X",
+    "bank_payout_usd": "$7B",
+    "bank_payout_yr": "$7B/YR"
+  },
+  "voice": {
+    "engine": "qwen3_custom",
+    "speaker": "ryan",
+    "base_persona": "Intimate, deadpan American editorial narrator. Close-mic studio authority, crisp consonants, unhurried dry wit, zero hype.",
+    "target_wpm": 152
+  },
+  "audio_mood": {
+    "key": "Em",
+    "bpm": 70,
+    "arc": "ledger_tension"
+  },
+  "loop_bridge": {
+    "enabled": true,
+    "full_sentence": "Which is why airlines fly jets, they are really banks with wings.",
+    "split_after_word": "jets"
+  },
+  "props": [
+    {
+      "key": "boarding_pass",
+      "subject": "flat matte cream and terracotta paper airline boarding pass stub with perforated tear line and dark charcoal ink outlines, completely blank smooth surface with zero numbers or lettering",
+      "seed": 621
+    },
+    {
+      "key": "luggage_tag",
+      "subject": "minimalist flat matte ochre and dark slate archival paper baggage claim tag with a flat cream paper tie loop and bold dark charcoal ink outlines, zero lettering",
+      "seed": 622
+    },
+    {
+      "key": "mail_offer",
+      "subject": "single isolated minimalist flat matte cream archival paper credit card offer envelope closed with a flat matte terracotta circular wax seal and bold dark charcoal ink outlines",
+      "seed": 623
+    },
+    {
+      "key": "airplane_tail",
+      "subject": "minimalist flat matte dark slate and ochre paper commercial jet tail fin in crisp side profile with subtle diagonal ink crosshatching and bold dark charcoal ink outlines, zero lettering",
+      "seed": 624
+    },
+    {
+      "key": "passport_book",
+      "subject": "single isolated minimalist flat matte dark slate and ochre paper travel passport booklet lying closed with a simple geometric circle emblem and bold dark charcoal ink outlines, zero lettering",
+      "seed": 625
+    }
+  ],
+  "cover": {
+    "eyebrow": "EXHIBIT B // SKY CURRENCY",
+    "headline": "Banks With Wings",
+    "hero_stat": "{miles_margin_pct} MARGIN · {bank_payout_yr}",
+    "world": "daylight",
+    "scene_graph": {
+      "actors": [
+        {
+          "id": "cov_pass",
+          "type": "gouache_prop",
+          "slot": "primary",
+          "prop_key": "boarding_pass",
+          "xray_split": 0.45,
+          "shadow": true,
+          "max_height": 380
+        }
+      ]
+    }
+  },
+  "stages": [
+    {
+      "stage_id": "S1",
+      "world": "daylight",
+      "archetype": "grammar_scene",
+      "camera_transition": "cold_open",
+      "world_pos": [0, 0],
+      "eyebrow": "EXHIBIT B // SKY CURRENCY",
+      "wit_label": "FLYING SEATS BARELY BREAK EVEN",
+      "payload": { "arc_label": "01 SEATS", "act_label": "01 SEATS" },
+      "scene_graph": {
+        "layout": "cold_open",
+        "actors": [
+          {
+            "id": "s1_hl",
+            "type": "stat_plate",
+            "slot": "cold_headline",
+            "display_style": "cold_open",
+            "headline_serif": "FLYING BANKS",
+            "accent": "loss"
+          },
+          {
+            "id": "s1_pass",
+            "type": "gouache_prop",
+            "slot": "hero",
+            "prop_key": "boarding_pass",
+            "width_pct": 0.65,
+            "max_height": 420,
+            "bob": true,
+            "shadow": true,
+            "verbs": { "verb": "drop_settle", "distance_px": 90, "dur_f": 16 }
+          },
+          {
+            "id": "s1_stat_margin",
+            "type": "stat_plate",
+            "slot": "footer",
+            "eyebrow": "FLYING A PASSENGER",
+            "value": "{flight_margin_pct} MARGIN",
+            "accent": "brass",
+            "enter_beat": "B02",
+            "exit_beat": "B03",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 10 }
+          },
+          {
+            "id": "s1_stat_cost",
+            "type": "stat_plate",
+            "slot": "footer",
+            "eyebrow": "FUEL, CREW & JETS",
+            "value": "{flight_cost_usd} OF {rev_usd}",
+            "accent": "loss",
+            "enter_beat": "B03",
+            "exit_beat": "B04",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 10 }
+          },
+          {
+            "id": "s1_stat_profit",
+            "type": "stat_plate",
+            "slot": "footer",
+            "eyebrow": "PROFIT PER {rev_usd} TICKET",
+            "value": "{flight_profit_usd}",
+            "accent": "loss",
+            "enter_beat": "B04",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 10 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B01",
+          "text": "They are really banks with wings.",
+          "loop_role": "opening_tail",
+          "acting": "Intimate, deadpan arrival; crisp downward cadence on 'wings.'",
+          "emphasis_words": ["banks", "wings"],
+          "hold_ms": 360,
+          "foley": "ink_stamp_soft",
+          "action": { "op": "stage_enter", "target": "s1_pass" }
+        },
+        {
+          "beat_id": "B02",
+          "text": "Flying passengers earns a razor-thin five percent margin.",
+          "acting": "Calm journalistic authority on 'five percent.'",
+          "emphasis_words": ["five", "percent", "margin"],
+          "hold_ms": 180,
+          "foley": "paper_tick",
+          "action": { "op": "reveal_margin", "target": "s1_stat_margin" },
+          "camera_cue": { "op": "zoom_in", "target": "s1_pass", "scale": 1.12, "dur_f": 18 }
+        },
+        {
+          "beat_id": "B03",
+          "text": "Fuel, jets, and crew eat ninety-five dollars.",
+          "acting": "Measured documentary weight on 'ninety-five dollars.'",
+          "emphasis_words": ["Fuel", "ninety-five", "dollars"],
+          "hold_ms": 200,
+          "foley": "mechanical_click",
+          "action": { "op": "reveal_cost", "target": "s1_stat_cost" },
+          "camera_cue": { "op": "pull_back", "dur_f": 14 }
+        },
+        {
+          "beat_id": "B04",
+          "text": "A hundred dollar ticket leaves just five dollars.",
+          "acting": "Dry understatement on 'just five dollars.'",
+          "emphasis_words": ["hundred", "five", "dollars"],
+          "hold_ms": 280,
+          "foley": "box_thud",
+          "action": { "op": "reveal_profit", "target": "s1_stat_profit" },
+          "camera_cue": { "op": "zoom_in", "target": "s1_pass", "scale": 1.10, "dur_f": 16 }
+        }
+      ]
+    },
+    {
+      "stage_id": "S2",
+      "world": "paper",
+      "archetype": "grammar_scene",
+      "camera_transition": "paper_pull",
+      "world_pos": [1180, 0],
+      "eyebrow": "EXHIBIT B // THE REAL MARGIN",
+      "wit_label": "PRINTING DIGITAL MILES AT 50% MARGIN",
+      "payload": { "arc_label": "02 MILES", "act_label": "02 MILES" },
+      "scene_graph": {
+        "layout": "stack_tb",
+        "actors": [
+          {
+            "id": "s2_tag",
+            "type": "gouache_prop",
+            "slot": "top",
+            "prop_key": "luggage_tag",
+            "bob": true,
+            "shadow": true,
+            "max_height": 320,
+            "exit_beat": "B07",
+            "verbs": { "verb": "drop_settle", "distance_px": 74, "dur_f": 14 }
+          },
+          {
+            "id": "s2_offer",
+            "type": "gouache_prop",
+            "slot": "top",
+            "prop_key": "mail_offer",
+            "bob": true,
+            "shadow": true,
+            "max_height": 320,
+            "enter_beat": "B07",
+            "exit_beat": "B08",
+            "verbs": { "verb": "drop_settle", "distance_px": 74, "dur_f": 14 }
+          },
+          {
+            "id": "s2_mult_stat",
+            "type": "stat_plate",
+            "slot": "top",
+            "eyebrow": "LOYALTY VS FLYING",
+            "value": "{miles_margin_pct}",
+            "sublabel": "OPERATING MARGIN ON MILES",
+            "accent": "loss",
+            "enter_beat": "B08",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 12 }
+          },
+          {
+            "id": "s2_chart",
+            "type": "chart_plot",
+            "kind": "waterfall",
+            "slot": "bottom",
+            "title": "PROFIT PER {rev_usd} OF TICKET REVENUE",
+            "accent": "brass",
+            "steps": [
+              {
+                "type": "start",
+                "label": "TICKET",
+                "value": 100,
+                "display": "{rev_usd}",
+                "accent": "ink",
+                "enter_beat": "B05"
+              },
+              {
+                "type": "delta",
+                "label": "FLYING COST",
+                "value": -95,
+                "display": "{flight_cost_neg_usd}",
+                "accent": "loss",
+                "enter_beat": "B06"
+              },
+              {
+                "type": "total",
+                "label": "SEAT PROFIT",
+                "value": 5,
+                "display": "{flight_profit_usd}",
+                "accent": "gain",
+                "highlight": true,
+                "enter_beat": "B07"
+              }
+            ],
+            "verbs": { "verb": "draw_trace", "dur_f": 24 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B05",
+          "text": "Now look inside the aisle pitch.",
+          "acting": "Clean, understated pivot.",
+          "emphasis_words": ["aisle", "pitch"],
+          "hold_ms": 160,
+          "foley": "pencil_notch",
+          "action": { "op": "start_chart", "target": "s2_chart" }
+        },
+        {
+          "beat_id": "B06",
+          "text": "Airlines print digital miles out of thin air.",
+          "acting": "Crisp rhythm; subtle dry wit on 'thin air.'",
+          "emphasis_words": ["print", "miles", "air"],
+          "hold_ms": 200,
+          "foley": "detent_click",
+          "action": { "op": "step_costs", "target": "s2_chart" },
+          "camera_cue": { "op": "zoom_in", "target": "s2_chart", "scale": 1.09, "dur_f": 16 }
+        },
+        {
+          "beat_id": "B07",
+          "text": "Wall Street banks buy those miles in bulk.",
+          "acting": "Unhurried editorial authority.",
+          "emphasis_words": ["banks", "buy", "bulk"],
+          "hold_ms": 240,
+          "foley": "paper_flip_crisp",
+          "action": { "op": "reveal_offer", "target": "s2_offer" }
+        },
+        {
+          "beat_id": "B08",
+          "text": "That business runs at fifty percent margin.",
+          "acting": "Cool, surgical deadpan on 'fifty percent margin.'",
+          "emphasis_words": ["fifty", "percent", "margin"],
+          "hold_ms": 220,
+          "foley": "pen_underline",
+          "action": { "op": "reveal_miles_margin", "target": "s2_mult_stat" },
+          "camera_cue": { "op": "pull_back", "dur_f": 14 }
+        }
+      ]
+    },
+    {
+      "stage_id": "S3",
+      "world": "slate",
+      "archetype": "grammar_scene",
+      "camera_transition": "hard_ink_cut",
+      "world_pos": [1180, 0],
+      "is_twist_stage": true,
+      "eyebrow": "EXHIBIT B // THE LOYALTY ENGINE",
+      "wit_label": "ONE CARD PARTNER PAYS $7B A YEAR",
+      "payload": { "arc_label": "03 BANK", "act_label": "03 BANK" },
+      "scene_graph": {
+        "layout": "solo_center",
+        "vacuum_label": "",
+        "actors": [
+          {
+            "id": "s3_tail",
+            "type": "gouache_prop",
+            "slot": "primary",
+            "prop_key": "airplane_tail",
+            "width_pct": 0.65,
+            "xray_only": false,
+            "bob": true,
+            "shadow": false,
+            "exit_beat": "B10",
+            "verbs": { "verb": "xray_laser_scan", "dur_f": 52 }
+          },
+          {
+            "id": "s3_cut",
+            "type": "kinetic_intercut",
+            "slot": "full",
+            "enter_beat": "B10",
+            "exit_beat": "B11",
+            "kicker": "CREDIT CARD PAYOUT",
+            "headline": "Banks With\nWings.",
+            "stamp": "{bank_payout_yr} FROM ONE BANK",
+            "watermark_prop": "airplane_tail",
+            "watermark_spin": 0.016
+          },
+          {
+            "id": "s3_receipt",
+            "type": "receipt_card",
+            "slot": "primary",
+            "enter_beat": "B11",
+            "mutate_beat": "B12",
+            "xray": true,
+            "merchant": "AIRLINE PROFIT LEDGER",
+            "subtitle": "PER {rev_usd} REVENUE UNIT",
+            "mutated_banner": { "old": "AIRLINE", "next": "LOYALTY BANK" },
+            "rows": [
+              {
+                "label": "TICKET MARGIN",
+                "value": "{flight_margin_pct}",
+                "enter_beat": "B11"
+              },
+              {
+                "label": "MILES MARGIN",
+                "value": "{miles_margin_pct}",
+                "mutated_value": "{margin_mult} HIGHER",
+                "mutated_accent": "loss",
+                "enter_beat": "B11"
+              },
+              {
+                "label": "PROFIT PER {rev_usd}",
+                "value": "{flight_profit_usd}",
+                "mutated_value": "{miles_profit_usd}",
+                "mutated_accent": "loss",
+                "mutated_circle": true,
+                "highlight": true,
+                "enter_beat": "B11"
+              }
+            ],
+            "footer_label": "SINGLE CARD PARTNER",
+            "footer_value": "{bank_payout_yr}",
+            "footer_enter_beat": "B12",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 12 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B09",
+          "text": "Ten times the margin of flying planes.",
+          "acting": "Lower, intimate tightening as the room darkens.",
+          "emphasis_words": ["Ten", "times", "margin"],
+          "hold_ms": 0,
+          "foley": "dossier_slide",
+          "action": { "op": "xray_tail", "target": "s3_tail" }
+        },
+        {
+          "beat_id": "B10",
+          "text": "One partner pays seven billion dollars yearly.",
+          "pre_silence_ms": 260,
+          "acting": "Quiet, surgical clarity right out of silence on 'seven billion dollars.'",
+          "emphasis_words": ["seven", "billion", "yearly"],
+          "hold_ms": 440,
+          "foley": "sub_boom",
+          "action": { "op": "noir_intercut", "target": "s3_cut" }
+        },
+        {
+          "beat_id": "B11",
+          "text": "Zero jet fuel.",
+          "acting": "Stark, clipped deadpan.",
+          "emphasis_words": ["Zero", "fuel"],
+          "hold_ms": 300,
+          "foley": "mechanical_click",
+          "action": { "op": "show_ledger", "target": "s3_receipt" }
+        },
+        {
+          "beat_id": "B12",
+          "text": "Just points sold straight to your wallet.",
+          "acting": "Measured finality on 'your wallet.'",
+          "emphasis_words": ["points", "wallet"],
+          "hold_ms": 300,
+          "foley": "heavy_ink_stamp",
+          "action": { "op": "flip_ledger", "target": "s3_receipt" },
+          "verbs": [{ "actor": "s3_receipt", "verb": "stamp_slam", "dur_f": 12 }]
+        }
+      ]
+    },
+    {
+      "stage_id": "S4",
+      "world": "daylight",
+      "archetype": "grammar_scene",
+      "camera_transition": "paper_pull",
+      "world_pos": [2360, 0],
+      "eyebrow": "EXHIBIT B // THE REAL BUSINESS",
+      "wit_label": "THE CABIN IS JUST THE SHOWROOM",
+      "payload": { "arc_label": "04 REALITY", "act_label": "04 REALITY" },
+      "scene_graph": {
+        "layout": "split_lr",
+        "actors": [
+          {
+            "id": "s4_passport",
+            "type": "gouache_prop",
+            "slot": "left",
+            "prop_key": "passport_book",
+            "bob": true,
+            "shadow": true,
+            "max_height": 400,
+            "verbs": { "verb": "drop_settle", "distance_px": 92, "dur_f": 16 }
+          },
+          {
+            "id": "s4_plaque",
+            "type": "pull_quote",
+            "slot": "right",
+            "display_style": "thesis_plaque",
+            "font_size": 56,
+            "eyebrow": "EXHIBIT B",
+            "quote": "NOT AN AIRLINE > A MILES BANK",
+            "citation": "{miles_margin_pct} MARGIN · {bank_payout_yr}",
+            "toggle_left": "SEATS",
+            "toggle_right": "MILES",
+            "accent": "loss",
+            "enter_beat": "B14",
+            "verbs": {
+              "mode": "sequence",
+              "items": [
+                { "verb": "ink_wipe", "dir": "ltr", "dur_f": 14 },
+                { "verb": "draw_trace", "dur_f": 14 }
+              ]
+            }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B13",
+          "text": "The seat is just the showroom.",
+          "acting": "Reflective, calm editorial pivot.",
+          "emphasis_words": ["seat", "showroom"],
+          "hold_ms": 180,
+          "foley": "highlighter_swipe",
+          "action": { "op": "drop_passport", "target": "s4_passport" }
+        },
+        {
+          "beat_id": "B14",
+          "text": "The real profit lives inside the points.",
+          "acting": "Crisp, quiet conviction on 'inside the points.'",
+          "emphasis_words": ["profit", "points"],
+          "hold_ms": 220,
+          "foley": "pen_underline",
+          "action": { "op": "reveal_plaque", "target": "s4_plaque" }
+        },
+        {
+          "beat_id": "B15",
+          "text": "Every boarding pass markets a card.",
+          "acting": "Calm, lingering documentary coda.",
+          "emphasis_words": ["boarding", "card"],
+          "hold_ms": 180,
+          "foley": "paper_flip_soft",
+          "action": { "op": "focus_passport", "target": "s4_passport" },
+          "camera_cue": { "op": "zoom_in", "target": "s4_passport", "scale": 1.10, "dur_f": 16 }
+        },
+        {
+          "beat_id": "B16",
+          "text": "Which is why airlines fly jets...",
+          "loop_role": "closing_lead",
+          "acting": "Smooth editorial cadence leaning directly into Beat 01.",
+          "emphasis_words": ["airlines", "jets"],
+          "hold_ms": 0,
+          "foley": "paper_flip_soft",
+          "action": { "op": "hold_loop", "target": "s4_plaque" },
+          "camera_cue": { "op": "pull_back", "dur_f": 12 }
+        }
+      ]
+    }
+  ],
+  "carousel": {
+    "enabled": true,
+    "slides": [
+      { "kind": "cover", "ref": "cover", "num": "01 / 06" },
+      { "kind": "stage", "ref": "S1", "num": "02 / 06", "caption": "Flying passengers earns a razor-thin 5% margin — fuel, jets, and crew eat $95 of every $100 ticket." },
+      { "kind": "stage", "ref": "S2", "num": "03 / 06", "caption": "Selling digital frequent-flyer miles to Wall Street banks runs at a 50% operating margin." },
+      { "kind": "stage", "ref": "S3", "num": "04 / 06", "caption": "That is 10X the margin of flying planes — with one credit card partner paying $7B/YR." },
+      { "kind": "stage", "ref": "S4", "num": "05 / 06", "caption": "The airplane seat is just the showroom; the real profit lives inside the loyalty bank." },
+      {
+        "kind": "dossier_stamp",
+        "num": "06 / 06",
+        "eyebrow": "EXHIBIT B // LOYALTY BANK AUDIT",
+        "headline": "Banks With Wings",
+        "bullets": [
+          "Core passenger flying keeps ~$5 profit per $100 ticket (5% margin) after fuel, jets, and crew.",
+          "Airline loyalty programs sell miles to banks at ~50% operating margin — 10X higher than flying.",
+          "Major US card partnerships now pay up to $7B/YR to a single airline with zero jet fuel burned."
+        ],
+        "footer": "EXHIBIT B · HIDDEN MONEY & CONSUMER MATH"
+      }
+    ]
+  }
+}

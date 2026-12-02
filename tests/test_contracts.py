@@ -322,3 +322,14 @@ def test_v5_hybrid_prop_house_prompt_and_spdx() -> None:
     assert len(prompt_sha256(p, 42)) == 16 and prompt_sha256(p, 42) != prompt_sha256(p, 43)
     ep2 = json.loads((ROOT / "episodes/ep002_memory_rewrite/1_script.json").read_text(encoding="utf-8"))
     assert {item["key"] for item in ep2.get("props", [])} == {"tape_reel", "brain_hippocampus"}
+
+
+def test_workflows_install_pinned_pyproject_deps() -> None:
+    wf_dir = ROOT / ".github/workflows"
+    for name in ("ci.yml", "render_episode.yml"):
+        text = (wf_dir / name).read_text(encoding="utf-8")
+        assert 'pip install -q -e ".[dev]"' in text, f"{name} must install pinned pyproject.toml deps"
+        assert not re.search(
+            r"pip install[^\n]*\b(modal|numpy|scipy|soundfile|requests|pytest)\b",
+            text,
+        ), f"{name} must not install unpinned ad-hoc Python packages"

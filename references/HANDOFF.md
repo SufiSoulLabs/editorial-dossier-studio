@@ -6,6 +6,6 @@
 - **Sole Champion Benchmark:** **`ep002_v5_master.mp4`** (`references/champion_ep002/`) — quiet *New Yorker* short-film soul.
 - **Archived Anti-Pattern:** **`ep005_mortgage_bank_eats_first`** archived in `SCARS.md` (NOT flagship).
 - **Locked `v5.4-frozen` Stack:** `60–70%` width matte hero art (`4–6` props batched at `768px` on Modal `L40S`), bold Frame-0 `cold_open`, `kinetic_intercut`, `mutate_beat`, 3-beat closer, clean 1-line `EXHIBIT B` eyebrow, OLED `aq-mode=3` H.264, stereo multi-hit Foley + 4 score arcs + Act-3 coda bass drop-out, Anti-Spoiler + `4.5s` static-hold QA.
-- **Spoken Numbers (WER + Captions):** Pure-stdlib WER canonicalization runs via `scripts/num_norm.py` (imported by `scripts/qa_engine.py`); `web/kinetic_widgets.js` runs general spoken-number caption shorthand (`1A` strict `$`, `2A` magazine shorthand).
+- **Hardening & CI Guards:** Slice 1 WER spoken-number canonicalization (`scripts/num_norm.py` via `scripts/qa_engine.py`), Slice 2 general caption shorthand (`web/kinetic_widgets.js`), and concurrency/timeout CI guards (`.github/workflows/ci.yml`, `.github/workflows/render_episode.yml`) landed on `main`.
 - **Verify Command:** `.venv/bin/pytest tests/ -q` (never `unittest`).
-- **Next Step:** Plan & render **`ep006_gift_card_breakage`** (`5–6` big matte illustrations + bold `cold_open`), verify sight+sound parity vs. `ep002`, and begin 14 days of live posting.
+- **Next Step:** Fresh chat — review Founder's `episodes/ep006_airline_miles_bank/1_script.json` render notes, run queued Slice 3 cutout sanity/contact-sheet guard, then verify sight+sound parity vs. `ep002` and begin 14 days of live posting.

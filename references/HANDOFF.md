@@ -8,3 +8,4 @@
 - **Locked `v5.4-frozen` Stack:** `60–70%` width matte hero art (`4–6` props batched at `768px` on Modal `L40S`), bold Frame-0 `cold_open`, `kinetic_intercut`, `mutate_beat`, 3-beat closer, clean 1-line `EXHIBIT B` eyebrow, OLED `aq-mode=3` H.264, stereo multi-hit Foley + 4 score arcs + Act-3 coda bass drop-out, Anti-Spoiler + `4.5s` static-hold QA.
 - **Verify Command:** `.venv/bin/pytest tests/ -q` (never `unittest`).
 - **Next Step:** Plan & render **`ep006_gift_card_breakage`** (`5–6` big matte illustrations + bold `cold_open`), verify sight+sound parity vs. `ep002`, and begin 14 days of live posting.
+- **Guardrails & Caption Fix:** Local `.githooks/pre-commit` active, CI concurrency & pre-Modal fail-fast validation enabled, and duplicate `"thirty-five"` key resolved in `web/kinetic_widgets.js`.

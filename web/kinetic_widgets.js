@@ -19,7 +19,6 @@
     "six-hour": "6-hour",
     "one-percent": "1%",
     "twenty-eight": "28%",
-    "thirty-five": "35",
     "three-hundred": "$300K",
   };
   const PHRASE_MAP = [
@@ -49,6 +48,7 @@
     [["eighty-four", "month"], "84-mo"],
     [["forty-eight", "months"], "48 mos"],
     [["forty-eight", "month"], "48-mo"],
+    [["thirty-five", "years"], "35 years"],
     [["one", "million"], "$1M"],
     [["seven", "percent"], "7%"],
     [["eight", "percent"], "8%"],

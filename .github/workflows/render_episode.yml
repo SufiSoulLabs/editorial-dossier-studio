@@ -43,8 +43,13 @@ jobs:
           sudo apt-get install -y -qq ffmpeg libsndfile1
           pip install -q pytest numpy scipy soundfile modal requests
 
-      - name: Run offline contract, WCAG & AST import-fence tests (fail-fast)
-        run: pytest tests/test_contracts.py -v
+      - name: Run full offline pytest suite & validate target episode script (fail-fast)
+        env:
+          EPISODE_ID: ${{ inputs.episode_id }}
+        run: |
+          set -euo pipefail
+          pytest tests/ -v
+          python3 -m scripts.validate "episodes/${EPISODE_ID}/1_script.json"
 
       - name: Stage 0.5 Generate Hybrid Gouache Props + Gold Blueprint X-Ray (Modal L40S, skipped if no props)
         env:

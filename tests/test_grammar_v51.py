@@ -185,3 +185,55 @@ def test_v53_ep004_physical_actors_camera_cue_and_pacing_guard() -> None:
         validate_script(ep5_weak)
 
 
+def test_check_anti_repeat_ignores_future_history_rows(tmp_path: Path) -> None:
+    from scripts.scene_grammar import check_anti_repeat, extract_episode_fingerprint, load_history
+
+    ep3 = _load_ep3()
+    ep6 = json.loads((ROOT / "episodes/ep006_airline_miles_bank/1_script.json").read_text(encoding="utf-8"))
+    base_rows = load_history()
+    fp3 = extract_episode_fingerprint(ep3)
+    fp6 = extract_episode_fingerprint(ep6)
+    fp7 = copy.deepcopy(fp3)
+    fp7["episode_id"] = "ep007_future_clone"
+    fp7["prop_archetypes"] = list(fp6["prop_archetypes"])
+
+    hist_all = tmp_path / "history_all.jsonl"
+    hist_all.write_text(
+        "\n".join(json.dumps(r) for r in [*base_rows, fp6, fp7]) + "\n",
+        encoding="utf-8",
+    )
+    # ep003 must only compare against strictly prior rows (ep001..ep002), ignoring future ep007
+    assert check_anti_repeat(ep3, history_path=hist_all) == []
+
+    # Unrecorded ep006 against [ep001..ep005, ep007] must ignore future ep007 while still checking ep001..ep005
+    hist_no_ep6 = tmp_path / "history_no_ep6.jsonl"
+    hist_no_ep6.write_text(
+        "\n".join(json.dumps(r) for r in [*base_rows, fp7]) + "\n",
+        encoding="utf-8",
+    )
+    assert check_anti_repeat(ep6, history_path=hist_no_ep6) == []
+
+    ep6_dup_prior = copy.deepcopy(ep6)
+    ep6_dup_prior["props"].append({"key": "brass_hourglass", "subject": "matte archival hourglass"})
+    errs = check_anti_repeat(ep6_dup_prior, history_path=hist_no_ep6)
+    joined = "\n".join(errs)
+    assert "ep005_mortgage_bank_eats_first" in joined
+    assert "ep007_future_clone" not in joined
+
+
+def test_extract_cover_ocr_tokens_uses_interpolated_direction_and_strips_commas() -> None:
+    from scripts.qa_engine import _extract_cover_ocr_tokens
+
+    script = {"cover": {"headline": "{hero_amount} Hidden Cost", "hero_stat": "{hero_amount}"}}
+    direction = {"cover": {"headline": "$412,500 Hidden Cost", "hero_stat": "$412,500"}}
+    hl_tokens, stat_tokens = _extract_cover_ocr_tokens(script, direction)
+    assert hl_tokens == ["412500", "hidden", "cost"]
+    assert "hero" not in hl_tokens and "amount" not in hl_tokens
+    assert stat_tokens == ["412500"]
+
+    fallback_script = {"cover": {"headline": "$12,345 Hidden Cost", "hero_stat": "$12,345"}}
+    fb_hl, fb_stat = _extract_cover_ocr_tokens(fallback_script, {})
+    assert fb_hl == ["12345", "hidden", "cost"]
+    assert fb_stat == ["12345"]
+
+

@@ -187,7 +187,19 @@ def check_anti_repeat(script: dict[str, Any], history_path: Path = DEFAULT_HISTO
     errors: list[str] = []
     fp = extract_episode_fingerprint(script)
     ep_id = fp["episode_id"]
-    all_prior = [row for row in load_history(history_path) if row.get("episode_id") != ep_id]
+    ep_m = re.match(r"^ep(\d+)", str(ep_id), flags=re.IGNORECASE)
+    rows = load_history(history_path)
+    ep_idx = next((i for i, r in enumerate(rows) if r.get("episode_id") == ep_id), None)
+    if ep_idx is not None:
+        all_prior = rows[:ep_idx]
+    elif ep_m:
+        cur_n = int(ep_m.group(1))
+        all_prior = [
+            r for r in rows
+            if not (rm := re.match(r"^ep(\d+)", str(r.get("episode_id", "")), flags=re.IGNORECASE)) or int(rm.group(1)) < cur_n
+        ]
+    else:
+        all_prior = rows
     prior = all_prior[-2:]
     cur_pairs = [tuple(x) for x in fp["stage_sequence"]]
 
@@ -213,7 +225,6 @@ def check_anti_repeat(script: dict[str, Any], history_path: Path = DEFAULT_HISTO
                     f"sequence overlap (> 50% limit)"
                 )
 
-    ep_m = re.match(r"^ep(\d+)", str(ep_id), flags=re.IGNORECASE)
     enforce_6ep = bool((ep_m and int(ep_m.group(1)) >= 6) or str(script.get("pacing_version", "")) >= "v5.4")
     if enforce_6ep:
         cur_props = set(fp.get("prop_archetypes") or [])

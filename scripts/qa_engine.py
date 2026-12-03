@@ -94,6 +94,15 @@ def _extract_keyframes(video_path: Path, out_dir: Path, count: int = 12) -> list
     return paths
 
 
+def _extract_cover_ocr_tokens(script: dict[str, Any], direction: dict[str, Any]) -> tuple[list[str], list[str]]:
+    cov_cfg = direction.get("cover") or script.get("cover") or {}
+    hl_raw = str(cov_cfg.get("headline", "")).lower().replace(",", "")
+    stat_raw = str(cov_cfg.get("hero_stat", "")).lower().replace(",", "")
+    hl_tokens = [t for t in re.findall(r"[a-z0-9]{4,}", hl_raw) if t not in {"this", "that", "with", "from"}]
+    stat_tokens = re.findall(r"[a-z0-9]{2,}", stat_raw)
+    return hl_tokens, stat_tokens
+
+
 def run_all_5_gates(
     script: dict[str, Any],
     words_doc: dict[str, Any],
@@ -254,9 +263,7 @@ def run_all_5_gates(
         seam_db = round(20.0 * math.log10(max(seam_delta, 1e-6)), 2)
         cov_img = Image.open(cov_p).convert("RGB")
         crops_ok = {}
-        cov_cfg = script.get("cover", {})
-        hl_tokens = [t for t in re.findall(r"[a-z0-9]{4,}", str(cov_cfg.get("headline", "")).lower()) if t not in {"this", "that", "with", "from"}]
-        stat_tokens = [t for t in re.findall(r"[a-z0-9]{2,}", str(cov_cfg.get("hero_stat", "")).lower().replace(",", ""))]
+        hl_tokens, stat_tokens = _extract_cover_ocr_tokens(script, direction)
         for crop_name, rect in safe_zones["ig_profile_crops"].items():
             cropped = cov_img.crop((rect["x"], rect["y"], rect["x"] + rect["width"], rect["y"] + rect["height"]))
             cp = tmp / f"cover_{crop_name}.png"

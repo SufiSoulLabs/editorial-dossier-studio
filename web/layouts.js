@@ -8,6 +8,7 @@
   const SAFE = Object.freeze({ x: 64, y: 378, w: 824, h: 828, x2: 888, y2: 1206 });
   const PAD = 8;
   const GAP = 22;
+  const SPLIT_GAP = 36;
 
   function clampRect(r) {
     const x = Math.max(SAFE.x + PAD, Math.min(SAFE.x2 - PAD - 40, Math.round(r.x)));
@@ -43,9 +44,9 @@
     const bodyH = Math.max(220, botY - topY);
 
     if (layoutName === "split_lr") {
-      const colW = Math.floor((innerW - GAP) / 2);
+      const colW = Math.floor((innerW - SPLIT_GAP) / 2);
       slots.left = clampRect({ x: innerX, y: topY, w: colW, h: bodyH });
-      slots.right = clampRect({ x: innerX + colW + GAP, y: topY, w: colW, h: bodyH });
+      slots.right = clampRect({ x: innerX + colW + SPLIT_GAP, y: topY, w: colW, h: bodyH });
       slots.primary = slots.left;
     } else if (layoutName === "stack_tb") {
       const topH = Math.floor((bodyH - GAP) * 0.50);
@@ -54,10 +55,10 @@
       slots.bottom = clampRect({ x: innerX, y: topY + topH + GAP, w: innerW, h: botH });
       slots.primary = slots.top;
     } else if (layoutName === "asymmetric_2_1") {
-      const mainW = Math.floor((innerW - GAP) * 0.64);
-      const asideW = innerW - GAP - mainW;
+      const mainW = Math.floor((innerW - SPLIT_GAP) * 0.64);
+      const asideW = innerW - SPLIT_GAP - mainW;
       slots.main = clampRect({ x: innerX, y: topY, w: mainW, h: bodyH });
-      slots.aside = clampRect({ x: innerX + mainW + GAP, y: topY, w: asideW, h: bodyH });
+      slots.aside = clampRect({ x: innerX + mainW + SPLIT_GAP, y: topY, w: asideW, h: bodyH });
       slots.primary = slots.main;
     } else if (layoutName === "timeline_rail") {
       const railH = Math.min(260, Math.floor(bodyH * 0.44));
@@ -87,9 +88,13 @@
     return slots;
   }
 
-  function solveCoverSlots() {
+  function solveCoverSlots(actors) {
+    const hasRight = Array.isArray(actors) && actors.some((a) => a && a.type !== "connector_arrow" && a.slot === "right");
+    const primary = Array.isArray(actors) && !hasRight
+      ? { x: 240, y: 900, w: 600, h: 480, cx: 540, cy: 1140 }
+      : { x: 84, y: 920, w: 460, h: 460, cx: 314, cy: 1150 };
     return {
-      primary: { x: 84, y: 920, w: 460, h: 460, cx: 314, cy: 1150 },
+      primary,
       right: { x: 560, y: 950, w: 360, h: 420, cx: 740, cy: 1160 },
       center: { x: 240, y: 900, w: 600, h: 480, cx: 540, cy: 1140 },
       badge_tr: { x: 700, y: 690, w: 220, h: 210, cx: 810, cy: 795 },

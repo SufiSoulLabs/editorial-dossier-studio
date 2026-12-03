@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from scripts.direct import compile_direction
+from scripts.validate import validate_script
 
 ROOT = Path(__file__).resolve().parent.parent
 SAFE_ZONES = json.loads((ROOT / "references/safe_zones_2026.json").read_text(encoding="utf-8"))
@@ -89,30 +90,68 @@ def test_strict_4_5s_real_audio_hold_enforced_for_custom_and_ep006(episode_id: s
     assert compile_direction(sc, _make_words_doc(sc, overrides_ms={"B05": 2200.0, "B06": 2200.0}), SAFE_ZONES)["stages"]
 
 
-def test_real_audio_hold_split_by_mutate_rows_camera_cue_and_verbs() -> None:
-    for mode in ("camera_cue", "verbs", "rows", "mutate_beat"):
-        sc = _clean_ep6(f"custom_split_{mode}")
-        s2 = _prep_s2_static_pair(sc)
-        if mode == "camera_cue":
-            s2["beats"][1]["camera_cue"] = {"op": "zoom_in", "target": "s2_chart", "scale": 1.08, "dur_f": 12}
-        elif mode == "verbs":
-            s2["beats"][1]["verbs"] = [{"actor": "s2_tag", "verb": "dim_spotlight", "focus": True, "dur_f": 10}]
-        elif mode == "rows":
-            s2["scene_graph"]["actors"][3] = {
-                "id": "s2_chart", "type": "receipt_card", "slot": "bottom", "merchant": "LEDGER",
-                "rows": [
-                    {"label": "A", "value": "{rev_usd}", "enter_beat": "B05"},
-                    {"label": "B", "value": "{flight_profit_usd}", "enter_beat": "B06"},
-                ],
-            }
-        else:
-            s2["scene_graph"]["actors"][3] = {
-                "id": "s2_chart", "type": "receipt_card", "slot": "bottom", "merchant": "LEDGER",
-                "mutate_beat": "B06",
-                "rows": [{"label": "A", "value": "{rev_usd}", "mutated_value": "{flight_profit_usd}"}],
-            }
-        words = _make_words_doc(sc, overrides_ms={"B05": 3000.0, "B06": 3000.0})
-        assert compile_direction(sc, words, SAFE_ZONES)["stages"][1]["stage_id"] == "S2"
+def _apply_s2_shift(sc: dict[str, Any], mode: str, *, shorten: bool) -> None:
+    s2 = _prep_s2_static_pair(sc) if shorten else sc["stages"][1]
+    if not shorten:
+        s2["beats"][1].pop("camera_cue", None)
+        s2["scene_graph"]["actors"][3]["steps"][1]["enter_beat"] = "B05"
+    actors = s2["scene_graph"]["actors"]
+    if mode == "rows":
+        actors[3] = {"id": "s2_chart", "type": "receipt_card", "slot": "bottom", "merchant": "LEDGER", "rows": [
+            {"label": "A", "value": "{rev_usd}", "enter_beat": "B05"}, {"label": "B", "value": "{flight_profit_usd}", "enter_beat": "B06"},
+        ]}
+    elif mode == "mutate_beat":
+        actors[3] = {"id": "s2_chart", "type": "receipt_card", "slot": "bottom", "merchant": "LEDGER", "mutate_beat": "B06",
+                     "rows": [{"label": "A", "value": "{rev_usd}", "mutated_value": "{flight_profit_usd}"}]}
+    elif mode == "verb_xray":
+        s2["beats"][1]["verbs"] = [{"actor": "s2_tag", "verb": "xray_laser_scan", "dur_f": 24}]
+    elif mode == "verb_dim_out":
+        s2["beats"][1]["verbs"] = [{"actor": "s2_tag", "verb": "dim_spotlight", "focus": False, "dur_f": 12}]
+    elif mode == "camera_cue":
+        s2["beats"][1]["camera_cue"] = {"op": "zoom_in", "target": "s2_chart", "scale": 1.08, "dur_f": 12}
+    elif mode in ("footer", "header", "badge_tr"):
+        actors.extend([
+            {"id": "p_a", "type": "stat_plate", "slot": mode, "value": "{rev_usd}", "enter_beat": "B05", "exit_beat": "B06"},
+            {"id": "p_b", "type": "stat_plate", "slot": mode, "value": "{flight_profit_usd}", "enter_beat": "B06"},
+        ])
+    elif mode == "peripheral_verb":
+        actors.append({"id": "p_ftr", "type": "stat_plate", "slot": "footer", "value": "{rev_usd}"})
+        s2["beats"][1]["verbs"] = [{"actor": "p_ftr", "verb": "stamp_slam", "dur_f": 10}]
+    elif mode == "dim_focus_true":
+        s2["beats"][1]["verbs"] = [{"actor": "s2_tag", "verb": "dim_spotlight", "focus": True, "dur_f": 10}]
+
+
+@pytest.mark.parametrize("mode", ["rows", "mutate_beat", "verb_xray", "verb_dim_out"])
+def test_focal_body_splits_pass_validate_and_direct(mode: str) -> None:
+    sc_wpm, sc_dir = _clean_ep6(f"custom_ok_{mode}"), _clean_ep6(f"ep006_ok_{mode}")
+    _apply_s2_shift(sc_wpm, mode, shorten=False)
+    _apply_s2_shift(sc_dir, mode, shorten=True)
+    assert validate_script(sc_wpm)["status"] == "PASS"
+    assert compile_direction(sc_dir, _make_words_doc(sc_dir, overrides_ms={"B05": 3000.0, "B06": 3000.0}), SAFE_ZONES)["stages"][1]["stage_id"] == "S2"
+
+
+@pytest.mark.parametrize("mode", ["camera_cue", "footer", "header", "badge_tr", "cold_headline", "peripheral_verb", "dim_focus_true"])
+def test_non_focal_shifts_fail_both_validate_and_direct(mode: str) -> None:
+    sc_wpm, sc_dir = _clean_ep6(f"custom_fail_{mode}"), _clean_ep6(f"ep006_fail_{mode}")
+    if mode == "cold_headline":
+        for sc, shorten in ((sc_wpm, False), (sc_dir, True)):
+            s1 = sc["stages"][0]
+            s1["beats"][1].pop("verbs", None)
+            s1["beats"][1].pop("camera_cue", None)
+            s1["scene_graph"]["actors"][0]["exit_beat"] = "B02"
+            s1["scene_graph"]["actors"].append({"id": "s1_hl2", "type": "stat_plate", "slot": "cold_headline", "display_style": "cold_open", "headline_serif": "BANK RULES", "enter_beat": "B02"})
+            if shorten:
+                s1["beats"][0]["text"], s1["beats"][0]["hold_ms"] = "Banks with wings.", 100
+                s1["beats"][1]["text"], s1["beats"][1]["hold_ms"] = "Five percent margin.", 100
+        sid, ov = "S1", {"B01": 3000.0, "B02": 3000.0}
+    else:
+        _apply_s2_shift(sc_wpm, mode, shorten=False)
+        _apply_s2_shift(sc_dir, mode, shorten=True)
+        sid, ov = "S2", {"B05": 3000.0, "B06": 3000.0}
+    with pytest.raises(ValueError, match=f"{sid}.*static visual hold"):
+        validate_script(sc_wpm)
+    with pytest.raises(ValueError, match=f"{sid}.*static visual hold"):
+        compile_direction(sc_dir, _make_words_doc(sc_dir, overrides_ms=ov), SAFE_ZONES)
 
 
 def test_thesis_plaque_three_beat_closer_passes_without_false_positive() -> None:
@@ -172,6 +211,7 @@ def test_unknown_and_cross_stage_actor_beat_refs_fail(field_name: str, bad_bid: 
 @pytest.mark.parametrize("list_field", ["rows", "steps", "columns", "cards"])
 def test_unknown_sub_item_beat_refs_fail_with_path(list_field: str) -> None:
     sc = _clean_ep6(f"ep006_bad_sub_{list_field}")
+    sc["stages"][1]["beats"][1]["verbs"] = [{"actor": "s2_tag", "verb": "xray_laser_scan", "dur_f": 14}]
     if list_field == "rows":
         sc["stages"][2]["scene_graph"]["actors"][2]["rows"][1]["enter_beat"] = "B01"
         expected = ("S3", "s3_receipt", "rows[1].enter_beat", "B01")
@@ -181,22 +221,17 @@ def test_unknown_sub_item_beat_refs_fail_with_path(list_field: str) -> None:
     elif list_field == "columns":
         sc["stages"][1]["scene_graph"]["actors"][3] = {
             "id": "s2_chart", "type": "stacked_units", "slot": "bottom",
-            "columns": [
-                {"label": "A", "units": 2, "display": "{flight_profit_usd}", "enter_beat": "B05"},
-                {"label": "B", "units": 4, "display": "{miles_profit_usd}", "enter_beat": "B404"},
-            ],
+            "columns": [{"label": "A", "units": 2, "display": "{flight_profit_usd}", "enter_beat": "B05"},
+                        {"label": "B", "units": 4, "display": "{miles_profit_usd}", "enter_beat": "B404"}],
         }
         expected = ("S2", "s2_chart", "columns[1].enter_beat", "B404")
     else:
         sc["stages"][1]["scene_graph"]["actors"][3] = {
             "id": "s2_chart", "type": "strip_sequence", "slot": "bottom",
-            "cards": [
-                {"top_tag": "1", "value": "{flight_profit_usd}", "enter_beat": "B05"},
-                {"top_tag": "2", "value": "{miles_profit_usd}", "enter_beat": "B13"},
-            ],
+            "cards": [{"top_tag": "1", "value": "{flight_profit_usd}", "enter_beat": "B05"},
+                      {"top_tag": "2", "value": "{miles_profit_usd}", "enter_beat": "B13"}],
         }
         expected = ("S2", "s2_chart", "cards[1].enter_beat", "B13")
-
     with pytest.raises(ValueError) as exc_info:
         compile_direction(sc, _make_words_doc(sc), SAFE_ZONES)
     assert all(k in str(exc_info.value) for k in expected)
@@ -205,20 +240,19 @@ def test_unknown_sub_item_beat_refs_fail_with_path(list_field: str) -> None:
 def test_inverted_and_zero_length_actor_lifetimes_fail() -> None:
     for exit_bid in ("B02", "B03"):
         sc = _clean_ep6(f"ep006_life_{exit_bid}")
-        sc["stages"][0]["scene_graph"]["actors"][3]["enter_beat"] = "B03"
         sc["stages"][0]["scene_graph"]["actors"][3]["exit_beat"] = exit_bid
         with pytest.raises(ValueError) as exc_info:
             compile_direction(sc, _make_words_doc(sc), SAFE_ZONES)
-        assert all(k in str(exc_info.value) for k in ("S1", "s1_stat_cost", exit_bid))
+        assert all(k in str(exc_info.value) for k in ("S1", "s1_ticket_strip", exit_bid))
 
 
 def test_same_slot_alias_full_rail_and_double_intercut_overlaps_fail() -> None:
-    # 1. Direct same slot (footer + footer overlapping on B03)
+    # 1. Direct same slot (hero + hero overlapping on B03)
     sc_dir = _clean_ep6("ep006_ov_direct")
-    sc_dir["stages"][0]["scene_graph"]["actors"][2]["exit_beat"] = "B04"
+    sc_dir["stages"][0]["scene_graph"]["actors"][1]["exit_beat"] = "B04"
     with pytest.raises(ValueError) as e1:
         compile_direction(sc_dir, _make_words_doc(sc_dir), SAFE_ZONES)
-    assert all(k in str(e1.value) for k in ("S1", "s1_stat_margin", "s1_stat_cost", "B03"))
+    assert all(k in str(e1.value) for k in ("S1", "s1_pass", "s1_ticket_strip", "B03"))
 
     # 2. Alias overlap: split_lr left + primary
     sc_lr = _clean_ep6("ep006_ov_split_alias")
@@ -261,9 +295,9 @@ def test_same_slot_alias_full_rail_and_double_intercut_overlaps_fail() -> None:
     ]
     for bt in s2["beats"]:
         bt["action"]["target"] = "r_rail"
-        if "camera_cue" in bt and bt["camera_cue"].get("target"):
-            bt["camera_cue"]["target"] = "r_rail"
-    s2["beats"][2]["camera_cue"] = {"op": "zoom_in", "target": "r_rail", "scale": 1.08, "dur_f": 14}
+        bt.pop("camera_cue", None)
+    for idx in (2, 3):
+        s2["beats"][idx]["verbs"] = [{"actor": "r_rail", "verb": "stamp_slam", "dur_f": 12}]
     with pytest.raises(ValueError) as e5:
         compile_direction(sc_rail, _make_words_doc(sc_rail), SAFE_ZONES)
     assert all(k in str(e5.value) for k in ("S2", "r_rail", "r_n0"))

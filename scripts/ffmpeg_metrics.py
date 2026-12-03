@@ -39,6 +39,59 @@ def check_matte_prop_subject(subject: str) -> list[str]:
     return [label for label, pat in BANNED_GLOSS_PROMPT_PATTERNS if pat.search(txt)]
 
 
+PERIPHERAL_SLOTS = frozenset({"header", "footer", "badge_tr", "cold_headline"})
+_LEGACY_EP_RE = re.compile(r"^ep(\d+)(?:_|$)", re.IGNORECASE)
+_ACTOR_BEAT_FIELDS = ("enter_beat", "exit_beat", "mutate_beat", "ribbon_enter_beat", "footer_enter_beat")
+_SUBITEM_BEAT_FIELDS = ("rows", "steps", "columns", "cards")
+
+
+def hold_policy_for_script(script: dict[str, Any]) -> tuple[float, bool]:
+    """Return (max_hold_s, strict_focal) SSOT policy; exempts legacy ep001..ep005 (< v5.4)."""
+    th = load_thresholds()
+    m = _LEGACY_EP_RE.match(str(script.get("episode_id", "")))
+    if m and 1 <= int(m.group(1)) <= 5 and str(script.get("pacing_version", "")) < "v5.4":
+        return float(th["legacy_max_visual_hold_s"]), False
+    return float(th["max_static_hold_s"]), True
+
+
+def collect_stage_shift_beats(actors: list[dict[str, Any]], stage_beats: list[dict[str, Any]], *, strict_focal: bool) -> set[str]:
+    """Collect in-stage beat IDs causing a real visual shift (focal body only when strict_focal=True)."""
+    beat_idx = {str(b["beat_id"]): i for i, b in enumerate(stage_beats) if isinstance(b, dict) and b.get("beat_id")}
+    body_ids, shift_beats = set(), set()
+    for a in (x for x in actors if isinstance(x, dict)):
+        is_body = a.get("type") != "connector_arrow" and str(a.get("slot") or "primary") not in PERIPHERAL_SLOTS
+        if is_body and a.get("id"):
+            body_ids.add(str(a["id"]))
+        if strict_focal and not is_body:
+            continue
+        shift_beats.update(str(a[bf]) for bf in _ACTOR_BEAT_FIELDS if a.get(bf) and str(a[bf]) in beat_idx)
+        shift_beats.update(
+            str(it["enter_beat"])
+            for lf in _SUBITEM_BEAT_FIELDS if isinstance(a.get(lf), list)
+            for it in a[lf] if isinstance(it, dict) and it.get("enter_beat") and str(it["enter_beat"]) in beat_idx
+        )
+        ent_i = beat_idx.get(str(a["enter_beat"])) if a.get("enter_beat") else 0
+        if a.get("display_style") == "thesis_plaque" and ent_i is not None:
+            rem, has_toggle = stage_beats[ent_i:], bool(a.get("toggle_left") and a.get("toggle_right"))
+            if len(rem) >= 2 and (a.get("citation") or has_toggle) and rem[1].get("beat_id"):
+                shift_beats.add(str(rem[1]["beat_id"]))
+            if len(rem) >= 3 and has_toggle and rem[2].get("beat_id"):
+                shift_beats.add(str(rem[2]["beat_id"]))
+    for bt in stage_beats[1:]:
+        bid, b_verbs = str(bt.get("beat_id", "")), bt.get("verbs") or (bt.get("action") or {}).get("verbs") or []
+        if bid not in beat_idx:
+            continue
+        verbs = b_verbs if isinstance(b_verbs, list) else [b_verbs]
+        if (not strict_focal and (bool(bt.get("camera_cue")) or bool(verbs))) or (
+            strict_focal and any(
+                isinstance(bv, dict) and (bv.get("actor") in body_ids or (bv.get("actor") == "*" and body_ids))
+                and not (bv.get("verb") == "dim_spotlight" and bv.get("focus")) for bv in verbs
+            )
+        ):
+            shift_beats.add(bid)
+    return shift_beats
+
+
 def measure_ebur128_ffmpeg(wav_path: Path, ffmpeg_bin: str = "ffmpeg") -> dict[str, float]:
     """Authoritative ITU-R BS.1770-4 measurement via FFmpeg ebur128=peak=true."""
     cmd = [

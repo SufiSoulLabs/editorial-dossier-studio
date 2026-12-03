@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from scripts.ffmpeg_metrics import load_thresholds
+from scripts.ffmpeg_metrics import collect_stage_shift_beats, hold_policy_for_script, load_thresholds
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_HISTORY_PATH = ROOT / "references/history.jsonl"
@@ -292,23 +292,16 @@ def validate_scene_graph(script: dict[str, Any], *, history_path: Path = DEFAULT
             _validate_verb_node(a.get("verbs"), f"{sid}.{aid}", errors)
         _check_computed_bindings(sg, computed, f"{sid}.scene_graph", errors)
 
-        transition_beats: set[str] = set()
-        for a in actors:
-            for k in ("enter_beat", "exit_beat", "mutate_beat", "ribbon_enter_beat"):
-                if a.get(k):
-                    transition_beats.add(str(a[k]))
-
-        th = load_thresholds()
-        ep_m = re.match(r"^ep(\d+)", str(script.get("episode_id", "")), flags=re.IGNORECASE)
-        is_v54 = bool((ep_m and int(ep_m.group(1)) >= 6) or str(script.get("pacing_version", "")) >= "v5.4")
-        hold_limit_s = float(th["max_static_hold_s"]) if is_v54 else float(th["legacy_max_visual_hold_s"])
+        beats = st.get("beats", [])
+        hold_limit_s, strict_focal = hold_policy_for_script(script)
+        shift_beats = collect_stage_shift_beats(actors, beats, strict_focal=strict_focal)
         wpm = float((script.get("voice") or {}).get("target_wpm") or 150)
-        strict_stage_cap = is_v54 or script.get("pacing_version") == "v5.3" or len(stages) >= 5
+        strict_stage_cap = strict_focal or script.get("pacing_version") == "v5.3" or len(stages) >= 5
         hold_s = 0.0
         stage_s = 0.0
         has_mid_shift = False
 
-        for b_idx, bt in enumerate(st.get("beats", [])):
+        for b_idx, bt in enumerate(beats):
             bid = bt.get("beat_id", "?")
             b_verbs = bt.get("verbs") or bt.get("action", {}).get("verbs") or []
             for bv in b_verbs:
@@ -325,7 +318,7 @@ def validate_scene_graph(script: dict[str, Any], *, history_path: Path = DEFAULT
                 elif float(cue.get("scale", 1.16)) > 1.20:
                     errors.append(f"{bid}: camera_cue scale {cue.get('scale')} exceeds 1.20 safe Lane-2 limit")
 
-            is_shift = b_idx > 0 and (bid in transition_beats or bool(cue) or bool(b_verbs))
+            is_shift = b_idx > 0 and bid in shift_beats
             if is_shift:
                 hold_s = 0.0
                 has_mid_shift = True

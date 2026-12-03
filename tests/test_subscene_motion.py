@@ -44,9 +44,13 @@ def test_anti_spoiler_catches_ep005_leaks_and_passes_when_deferred(tmp_path: Pat
     ep6_ok["stages"][0]["scene_graph"]["actors"][0]["prop_key"] = "paper_house"
     ep6_ok["stages"][2]["scene_graph"]["actors"][0]["prop_key"] = "brass_pendulum"
     ep6_ok["stages"][0]["scene_graph"]["actors"][1]["ribbon_enter_beat"] = "B04"
+    ep6_ok["stages"][0]["beats"][2]["verbs"] = [{"actor": "s1_house", "verb": "xray_laser_scan", "dur_f": 18}]
     ep6_ok["stages"][1]["scene_graph"]["actors"][1]["enter_beat"] = "B06"
+    ep6_ok["stages"][1]["beats"][2]["verbs"] = [{"actor": "s2_chart", "verb": "draw_trace", "dur_f": 18}]
     ep6_ok["stages"][2]["scene_graph"]["actors"][1]["quote"] = "The hidden clock inside every payment."
-    ep6_ok["stages"][3]["beats"][-1]["camera_cue"] = {"op": "pull_back"}
+    ep6_ok["stages"][2]["beats"][1]["verbs"] = [{"actor": "s3_hourglass", "verb": "xray_laser_scan", "dur_f": 24}]
+    ep6_ok["stages"][2]["beats"][2]["verbs"] = [{"actor": "s3_hourglass", "verb": "stamp_slam", "dur_f": 12}]
+    ep6_ok["stages"][3]["beats"][-1]["verbs"] = [{"actor": "s4_thesis", "verb": "ink_annotate", "style": "underline", "dur_f": 12}]
     # Also verify kinetic_intercut with valid watermark_prop validates
     ep6_ok["stages"][0]["scene_graph"]["actors"].append(
         {

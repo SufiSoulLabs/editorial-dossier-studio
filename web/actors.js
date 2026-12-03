@@ -7,6 +7,7 @@
 
   const AE = () => window.AECore, P = () => window.AEProps, HP = () => window.AEHybridProps;
   const T = () => window.GrammarTheme || (typeof require === "function" ? require("./theme.js") : null);
+  const GL = () => (typeof window !== "undefined" && window.GrammarLayouts) || (typeof require === "function" ? require("./layouts.js") : null);
 
   function drawMeasuredText(ctx, text, x, y, maxW, opts = {}) {
     const str = String(text ?? "");
@@ -29,10 +30,11 @@
     ctx.fillText(str, x, y); ctx.restore();
 
     const left = align === "center" ? x - w / 2 : align === "right" ? x - w : x;
-    const box = { cls: "canvas-text", left: Math.round(left), top: Math.round(y - px * 0.9), right: Math.round(left + w), bottom: Math.round(y + px * 0.25) };
-    if (typeof window !== "undefined" && Array.isArray(window.__CANVAS_HUD_BOXES__) && !opts.skipAudit && !window.__AUDIT_SKIP_CANVAS_TEXT__) {
-      window.__CANVAS_HUD_BOXES__.push(box);
-    }
+    const rawBox = { left, top: y - px * 0.9, right: left + w, bottom: y + px * 0.25 };
+    const mat = typeof ctx.getTransform === "function" ? ctx.getTransform() : null;
+    const proj = GL()?.projectTransformedBox(rawBox, mat) || { left: Math.round(rawBox.left), top: Math.round(rawBox.top), right: Math.round(rawBox.right), bottom: Math.round(rawBox.bottom) };
+    const box = { cls: "canvas-text", ...proj };
+    if (typeof window !== "undefined" && Array.isArray(window.__CANVAS_HUD_BOXES__) && !opts.skipAudit && !window.__AUDIT_SKIP_CANVAS_TEXT__ && !(typeof ctx.globalAlpha === "number" && ctx.globalAlpha <= 0.01)) window.__CANVAS_HUD_BOXES__.push(box);
     return box;
   }
 
@@ -164,7 +166,7 @@
       const bw = Math.min(rect.w - 40, isClimax ? 376 : 240), bh = isClimax ? 48 : (compactStamp ? 26 : 32);
       Pr.roundRect(ctx, -bw / 2, -bh / 2, bw, bh, 2); ctx.stroke();
       drawMeasuredText(ctx, actor.stamp, 0, isClimax ? 9 : 5, bw - 16, {
-        font: `700 ${isClimax ? 24 : (compactStamp ? 16 : 18)}px "IBM Plex Mono", monospace`, color: pal.loss, skipAudit: true,
+        font: `700 ${isClimax ? 24 : (compactStamp ? 16 : 18)}px "IBM Plex Mono", monospace`, color: pal.loss,
       });
       ctx.restore();
     }

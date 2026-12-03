@@ -232,14 +232,14 @@
       ctx.restore();
       ctx.strokeStyle = "rgba(22,31,48,0.28)"; ctx.lineWidth = 1.2; ctx.strokeRect(-winW / 2, winY, winW, winH);
 
-      text(ctx, c.top_tag || "", 0, -cardH / 2 + 36, cardW - 22, { font: '700 22px "IBM Plex Mono", monospace', color: "#344054", align: "center", skipAudit: true });
-      text(ctx, c.value || "", 0, winY + winH + 46, cardW - 14, { font: '700 32px "IBM Plex Mono", monospace', color: col, align: "center", skipAudit: true });
-      if (c.sublabel) text(ctx, c.sublabel, 0, winY + winH + 78, cardW - 16, { font: '700 20px "IBM Plex Mono", monospace', color: "#4A566B", align: "center", skipAudit: true });
+      text(ctx, c.top_tag || "", 0, -cardH / 2 + 36, cardW - 22, { font: '700 22px "IBM Plex Mono", monospace', color: "#344054", align: "center" });
+      text(ctx, c.value || "", 0, winY + winH + 46, cardW - 14, { font: '700 32px "IBM Plex Mono", monospace', color: col, align: "center" });
+      if (c.sublabel) text(ctx, c.sublabel, 0, winY + winH + 78, cardW - 16, { font: '700 20px "IBM Plex Mono", monospace', color: "#4A566B", align: "center" });
       if (c.stamp && p > 0.65) {
         ctx.save(); ctx.translate(0, cardH / 2 - 30); ctx.rotate(-0.06);
         ctx.strokeStyle = c.tone === "loss" ? "#C62828" : col; ctx.lineWidth = 2.2;
         Pr.roundRect(ctx, -(cardW - 22) / 2, -16, cardW - 22, 32, 2); ctx.stroke();
-        text(ctx, c.stamp, 0, 6, cardW - 28, { font: '700 18px "IBM Plex Mono", monospace', color: c.tone === "loss" ? "#C62828" : col, align: "center", skipAudit: true });
+        text(ctx, c.stamp, 0, 6, cardW - 28, { font: '700 18px "IBM Plex Mono", monospace', color: c.tone === "loss" ? "#C62828" : col, align: "center" });
         ctx.restore();
       }
       ctx.restore();

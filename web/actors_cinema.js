@@ -134,7 +134,7 @@
       Pr.roundRect(ctx, -pw / 2, -24, pw, 48, 3);
       ctx.fill();
       text(ctx, actor.stamp, 0, 8, pw - 24, {
-        font: '700 24px "IBM Plex Mono", monospace', color: "#FFFFFF", skipAudit: true,
+        font: '700 24px "IBM Plex Mono", monospace', color: "#FFFFFF",
       });
       ctx.restore();
     }
@@ -230,7 +230,7 @@
     ctx.fill();
     const label = banner.old && banner.next ? `${banner.old} -> ${banner.next}` : (banner.tag || "UPDATED");
     text(ctx, label, cx, topY - 17, pillW - 20, {
-      font: '700 18px "IBM Plex Mono", monospace', color: "#F2C56B", skipAudit: true,
+      font: '700 18px "IBM Plex Mono", monospace', color: "#F2C56B",
     });
     ctx.restore();
   }
@@ -246,8 +246,8 @@
     ctx.beginPath(); ctx.moveTo(-84, 18); ctx.lineTo(0, 0); ctx.lineTo(84, 18); ctx.lineTo(84, 92); ctx.lineTo(-84, 92); ctx.closePath();
     ctx.fill(); ctx.stroke();
     ctx.fillStyle = "#F2C56B"; ctx.beginPath(); ctx.arc(0, 14, 6, 0, Math.PI * 2); ctx.fill();
-    text(ctx, actor.title || "AUDIT", 0, 54, 152, { font: '700 21px "IBM Plex Mono", monospace', color: "#FFFFFF", skipAudit: true });
-    if (actor.subtitle) text(ctx, actor.subtitle, 0, 78, 152, { font: '700 13px "IBM Plex Mono", monospace', color: "#F2C56B", skipAudit: true });
+    text(ctx, actor.title || "AUDIT", 0, 54, 152, { font: '700 21px "IBM Plex Mono", monospace', color: "#FFFFFF" });
+    if (actor.subtitle) text(ctx, actor.subtitle, 0, 78, 152, { font: '700 13px "IBM Plex Mono", monospace', color: "#F2C56B" });
     ctx.restore();
   }
 

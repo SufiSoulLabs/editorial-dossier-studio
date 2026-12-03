@@ -12,13 +12,12 @@ import argparse
 import hashlib
 import json
 import random
-import re
 import statistics
 import sys
 from pathlib import Path
 from typing import Any
 
-from scripts.ffmpeg_metrics import load_thresholds
+from scripts.ffmpeg_metrics import collect_stage_shift_beats, hold_policy_for_script, load_thresholds
 from scripts.scene_grammar import interpolate_computed_values
 from scripts.validate import validate_script
 
@@ -47,7 +46,6 @@ _SLOT_ALIASES: dict[str, dict[str, str]] = {
 }
 _ACTOR_BEAT_FIELDS = ("enter_beat", "exit_beat", "mutate_beat", "ribbon_enter_beat", "footer_enter_beat")
 _SUBITEM_BEAT_FIELDS = ("rows", "steps", "columns", "cards")
-_LEGACY_EP_RE = re.compile(r"^ep(\d+)(?:_|$)", re.IGNORECASE)
 
 
 def _sha256(path: Path) -> str:
@@ -64,14 +62,6 @@ def _slots_collide(layout: str, ca: str, cb: str) -> bool:
     return layout == "timeline_rail" and ((ca == "rail" and cb in _RAIL_NODES) or (cb == "rail" and ca in _RAIL_NODES))
 
 
-def _hold_limit_for_script(script: dict[str, Any]) -> float:
-    th = load_thresholds()
-    m = _LEGACY_EP_RE.match(str(script.get("episode_id", "")))
-    if m and 1 <= int(m.group(1)) <= 5 and str(script.get("pacing_version", "")) < "v5.4":
-        return float(th["legacy_max_visual_hold_s"])
-    return float(th["max_static_hold_s"])
-
-
 def validate_compiled_choreography(
     script: dict[str, Any], directed_stages: list[dict[str, Any]], *, total_frames: int, fps: int = FPS
 ) -> None:
@@ -85,7 +75,7 @@ def validate_compiled_choreography(
                 if slot not in _COVER_SLOTS:
                     errors.append(f"cover.{a.get('id', '?')}: invalid slot '{slot}' for layout 'cover'")
 
-    hold_limit_s = _hold_limit_for_script(script)
+    hold_limit_s, strict_focal = hold_policy_for_script(script)
     for s_idx, st_out in enumerate(directed_stages):
         sg = st_out.get("scene_graph")
         if not isinstance(sg, dict):
@@ -96,30 +86,22 @@ def validate_compiled_choreography(
         stage_beats = st_out.get("beats") or []
         beat_idx = {str(b["beat_id"]): i for i, b in enumerate(stage_beats)}
         n_beats = len(stage_beats)
-        transition_beats: set[str] = set()
+        actors = sg.get("actors") or []
         active_actors: list[tuple[str, str, str, str, int, int]] = []
 
-        for a in sg.get("actors") or []:
+        for a in actors:
             if not isinstance(a, dict):
                 continue
             aid, atype, raw_slot = str(a.get("id", "?")), str(a.get("type", "")), str(a.get("slot") or "primary")
             if atype != "connector_arrow" and raw_slot not in valid_slots:
                 errors.append(f"{sid}.{aid}: invalid slot '{raw_slot}' for layout '{layout}'")
             for bf in _ACTOR_BEAT_FIELDS:
-                if a.get(bf):
-                    bid_s = str(a[bf])
-                    if bid_s not in beat_idx:
-                        errors.append(f"{sid}.{aid}.{bf}: unknown or cross-stage beat_id '{bid_s}'")
-                    else:
-                        transition_beats.add(bid_s)
+                if a.get(bf) and str(a[bf]) not in beat_idx:
+                    errors.append(f"{sid}.{aid}.{bf}: unknown or cross-stage beat_id '{a[bf]}'")
             for lf in _SUBITEM_BEAT_FIELDS:
                 for idx, item in enumerate(a.get(lf) or []) if isinstance(a.get(lf), list) else ():
-                    if isinstance(item, dict) and item.get("enter_beat"):
-                        bid_s = str(item["enter_beat"])
-                        if bid_s not in beat_idx:
-                            errors.append(f"{sid}.{aid}.{lf}[{idx}].enter_beat: unknown or cross-stage beat_id '{bid_s}'")
-                        else:
-                            transition_beats.add(bid_s)
+                    if isinstance(item, dict) and item.get("enter_beat") and str(item["enter_beat"]) not in beat_idx:
+                        errors.append(f"{sid}.{aid}.{lf}[{idx}].enter_beat: unknown or cross-stage beat_id '{item['enter_beat']}'")
 
             ent_bid, ex_bid = a.get("enter_beat"), a.get("exit_beat")
             ent_i = beat_idx.get(str(ent_bid)) if ent_bid else 0
@@ -128,13 +110,6 @@ def validate_compiled_choreography(
                 errors.append(f"{sid}.{aid}.exit_beat: lifetime invalid ('{ex_bid}' idx {ex_i} <= enter idx {ent_i})")
             elif atype != "connector_arrow" and ent_i is not None and ex_i is not None:
                 active_actors.append((aid, atype, raw_slot, aliases.get(raw_slot, raw_slot), ent_i, ex_i))
-
-            if a.get("display_style") == "thesis_plaque" and ent_i is not None:
-                rem, has_toggle = stage_beats[ent_i:], bool(a.get("toggle_left") and a.get("toggle_right"))
-                if len(rem) >= 2 and (a.get("citation") or has_toggle):
-                    transition_beats.add(str(rem[1]["beat_id"]))
-                if len(rem) >= 3 and has_toggle:
-                    transition_beats.add(str(rem[2]["beat_id"]))
 
         for i, (aid_a, type_a, slot_a, canon_a, s_a, e_a) in enumerate(active_actors):
             for aid_b, type_b, slot_b, canon_b, s_b, e_b in active_actors[i + 1 :]:
@@ -152,10 +127,11 @@ def validate_compiled_choreography(
             continue
         vis_start = 0 if s_idx == 0 else int(st_out["start_frame"])
         vis_end = int(directed_stages[s_idx + 1]["start_frame"]) if s_idx + 1 < len(directed_stages) else int(total_frames)
+        shift_beats = collect_stage_shift_beats(actors, stage_beats, strict_focal=strict_focal)
         anchors: list[tuple[int, str]] = [(vis_start, str(stage_beats[0]["beat_id"]))]
         for bt in stage_beats[1:]:
-            bid, b_verbs = str(bt["beat_id"]), bt.get("verbs") or (bt.get("action") or {}).get("verbs")
-            if bid in transition_beats or bool(bt.get("camera_cue")) or bool(b_verbs):
+            bid = str(bt["beat_id"])
+            if bid in shift_beats:
                 bf = int(bt["start_frame"])
                 if bf > anchors[-1][0]:
                     anchors.append((bf, bid))

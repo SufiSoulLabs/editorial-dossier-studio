@@ -109,6 +109,7 @@
             "max_height": 420,
             "bob": true,
             "shadow": true,
+            "exit_beat": "B03",
             "verbs": { "verb": "drop_settle", "distance_px": 90, "dur_f": 16 }
           },
           {
@@ -123,25 +124,31 @@
             "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 10 }
           },
           {
-            "id": "s1_stat_cost",
-            "type": "stat_plate",
-            "slot": "footer",
-            "eyebrow": "FUEL, CREW & JETS",
-            "value": "{flight_cost_usd} OF {rev_usd}",
-            "accent": "loss",
+            "id": "s1_ticket_strip",
+            "type": "strip_sequence",
+            "slot": "hero",
             "enter_beat": "B03",
-            "exit_beat": "B04",
-            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 10 }
-          },
-          {
-            "id": "s1_stat_profit",
-            "type": "stat_plate",
-            "slot": "footer",
-            "eyebrow": "PROFIT PER {rev_usd} TICKET",
-            "value": "{flight_profit_usd}",
-            "accent": "loss",
-            "enter_beat": "B04",
-            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 10 }
+            "cards": [
+              {
+                "top_tag": "FUEL · CREW · JETS",
+                "value": "{flight_cost_neg_usd}",
+                "sublabel": "OF {rev_usd} TICKET",
+                "meter": 0.95,
+                "tone": "loss",
+                "footer": "COST TO FLY",
+                "enter_beat": "B03"
+              },
+              {
+                "top_tag": "SEAT PROFIT",
+                "value": "{flight_profit_usd}",
+                "sublabel": "{flight_margin_pct} MARGIN",
+                "meter": 0.05,
+                "tone": "gain",
+                "stamp": "RAZOR THIN",
+                "footer": "LEFT OVER",
+                "enter_beat": "B04"
+              }
+            ]
           }
         ]
       },
@@ -163,8 +170,8 @@
           "emphasis_words": ["five", "percent", "margin"],
           "hold_ms": 180,
           "foley": "paper_tick",
-          "action": { "op": "reveal_margin", "target": "s1_stat_margin" },
-          "camera_cue": { "op": "zoom_in", "target": "s1_pass", "scale": 1.12, "dur_f": 18 }
+          "action": { "op": "reveal_margin", "target": "s1_pass" },
+          "verbs": [{ "actor": "s1_pass", "verb": "xray_laser_scan", "dur_f": 28 }]
         },
         {
           "beat_id": "B03",
@@ -173,8 +180,7 @@
           "emphasis_words": ["Fuel", "ninety-five", "dollars"],
           "hold_ms": 200,
           "foley": "mechanical_click",
-          "action": { "op": "reveal_cost", "target": "s1_stat_cost" },
-          "camera_cue": { "op": "pull_back", "dur_f": 14 }
+          "action": { "op": "reveal_cost", "target": "s1_ticket_strip" }
         },
         {
           "beat_id": "B04",
@@ -183,8 +189,7 @@
           "emphasis_words": ["hundred", "five", "dollars"],
           "hold_ms": 280,
           "foley": "box_thud",
-          "action": { "op": "reveal_profit", "target": "s1_stat_profit" },
-          "camera_cue": { "op": "zoom_in", "target": "s1_pass", "scale": 1.10, "dur_f": 16 }
+          "action": { "op": "reveal_profit", "target": "s1_ticket_strip" }
         }
       ]
     },

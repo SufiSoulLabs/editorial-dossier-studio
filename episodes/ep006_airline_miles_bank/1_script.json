@@ -46,7 +46,7 @@
     },
     {
       "key": "mail_offer",
-      "subject": "single isolated minimalist flat matte cream archival paper sealed envelope viewed from the back triangular flap, closed with a flat matte terracotta circular wax seal and bold dark charcoal ink outlines, plain smooth unprinted matte paper surface",
+      "subject": "single isolated minimalist flat matte cream archival paper sealed envelope viewed from the back triangular flap, closed with a smooth blank flat matte terracotta circular paper disc seal and bold dark charcoal ink outlines, plain smooth unprinted matte paper surface",
       "seed": 623
     },
     {
@@ -509,7 +509,7 @@
           "hold_ms": 180,
           "foley": "paper_flip_soft",
           "action": { "op": "focus_passport", "target": "s4_passport" },
-          "camera_cue": { "op": "zoom_in", "target": "s4_passport", "scale": 1.10, "dur_f": 16 }
+          "camera_cue": { "op": "zoom_in", "target": "s4_passport", "scale": 1.04, "dur_f": 16 }
         },
         {
           "beat_id": "B16",

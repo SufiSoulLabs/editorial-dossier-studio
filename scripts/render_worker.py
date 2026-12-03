@@ -16,6 +16,63 @@ import time
 from pathlib import Path
 from typing import Any
 
+from scripts.ffmpeg_metrics import load_thresholds
+
+
+def select_hud_audit_frames(direction: dict[str, Any]) -> list[int]:
+    """Select Frame 0, final frame, and settled mid/late frames for every beat (12-frame fallback if beatless)."""
+    total_frames = max(1, int(direction.get("total_frames") or 1))
+    last_f = total_frames - 1
+    beats = [bt for st in (direction.get("stages") or []) for bt in (st.get("beats") or [])]
+    if not beats:
+        return sorted({min(last_f, int((i + 0.5) * total_frames / 12)) for i in range(12)})
+    frames = {0, last_f}
+    for bt in beats:
+        s = max(0, min(last_f, int(bt["start_frame"])))
+        e = max(s + 1, min(total_frames, int(bt["end_frame"])))
+        dur = e - s
+        frames.add(min(e - 1, s + int(dur * 0.55)))
+        frames.add(max(s, min(e - 1, e - 6)))
+    return sorted(frames)
+
+
+def evaluate_hud_snapshot(
+    frame_idx: int,
+    boxes: list[dict[str, Any]],
+    *,
+    safe_zone: dict[str, int] | None = None,
+    safe_lanes: dict[str, dict[str, int]] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], int]:
+    """Audit DOM .hud-safe boxes and Lane-2 canvas-text boxes for safe-zone overflow, collisions, and gutter dips."""
+    sz = safe_zone if safe_zone is not None else load_thresholds()["safe_zone_ig"]
+    x_min, x_max, y_min, y_max = int(sz["x_min"]), int(sz["x_max"]), int(sz["y_min"]), int(sz["y_max"])
+    lanes = safe_lanes or {}
+    l1_ymax = int((lanes.get("lane_1_headline") or {}).get("y_max", 354))
+    l2_ymin = int((lanes.get("lane_2_proof") or {}).get("y_min", 378))
+    l2_ymax = int((lanes.get("lane_2_proof") or {}).get("y_max", 1206))
+    l3_ymin = int((lanes.get("lane_3_captions") or {}).get("y_min", 1230))
+
+    violations: list[dict[str, Any]] = []
+    gutter_warnings: list[dict[str, Any]] = []
+    max_overflow = 0
+    for b in boxes:
+        left, top, right, bottom = int(b["left"]), int(b["top"]), int(b["right"]), int(b["bottom"])
+        outer_ov = max(0, x_min - left, right - x_max, y_min - top, bottom - y_max)
+        if b.get("cls") == "canvas-text":
+            lane_ov = max(0, l1_ymax - top, bottom - l3_ymin)
+            ov = max(outer_ov, lane_ov)
+            if ov > 0:
+                max_overflow = max(max_overflow, ov)
+                reason = "lane2_collision" if lane_ov > outer_ov else "safe_zone_overflow"
+                violations.append({"frame": frame_idx, "overflow_px": ov, "reason": reason, **b})
+            elif top < l2_ymin or bottom > l2_ymax:
+                dip = max(0, l2_ymin - top, bottom - l2_ymax)
+                gutter_warnings.append({"frame": frame_idx, "gutter_dip_px": dip, **b})
+        elif outer_ov > 0:
+            max_overflow = max(max_overflow, outer_ov)
+            violations.append({"frame": frame_idx, "overflow_px": outer_ov, "reason": "safe_zone_overflow", **b})
+    return violations, gutter_warnings, max_overflow
+
 
 def _start_static_server(root_dir: Path) -> tuple[http.server.ThreadingHTTPServer, int]:
     class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -133,21 +190,32 @@ async def render_all_assets_async(
             if rc != 0:
                 raise RuntimeError(f"FFmpeg encode failed (rc={rc}): {ff_stderr}")
 
-            # Semantic DOM HUD Safe-Zone Audit across 12 evenly spaced frames (x in [64,888], y in [270,1375])
+            # Beat-complete DOM + Canvas HUD Safe-Zone & Lane-2 Containment Audit
             audit_page = pages[0]
             violations: list[dict[str, Any]] = []
+            gutter_warnings: list[dict[str, Any]] = []
             max_overflow = 0
-            sample_frames = [min(total_frames - 1, int((i + 0.5) * total_frames / 12)) for i in range(12)]
+            safe_zone = load_thresholds()["safe_zone_ig"]
+            safe_lanes = direction.get("safe_lanes")
+            sample_frames = select_hud_audit_frames(direction)
             for sf_idx in sample_frames:
                 await audit_page.evaluate("(i) => window.renderFrame(i)", sf_idx)
                 boxes = await audit_page.evaluate("() => window.measureHudBoxes ? window.measureHudBoxes() : []")
-                for b in boxes:
-                    ov = max(0, 64 - b["left"], b["right"] - 888, 270 - b["top"], b["bottom"] - 1375)
-                    if ov > max_overflow:
-                        max_overflow = ov
-                    if ov > 0:
-                        violations.append({"frame": sf_idx, "overflow_px": ov, **b})
-            hud_audit = {"frames_checked": len(sample_frames), "max_overflow_px": max_overflow, "violations": violations}
+                f_viol, f_warn, f_max = evaluate_hud_snapshot(
+                    sf_idx, boxes, safe_zone=safe_zone, safe_lanes=safe_lanes
+                )
+                violations.extend(f_viol)
+                gutter_warnings.extend(f_warn)
+                if f_max > max_overflow:
+                    max_overflow = f_max
+            hud_audit = {
+                "frames_checked": len(sample_frames),
+                "beats_covered": sum(len(st.get("beats") or []) for st in (direction.get("stages") or [])),
+                "max_overflow_px": max_overflow,
+                "violations": violations,
+                "gutter_warning_count": len(gutter_warnings),
+                "gutter_warnings": gutter_warnings,
+            }
 
             # Render 4_cover.png from the exact same template (--mode=cover)
             await audit_page.evaluate("() => window.renderCover()")

@@ -101,7 +101,26 @@
     };
   }
 
-  const api = { SAFE, clampRect, solveLayout, solveCoverSlots };
+  function projectTransformedBox(localBox, matrix) {
+    const l = Number(localBox.left), t = Number(localBox.top);
+    const r = Number(localBox.right), b = Number(localBox.bottom);
+    if (!matrix) {
+      return { left: Math.round(l) || 0, top: Math.round(t) || 0, right: Math.round(r) || 0, bottom: Math.round(b) || 0 };
+    }
+    const a = Number(matrix.a ?? 1), mb = Number(matrix.b ?? 0);
+    const c = Number(matrix.c ?? 0), d = Number(matrix.d ?? 1);
+    const e = Number(matrix.e ?? 0), f = Number(matrix.f ?? 0);
+    const xs = [a * l + c * t + e, a * r + c * t + e, a * r + c * b + e, a * l + c * b + e];
+    const ys = [mb * l + d * t + f, mb * r + d * t + f, mb * r + d * b + f, mb * l + d * b + f];
+    return {
+      left: Math.round(Math.min(...xs)) || 0,
+      top: Math.round(Math.min(...ys)) || 0,
+      right: Math.round(Math.max(...xs)) || 0,
+      bottom: Math.round(Math.max(...ys)) || 0,
+    };
+  }
+
+  const api = { SAFE, clampRect, solveLayout, solveCoverSlots, projectTransformedBox };
   if (typeof window !== "undefined") window.GrammarLayouts = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

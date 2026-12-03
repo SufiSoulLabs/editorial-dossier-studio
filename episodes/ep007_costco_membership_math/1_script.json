@@ -1,0 +1,564 @@
+{
+  "$schema": "reel-maker/script-v1.json",
+  "episode_id": "ep007_costco_membership_math",
+  "pacing_version": "v5.4",
+  "title": "Costco Isn't a Grocery Store: The $5.9B Door Fee",
+  "target_duration_s": 45.0,
+  "art_seed": 7014,
+  "computed_values": {
+    "cart_usd": "$100",
+    "goods_cost_usd": "$89",
+    "goods_cost_neg_usd": "-$89",
+    "gross_margin_pct": "11%",
+    "overhead_neg_usd": "-$9",
+    "cart_cost_neg_usd": "-$98",
+    "cart_profit_usd": "$2",
+    "cart_margin_pct": "2%",
+    "annual_fee_usd": "$65",
+    "annual_fee_yr": "$65/YR",
+    "fee_rev_share_pct": "2%",
+    "fee_profit_share_pct": "51%",
+    "fee_total_bn": "$5.9B",
+    "fee_total_yr": "$5.9B/YR",
+    "op_income_bn": "$11.7B",
+    "renewal_pct": "92%",
+    "profit_punch_mult": "26X"
+  },
+  "voice": {
+    "engine": "qwen3_custom",
+    "speaker": "ryan",
+    "base_persona": "Intimate, deadpan American editorial narrator. Close-mic studio authority, crisp consonants, unhurried dry wit, zero hype.",
+    "target_wpm": 154
+  },
+  "audio_mood": {
+    "key": "Cm",
+    "bpm": 72,
+    "arc": "daylight_investigative"
+  },
+  "loop_bridge": {
+    "enabled": true,
+    "full_sentence": "Which is why Costco barely marks up groceries, the card at the door is the profit.",
+    "split_after_word": "groceries"
+  },
+  "props": [
+    {
+      "key": "flatbed_cart",
+      "subject": "single isolated minimalist flat matte dark slate flatbed cargo push cart viewed in crisp side profile, featuring an ochre rear handle rail, flat cream cargo deck, four dark slate circular wheels, subtle diagonal ink crosshatching, and bold dark charcoal ink outlines, completely blank smooth unprinted matte surfaces",
+      "seed": 721
+    },
+    {
+      "key": "bulk_pallet",
+      "subject": "single isolated minimalist flat matte warm ochre stacked rectangular shipping cartons resting neatly on a flat matte dark slate slatted cargo pallet in three-quarter view, with simple crisp geometric seams, subtle diagonal ink crosshatching, and bold dark charcoal ink outlines, completely blank smooth unprinted matte surfaces",
+      "seed": 722
+    },
+    {
+      "key": "entry_token",
+      "subject": "single isolated minimalist flat matte cream horizontal rectangular cardstock pass plaque with rounded corners, a wide terracotta top stripe, a dark slate lower band, a small centered ochre geometric diamond emblem, and bold dark charcoal ink outlines, completely blank smooth unprinted matte paper surface",
+      "seed": 723
+    },
+    {
+      "key": "entry_padlock",
+      "subject": "single isolated minimalist flat matte ochre heavy architectural padlock viewed straight-on, with a thick dark slate U-shaped top shackle arch, a centered dark slate keyhole silhouette, subtle diagonal ink crosshatching, and bold dark charcoal ink outlines, completely blank smooth unprinted matte surfaces",
+      "seed": 724
+    }
+  ],
+  "cover": {
+    "eyebrow": "EXHIBIT B // THE DOOR FEE",
+    "headline": "Paid At The Door",
+    "hero_stat": "{fee_profit_share_pct} PROFIT · {fee_total_yr}",
+    "world": "daylight",
+    "scene_graph": {
+      "actors": [
+        {
+          "id": "cov_cart",
+          "type": "gouache_prop",
+          "slot": "primary",
+          "prop_key": "flatbed_cart",
+          "xray_split": 0.45,
+          "shadow": true,
+          "max_height": 380
+        }
+      ]
+    }
+  },
+  "stages": [
+    {
+      "stage_id": "S1",
+      "world": "daylight",
+      "archetype": "grammar_scene",
+      "camera_transition": "dolly",
+      "world_pos": [0, 0],
+      "eyebrow": "EXHIBIT B // THE DOOR FEE",
+      "wit_label": "BULK GROCERIES BARELY BREAK EVEN",
+      "payload": { "arc_label": "01 THE CART", "act_label": "01 THE CART" },
+      "scene_graph": {
+        "layout": "cold_open",
+        "actors": [
+          {
+            "id": "s1_cart",
+            "type": "gouache_prop",
+            "slot": "hero",
+            "prop_key": "flatbed_cart",
+            "width_pct": 0.65,
+            "max_height": 420,
+            "bob": true,
+            "shadow": true,
+            "exit_beat": "B03",
+            "verbs": { "verb": "drop_settle", "distance_px": 90, "dur_f": 16 }
+          },
+          {
+            "id": "s1_hl",
+            "type": "stat_plate",
+            "slot": "cold_headline",
+            "display_style": "cold_open",
+            "headline_serif": "PAID AT ENTRY",
+            "accent": "loss"
+          },
+          {
+            "id": "s1_stat_gross",
+            "type": "stat_plate",
+            "slot": "footer",
+            "eyebrow": "WAREHOUSE MARKUP CAP",
+            "value": "{gross_margin_pct} GROSS",
+            "accent": "brass",
+            "enter_beat": "B02",
+            "exit_beat": "B03",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 10 }
+          },
+          {
+            "id": "s1_cart_strip",
+            "type": "strip_sequence",
+            "slot": "hero",
+            "enter_beat": "B03",
+            "cards": [
+              {
+                "top_tag": "GOODS · STAFF · RENT",
+                "value": "{cart_cost_neg_usd}",
+                "sublabel": "OF {cart_usd} CART",
+                "meter": 0.98,
+                "tone": "loss",
+                "footer": "WAREHOUSE COST",
+                "enter_beat": "B03"
+              },
+              {
+                "top_tag": "CART PROFIT",
+                "value": "{cart_profit_usd}",
+                "sublabel": "{cart_margin_pct} MARGIN",
+                "meter": 0.02,
+                "tone": "gain",
+                "stamp": "RAZOR THIN",
+                "footer": "LEFT OVER",
+                "enter_beat": "B04"
+              }
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B01",
+          "text": "The card at the door is the profit.",
+          "loop_role": "opening_tail",
+          "acting": "Intimate, deadpan arrival; crisp downward cadence on 'profit.'",
+          "emphasis_words": ["card", "profit"],
+          "hold_ms": 360,
+          "foley": "ink_stamp_soft",
+          "action": { "op": "stage_enter", "target": "s1_cart" }
+        },
+        {
+          "beat_id": "B02",
+          "text": "A hundred dollar cart barely breaks even.",
+          "acting": "Calm journalistic authority on 'barely breaks even.'",
+          "emphasis_words": ["hundred", "breaks", "even"],
+          "hold_ms": 180,
+          "foley": "paper_tick",
+          "action": { "op": "reveal_gross", "target": "s1_cart" },
+          "verbs": [{ "actor": "s1_cart", "verb": "xray_laser_scan", "dur_f": 28 }]
+        },
+        {
+          "beat_id": "B03",
+          "text": "Goods and warehouse staff swallow ninety-eight dollars.",
+          "acting": "Measured documentary weight on 'ninety-eight dollars.'",
+          "emphasis_words": ["swallow", "ninety-eight", "dollars"],
+          "hold_ms": 200,
+          "foley": "mechanical_click",
+          "action": { "op": "reveal_cost", "target": "s1_cart_strip" }
+        },
+        {
+          "beat_id": "B04",
+          "text": "Leaving just two dollars behind.",
+          "acting": "Dry understatement on 'just two dollars.'",
+          "emphasis_words": ["two", "dollars"],
+          "hold_ms": 280,
+          "foley": "box_thud",
+          "action": { "op": "reveal_profit", "target": "s1_cart_strip" }
+        }
+      ]
+    },
+    {
+      "stage_id": "S2",
+      "world": "paper",
+      "archetype": "grammar_scene",
+      "camera_transition": "paper_pull",
+      "world_pos": [1180, 0],
+      "eyebrow": "EXHIBIT B // THE REAL ENGINE",
+      "wit_label": "TWO PERCENT OF SALES, HALF THE PROFIT",
+      "payload": { "arc_label": "02 THE FEE", "act_label": "02 THE FEE" },
+      "scene_graph": {
+        "layout": "asymmetric_2_1",
+        "actors": [
+          {
+            "id": "s2_chart",
+            "type": "chart_plot",
+            "kind": "waterfall",
+            "slot": "main",
+            "title": "PER {cart_usd} CART",
+            "accent": "brass",
+            "steps": [
+              {
+                "type": "start",
+                "label": "CART",
+                "value": 100,
+                "display": "{cart_usd}",
+                "accent": "ink",
+                "enter_beat": "B05"
+              },
+              {
+                "type": "delta",
+                "label": "GOODS",
+                "value": -89,
+                "display": "{goods_cost_neg_usd}",
+                "accent": "loss",
+                "enter_beat": "B06"
+              },
+              {
+                "type": "delta",
+                "label": "STAFF",
+                "value": -9,
+                "display": "{overhead_neg_usd}",
+                "accent": "loss",
+                "enter_beat": "B07"
+              },
+              {
+                "type": "total",
+                "label": "NET",
+                "value": 2,
+                "display": "{cart_profit_usd}",
+                "accent": "gain",
+                "highlight": true,
+                "enter_beat": "B08"
+              }
+            ],
+            "verbs": { "verb": "draw_trace", "dur_f": 24 }
+          },
+          {
+            "id": "s2_pallet",
+            "type": "gouache_prop",
+            "slot": "aside",
+            "prop_key": "bulk_pallet",
+            "bob": true,
+            "shadow": true,
+            "max_height": 340,
+            "exit_beat": "B06",
+            "verbs": { "verb": "drop_settle", "distance_px": 74, "dur_f": 14 }
+          },
+          {
+            "id": "s2_token",
+            "type": "gouache_prop",
+            "slot": "aside",
+            "prop_key": "entry_token",
+            "bob": true,
+            "shadow": true,
+            "max_height": 340,
+            "enter_beat": "B06",
+            "exit_beat": "B08",
+            "verbs": { "verb": "drop_settle", "distance_px": 74, "dur_f": 14 }
+          },
+          {
+            "id": "s2_rev_stat",
+            "type": "stat_plate",
+            "slot": "aside",
+            "eyebrow": "FEE SHARE",
+            "value": "{fee_rev_share_pct}",
+            "sublabel": "OF REVENUE",
+            "accent": "brass",
+            "enter_beat": "B08",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 12 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B05",
+          "text": "Now look at the front entrance.",
+          "acting": "Clean, understated pivot.",
+          "emphasis_words": ["front", "entrance"],
+          "hold_ms": 160,
+          "foley": "pencil_notch",
+          "action": { "op": "start_chart", "target": "s2_chart" }
+        },
+        {
+          "beat_id": "B06",
+          "text": "To walk inside, you pay sixty-five dollars.",
+          "acting": "Crisp rhythm; subtle dry wit on 'sixty-five dollars.'",
+          "emphasis_words": ["inside", "sixty-five", "dollars"],
+          "hold_ms": 200,
+          "foley": "detent_click",
+          "action": { "op": "reveal_token", "target": "s2_token" },
+          "camera_cue": { "op": "zoom_in", "target": "s2_chart", "scale": 1.04, "dur_f": 16 }
+        },
+        {
+          "beat_id": "B07",
+          "text": "Cards bring five point nine billion yearly.",
+          "acting": "Unhurried editorial authority on 'five point nine billion.'",
+          "emphasis_words": ["five", "nine", "billion"],
+          "hold_ms": 240,
+          "foley": "paper_flip_crisp",
+          "action": { "op": "step_overhead", "target": "s2_chart" }
+        },
+        {
+          "beat_id": "B08",
+          "text": "Just two percent of total revenue.",
+          "acting": "Cool, surgical deadpan on 'two percent.'",
+          "emphasis_words": ["two", "percent", "revenue"],
+          "hold_ms": 220,
+          "foley": "pen_underline",
+          "action": { "op": "reveal_rev_share", "target": "s2_rev_stat" },
+          "camera_cue": { "op": "pull_back", "dur_f": 14 }
+        }
+      ]
+    },
+    {
+      "stage_id": "S3",
+      "world": "slate",
+      "archetype": "grammar_scene",
+      "camera_transition": "hard_ink_cut",
+      "world_pos": [1180, 0],
+      "is_twist_stage": true,
+      "eyebrow": "EXHIBIT B // THE PROFIT SPLIT",
+      "wit_label": "FEES DELIVER 51% OF OPERATING PROFIT",
+      "payload": { "arc_label": "03 THE SPLIT", "act_label": "03 THE SPLIT" },
+      "scene_graph": {
+        "layout": "solo_center",
+        "vacuum_label": "",
+        "actors": [
+          {
+            "id": "s3_lock",
+            "type": "gouache_prop",
+            "slot": "primary",
+            "prop_key": "entry_padlock",
+            "width_pct": 0.64,
+            "xray_only": false,
+            "bob": true,
+            "shadow": false,
+            "exit_beat": "B10",
+            "verbs": { "verb": "xray_laser_scan", "dur_f": 52 }
+          },
+          {
+            "id": "s3_cut",
+            "type": "kinetic_intercut",
+            "slot": "full",
+            "enter_beat": "B10",
+            "exit_beat": "B11",
+            "kicker": "MEMBERSHIP ENGINE",
+            "headline": "Paid At\nThe Door.",
+            "stamp": "{fee_profit_share_pct} OF PROFIT",
+            "watermark_prop": "entry_padlock",
+            "watermark_spin": 0.014
+          },
+          {
+            "id": "s3_receipt",
+            "type": "receipt_card",
+            "slot": "primary",
+            "enter_beat": "B11",
+            "mutate_beat": "B12",
+            "xray": true,
+            "merchant": "WAREHOUSE PROFIT LEDGER",
+            "subtitle": "ANNUAL SALES VS OPERATING PROFIT",
+            "mutated_banner": { "old": "GROCERY STORE", "next": "SUBSCRIPTION CLUB" },
+            "rows": [
+              {
+                "label": "FEE SHARE OF SALES",
+                "value": "{fee_rev_share_pct}",
+                "enter_beat": "B11"
+              },
+              {
+                "label": "FEE SHARE OF PROFIT",
+                "value": "{fee_profit_share_pct}",
+                "mutated_value": "{profit_punch_mult} PUNCH",
+                "mutated_accent": "loss",
+                "enter_beat": "B11"
+              },
+              {
+                "label": "ANNUAL CARD INCOME",
+                "value": "{fee_total_yr}",
+                "mutated_value": "{renewal_pct} RENEW",
+                "mutated_accent": "loss",
+                "mutated_circle": true,
+                "highlight": true,
+                "enter_beat": "B11"
+              }
+            ],
+            "footer_label": "ANNUAL DOOR FEE",
+            "footer_value": "{annual_fee_yr}",
+            "footer_enter_beat": "B12",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 12 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B09",
+          "text": "Yet that sliver runs everything.",
+          "acting": "Lower, intimate tightening as the room darkens.",
+          "emphasis_words": ["sliver", "everything"],
+          "hold_ms": 0,
+          "foley": "dossier_slide",
+          "action": { "op": "xray_lock", "target": "s3_lock" }
+        },
+        {
+          "beat_id": "B10",
+          "text": "Fees deliver fifty-one percent of operating profit.",
+          "pre_silence_ms": 260,
+          "acting": "Quiet, surgical clarity right out of silence on 'fifty-one percent.'",
+          "emphasis_words": ["fifty-one", "percent", "profit"],
+          "hold_ms": 460,
+          "foley": "sub_boom",
+          "action": { "op": "noir_intercut", "target": "s3_cut" }
+        },
+        {
+          "beat_id": "B11",
+          "text": "Zero shelf space.",
+          "acting": "Stark, clipped deadpan.",
+          "emphasis_words": ["Zero", "shelf"],
+          "hold_ms": 340,
+          "foley": "mechanical_click",
+          "action": { "op": "show_ledger", "target": "s3_receipt" }
+        },
+        {
+          "beat_id": "B12",
+          "text": "Ninety-two percent of North American members renew.",
+          "acting": "Measured finality on 'renew.'",
+          "emphasis_words": ["Ninety-two", "members", "renew"],
+          "hold_ms": 300,
+          "foley": "heavy_ink_stamp",
+          "action": { "op": "flip_ledger", "target": "s3_receipt" },
+          "verbs": [{ "actor": "s3_receipt", "verb": "stamp_slam", "dur_f": 12 }]
+        }
+      ]
+    },
+    {
+      "stage_id": "S4",
+      "world": "daylight",
+      "archetype": "grammar_scene",
+      "camera_transition": "paper_pull",
+      "world_pos": [2360, 0],
+      "eyebrow": "EXHIBIT B // THE REAL BUSINESS",
+      "wit_label": "THE PALLETS EXIST TO RENEW THE CARD",
+      "payload": { "arc_label": "04 REALITY", "act_label": "04 REALITY" },
+      "scene_graph": {
+        "layout": "stack_tb",
+        "actors": [
+          {
+            "id": "s4_scale",
+            "type": "scale_rig",
+            "slot": "top",
+            "left_label": "CART MARGIN",
+            "left_value": "{cart_margin_pct}",
+            "left_icon": "bulk_pallet",
+            "left_weight": 0.35,
+            "left_accent": "loss",
+            "right_label": "DOOR PROFIT",
+            "right_value": "{fee_profit_share_pct}",
+            "right_icon": "entry_token",
+            "right_weight": 1.0,
+            "right_accent": "gain",
+            "verbs": { "verb": "draw_trace", "dur_f": 18 }
+          },
+          {
+            "id": "s4_plaque",
+            "type": "pull_quote",
+            "slot": "bottom",
+            "display_style": "thesis_plaque",
+            "font_size": 58,
+            "eyebrow": "EXHIBIT B",
+            "quote": "NOT A GROCER > A PAID CLUB",
+            "citation": "{fee_rev_share_pct} OF SALES · {fee_profit_share_pct} OF PROFIT",
+            "toggle_left": "AISLES",
+            "toggle_right": "THE CARD",
+            "accent": "loss",
+            "enter_beat": "B14",
+            "verbs": {
+              "mode": "sequence",
+              "items": [
+                { "verb": "ink_wipe", "dir": "ltr", "dur_f": 14 },
+                { "verb": "draw_trace", "dur_f": 14 }
+              ]
+            }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B13",
+          "text": "The pallets are not the product.",
+          "acting": "Reflective, calm editorial pivot.",
+          "emphasis_words": ["pallets", "product"],
+          "hold_ms": 180,
+          "foley": "highlighter_swipe",
+          "action": { "op": "weigh_models", "target": "s4_scale" }
+        },
+        {
+          "beat_id": "B14",
+          "text": "Cheap groceries exist to protect renewals.",
+          "acting": "Crisp, quiet conviction on 'protect renewals.'",
+          "emphasis_words": ["groceries", "renewals"],
+          "hold_ms": 220,
+          "foley": "pen_underline",
+          "action": { "op": "reveal_plaque", "target": "s4_plaque" }
+        },
+        {
+          "beat_id": "B15",
+          "text": "Every bulk cart sells next year's card.",
+          "acting": "Calm, lingering documentary coda.",
+          "emphasis_words": ["cart", "card"],
+          "hold_ms": 180,
+          "foley": "paper_flip_soft",
+          "action": { "op": "hold_scale", "target": "s4_scale" }
+        },
+        {
+          "beat_id": "B16",
+          "text": "Which is why Costco barely marks up groceries...",
+          "loop_role": "closing_lead",
+          "acting": "Smooth editorial cadence leaning directly into Beat 01.",
+          "emphasis_words": ["Costco", "groceries"],
+          "hold_ms": 0,
+          "foley": "paper_flip_soft",
+          "action": { "op": "hold_loop", "target": "s4_plaque" }
+        }
+      ]
+    }
+  ],
+  "carousel": {
+    "enabled": true,
+    "slides": [
+      { "kind": "cover", "ref": "cover", "num": "01 / 06" },
+      { "kind": "stage", "ref": "S1", "num": "02 / 06", "caption": "On a $100 warehouse cart, wholesale goods and overhead eat $98 — leaving just $2 in operating profit." },
+      { "kind": "stage", "ref": "S2", "num": "03 / 06", "caption": "The $65 annual membership brings $5.9B/YR — barely 2% of Costco's total revenue." },
+      { "kind": "stage", "ref": "S3", "num": "04 / 06", "caption": "Yet membership fees deliver 51% of operating profit with 92% North American renewal." },
+      { "kind": "stage", "ref": "S4", "num": "05 / 06", "caption": "The bulk aisles are not the profit engine — they exist to make renewing the card feel effortless." },
+      {
+        "kind": "dossier_stamp",
+        "num": "06 / 06",
+        "eyebrow": "EXHIBIT B // MEMBERSHIP CLUB AUDIT",
+        "headline": "Paid At The Door",
+        "bullets": [
+          "Costco keeps ~11% gross margin on goods and ~2% operating profit after warehouse overhead ($2 per $100 cart).",
+          "Annual membership fees ($65/YR) total $5.9B/YR — just 2% of total revenue but 51% of operating income.",
+          "With 92% North American renewal, cheap pallets act as retention marketing for the subscription."
+        ],
+        "footer": "EXHIBIT B · HIDDEN MONEY & CONSUMER MATH"
+      }
+    ]
+  }
+}

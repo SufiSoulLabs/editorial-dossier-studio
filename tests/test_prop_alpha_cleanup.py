@@ -286,7 +286,10 @@ def test_prop_gpu_image_pinned_deps_rapidocr_and_birefnet_sha_contract() -> None
 
     assert has_scripts_mount, "prop_gpu_image must retain .add_local_python_source('scripts')"
     assert any(s.startswith("rapidocr-onnxruntime") for s in pip_specs), "rapidocr-onnxruntime missing from prop_gpu_image"
+    assert "sentencepiece==0.2.3" in pip_specs, f"sentencepiece must be pinned to 0.2.3 to match protobuf gencode 7.36.1: {pip_specs}"
+    assert "protobuf>=7.36.1,<8" in pip_specs, f"protobuf must be >=7.36.1,<8 for sentencepiece 0.2.3 gencode: {pip_specs}"
     unbounded = [s for s in pip_specs if "==" not in s and "<" not in s]
     assert not unbounded, f"Unbounded specs in prop_gpu_image: {unbounded}"
     assert biref_rev and re.fullmatch(r"[0-9a-f]{40}", biref_rev), f"BiRefNet revision must be 40-char hex SHA, got {biref_rev!r}"
+
 

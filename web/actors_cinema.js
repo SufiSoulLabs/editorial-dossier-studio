@@ -10,6 +10,7 @@
   const P = () => window.AEProps;
   const HP = () => window.AEHybridProps;
   const MT = () => window.GrammarActors.drawMeasuredText;
+  const T = () => window.GrammarTheme || (typeof require === "function" ? require("./theme.js") : null);
 
   function beatStart(stage, beatId) {
     if (!beatId || !stage?.beats) return -1;
@@ -22,6 +23,35 @@
     if (mStart < 0 || frame < mStart) return { active: false, rel: -1, prog: 0 };
     const rel = frame - mStart;
     return { active: true, rel, prog: AE().clamp01(rel / 16) };
+  }
+
+  function computeThesisPlaquePhases(actor, stage, frame) {
+    const A = AE();
+    const beats = stage?.beats || [];
+    const foundIdx = actor?.enter_beat ? beats.findIndex((b) => b.beat_id === actor.enter_beat) : 0;
+    const enterIdx = foundIdx >= 0 ? foundIdx : 0;
+    const rem = beats.slice(enterIdx);
+    const startF = rem[0]?.start_frame ?? (stage?.start_frame || 0);
+    let quoteStart, toggleStart, lockStart;
+    if (rem.length >= 3) {
+      quoteStart = rem[0].start_frame;
+      toggleStart = rem[1].start_frame;
+      lockStart = rem[2].start_frame;
+    } else if (rem.length === 2) {
+      quoteStart = rem[0].start_frame;
+      toggleStart = rem[1].start_frame;
+      lockStart = rem[1].start_frame + 12;
+    } else {
+      quoteStart = startF;
+      toggleStart = startF + 3;
+      lockStart = startF + 18;
+    }
+    const quoteRel = Math.max(0, frame - quoteStart);
+    const ulProg = A.easeOutExpo(A.clamp01((quoteRel - 5) / 14));
+    const citationAlpha = frame < toggleStart ? 0 : A.easeOutExpo(A.clamp01((frame - toggleStart) / 12));
+    const toggleProg = frame < toggleStart ? 0 : A.easeOutExpo(A.clamp01((frame - toggleStart) / 14));
+    const lockProg = frame < lockStart ? 0 : A.easeOutExpo(A.clamp01((frame - lockStart) / 12));
+    return { quoteRel, ulProg, citationAlpha, toggleProg, lockProg, starts: { quoteStart, toggleStart, lockStart } };
   }
 
   function drawKineticIntercut(ctx, actor, rect, stage, frame) {
@@ -112,14 +142,17 @@
   }
 
   function drawThesisPlaque(ctx, actor, rect, stage, frame, isSlate) {
-    const A = AE(), text = MT();
-    const startF = actor.enter_beat ? beatStart(stage, actor.enter_beat) : (stage?.start_frame || 0);
-    const rel = Math.max(0, frame - (startF >= 0 ? startF : 0));
+    const A = AE(), text = MT(), th = T();
+    const ph = computeThesisPlaquePhases(actor, stage, frame);
+    const rel = ph.quoteRel;
     const qP = A.dampedSpring(Math.max(0, rel - 1), 13, 0.62);
-    const ulP = A.easeOutExpo(A.clamp01((rel - 5) / 14));
-    const ink = isSlate ? "#FAF7F0" : "#161F30";
-    const accent = actor.accent === "gain" ? (isSlate ? "#3AD2BE" : "#0B7A6E")
-      : actor.accent === "brass" ? (isSlate ? "#F2C56B" : "#8C5E08") : (isSlate ? "#FF6B57" : "#C62828");
+    const pal = th ? th.getSurfacePalette(isSlate) : null;
+    const effAcc = actor.accent || "loss";
+    const ink = pal ? pal.ink : (isSlate ? "#F8F5EE" : "#161F30");
+    const muted = pal ? pal.muted : (isSlate ? "#B8C4D8" : "#4A566B");
+    const accent = th ? th.accentColor(effAcc, isSlate)
+      : (effAcc === "gain" ? (isSlate ? "#3AD2BE" : "#0B7A6E")
+        : effAcc === "brass" ? (isSlate ? "#F2C56B" : "#8C5E08") : (isSlate ? "#FF6B57" : "#C62828"));
 
     ctx.save();
     ctx.globalAlpha *= A.clamp01(rel / 5);
@@ -135,7 +168,7 @@
       });
     }
     text(ctx, l1, rect.cx, topY, rect.w - 36, { font: `400 ${fSize}px "Instrument Serif", Georgia, serif`, color: ink });
-    const barW = Math.min(rect.w - 72, 540) * ulP;
+    const barW = Math.min(rect.w - 72, 540) * ph.ulProg;
     ctx.fillStyle = accent;
     ctx.fillRect(rect.cx - barW / 2, topY + 22, barW, 4);
     if (l2) {
@@ -144,31 +177,43 @@
       });
     }
     const subY = topY + (l2 ? fSize + 68 : 66);
-    if (actor.citation) {
+    if (actor.citation && ph.citationAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= ph.citationAlpha;
       text(ctx, actor.citation, rect.cx, subY, rect.w - 40, {
-        font: '700 22px "IBM Plex Mono", monospace', color: isSlate ? "#B8C4D8" : "#4A566B",
+        font: '700 22px "IBM Plex Mono", monospace', color: muted,
       });
+      ctx.restore();
     }
 
-    // Optional animated 2-half toggle bar (ep002 00:48 STATIC ARCHIVE | LIVING DRAFT)
-    if (actor.toggle_left && actor.toggle_right) {
-      const barP = A.easeOutExpo(A.clamp01((rel - 3) / 14));
-      if (barP > 0.02) {
-        const halfW = Math.min(340, Math.floor((rect.w - 48) / 2)) * barP;
-        const by = Math.min(rect.y + rect.h - 110, subY + 54), bh = 62;
-        ctx.fillStyle = "#162135"; ctx.fillRect(rect.cx - halfW, by, halfW, bh);
-        ctx.fillStyle = "#FFFDF8"; ctx.fillRect(rect.cx, by, halfW, bh);
-        ctx.strokeStyle = "rgba(22,31,48,0.26)"; ctx.lineWidth = 1.4;
-        ctx.strokeRect(rect.cx - halfW, by, halfW * 2, bh);
-        ctx.fillStyle = "#8C5E08"; ctx.fillRect(rect.cx - 2, by - 10, 4, bh + 20);
-        if (barP > 0.55) {
-          text(ctx, actor.toggle_left, rect.cx - halfW * 0.5, by + 38, halfW - 16, {
-            font: '700 18px "IBM Plex Mono", monospace', color: "#F2C56B",
-          });
-          text(ctx, actor.toggle_right, rect.cx + halfW * 0.5, by + 38, halfW - 16, {
-            font: '700 18px "IBM Plex Mono", monospace', color: "#0B7A6E",
-          });
-        }
+    // Beat-staged 2-half toggle bar: expands on Phase 1 (toggleStart), locks toggle_right on Phase 2 (lockStart)
+    if (actor.toggle_left && actor.toggle_right && ph.toggleProg > 0.02) {
+      const barP = ph.toggleProg;
+      const halfW = Math.min(340, Math.floor((rect.w - 48) / 2)) * barP;
+      const by = Math.min(rect.y + rect.h - 110, subY + 54), bh = 62;
+      const locked = ph.lockProg > 0.02;
+      const lockFill = th ? th.accentColor(effAcc, false)
+        : (effAcc === "gain" ? "#0B7A6E" : effAcc === "brass" ? "#8C5E08" : "#C62828");
+      ctx.fillStyle = "#162135"; ctx.fillRect(rect.cx - halfW, by, halfW, bh);
+      ctx.fillStyle = "#FFFDF8"; ctx.fillRect(rect.cx, by, halfW, bh);
+      ctx.strokeStyle = "rgba(22,31,48,0.26)"; ctx.lineWidth = 1.4;
+      ctx.strokeRect(rect.cx - halfW, by, halfW * 2, bh);
+      if (locked) {
+        ctx.save();
+        ctx.globalAlpha *= ph.lockProg;
+        ctx.fillStyle = lockFill; ctx.fillRect(rect.cx, by, halfW, bh);
+        ctx.strokeStyle = isSlate ? "#F2C56B" : "#161F30"; ctx.lineWidth = 2.5;
+        ctx.strokeRect(rect.cx, by, halfW, bh);
+        ctx.restore();
+      }
+      ctx.fillStyle = "#8C5E08"; ctx.fillRect(rect.cx - 2, by - 10, 4, bh + 20);
+      if (barP > 0.55) {
+        text(ctx, actor.toggle_left, rect.cx - halfW * 0.5, by + 38, halfW - 16, {
+          font: '700 18px "IBM Plex Mono", monospace', color: locked ? "#B8C4D8" : "#F2C56B",
+        });
+        text(ctx, actor.toggle_right, rect.cx + halfW * 0.5, by + 38, halfW - 16, {
+          font: '700 18px "IBM Plex Mono", monospace', color: locked ? "#FFFFFF" : "#0B7A6E",
+        });
       }
     }
     ctx.restore();
@@ -228,7 +273,10 @@
     ctx.restore();
   }
 
-  const api = { beatStart, evalMutationState, drawKineticIntercut, drawThesisPlaque, drawMutateBanner, drawHangingTag, drawColdOpenHeadline };
+  const api = {
+    beatStart, evalMutationState, computeThesisPlaquePhases,
+    drawKineticIntercut, drawThesisPlaque, drawMutateBanner, drawHangingTag, drawColdOpenHeadline,
+  };
   if (typeof window !== "undefined") window.GrammarCinemaActors = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

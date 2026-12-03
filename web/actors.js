@@ -5,9 +5,8 @@
 (function () {
   "use strict";
 
-  const AE = () => window.AECore;
-  const P = () => window.AEProps;
-  const HP = () => window.AEHybridProps;
+  const AE = () => window.AECore, P = () => window.AEProps, HP = () => window.AEHybridProps;
+  const T = () => window.GrammarTheme || (typeof require === "function" ? require("./theme.js") : null);
 
   function drawMeasuredText(ctx, text, x, y, maxW, opts = {}) {
     const str = String(text ?? "");
@@ -82,7 +81,8 @@
     const split = actor.xray_only ? 0 : Math.max(actor.xray_split || 0, motion.xraySplit || 0);
     H.drawHybridProp(ctx, actor.prop_key, rect.cx, rect.cy + bob, {
       targetWidth, maxHeight: Math.max(180, maxH), height: Math.max(140, maxH),
-      maxWidth: Math.max(160, rect.w - 16), scale: motion.scale * breath, rotRad: rot,
+      maxWidth: !isHero && rect.w < 500 ? Math.max(140, rect.w - 36) : Math.max(160, rect.w - 16),
+      scale: motion.scale * breath, rotRad: rot,
       squash: motion.squash, vx: motion.vx, vy: motion.vy,
       shadow: actor.shadow !== undefined ? actor.shadow : !isSlate, xrayOnly: Boolean(actor.xray_only),
       xraySplit: split, specimenLabel: actor.specimen_label || "", showSpecimen: actor.show_specimen === true,
@@ -95,17 +95,14 @@
     if (actor.display_style === "cold_open" && window.GrammarCinemaActors) {
       window.GrammarCinemaActors.drawColdOpenHeadline(ctx, actor, rect, isSlate); return;
     }
-    const Pr = P(), CA = window.GrammarCinemaActors;
+    const Pr = P(), CA = window.GrammarCinemaActors, th = T(), pal = th.getSurfacePalette(isSlate);
     const mut = CA ? CA.evalMutationState(actor, stage, frame) : { active: false, prog: 0 };
-    const bg = isSlate ? "rgba(18,28,44,0.95)" : "#FFFDF8";
-    const border = isSlate ? "rgba(242,197,107,0.32)" : "rgba(22,31,48,0.18)";
     const effAccent = mut.active && actor.mutated_accent ? actor.mutated_accent : actor.accent;
-    const accent = effAccent === "loss" ? (isSlate ? "#FF6B57" : "#C62828")
-      : effAccent === "gain" ? (isSlate ? "#3AD2BE" : "#0B7A6E") : (isSlate ? "#F2C56B" : "#8C5E08");
+    const bg = isSlate ? pal.cardRgba : pal.card, border = pal.border, accent = th.accentColor(effAccent, isSlate);
 
     ctx.save();
     if (actor.display_style === "editorial_masthead") {
-      const hlColor = isSlate ? "#FAF7F0" : "#161F30";
+      const hlColor = isSlate ? "#FAF7F0" : pal.ink;
       const hSize = Math.min(108, Math.max(82, Number(actor.headline_size || 96)));
       drawMeasuredText(ctx, actor.headline_serif || actor.value || "", rect.cx, rect.y + Math.round(hSize * 0.92), rect.w - 20, {
         font: `400 ${hSize}px "Instrument Serif", Georgia, serif`, color: hlColor,
@@ -145,17 +142,17 @@
     const eyY = py + (isClimax ? 52 : framelessHdr ? 28 : compactStamp ? 26 : Math.min(36, Math.round(plateH * 0.24)));
     if (actor.eyebrow) {
       drawMeasuredText(ctx, actor.eyebrow, rect.cx, eyY, rect.w - 28, {
-        font: `700 ${isClimax || framelessHdr ? 22 : 18}px "IBM Plex Mono", monospace`, color: isSlate ? "#F2C56B" : "#4A566B",
+        font: `700 ${isClimax || framelessHdr ? 22 : 18}px "IBM Plex Mono", monospace`, color: isSlate ? pal.brass : pal.muted,
       });
     }
     const liveVal = mut.active && actor.mutated_value ? actor.mutated_value : _liveCountValue(actor, motion);
     const valSize = isClimax ? 116 : framelessHdr ? 62 : compactStamp ? 44 : actor.framed === false ? 78 : plateH < 155 ? 54 : rect.w < 340 ? 60 : 84;
     const valY = isClimax ? py + 186 : framelessHdr ? py + 108 : compactStamp ? py + 74 : py + Math.round(plateH / 2) + Math.round(valSize * 0.30);
-    const valColor = isClimax ? "#FFFFFF" : (effAccent ? accent : (isSlate ? "#FFFFFF" : "#161F30"));
+    const valColor = th.statPlateValueColor(isClimax, effAccent, isSlate);
     drawMeasuredText(ctx, liveVal, rect.cx, valY, rect.w - 32, { font: `700 ${valSize}px "IBM Plex Mono", monospace`, color: valColor });
     if (actor.sublabel) {
       drawMeasuredText(ctx, actor.sublabel, rect.cx, py + (hasBreak ? 356 : plateH - (isClimax ? 34 : 18)), rect.w - 28, {
-        font: `700 ${isClimax ? 22 : 18}px "IBM Plex Mono", monospace`, color: isSlate ? "#B8C4D8" : "#434E63",
+        font: `700 ${isClimax ? 22 : 18}px "IBM Plex Mono", monospace`, color: pal.sublabel,
       });
     }
     if (actor.stamp && (motion.stampProg > 0.05 || !actor.verbs)) {
@@ -163,11 +160,11 @@
       ctx.save();
       ctx.translate(rect.cx, isClimax ? py + 278 : py + plateH - (compactStamp ? 22 : 28));
       ctx.rotate(compactStamp ? -0.02 : -0.055); ctx.scale(1.3 - 0.3 * sp, 1.3 - 0.3 * sp); ctx.globalAlpha = sp;
-      ctx.strokeStyle = isSlate ? "#FF6B57" : "#C62828"; ctx.lineWidth = isClimax ? 3.2 : 2.2;
+      ctx.strokeStyle = pal.loss; ctx.lineWidth = isClimax ? 3.2 : 2.2;
       const bw = Math.min(rect.w - 40, isClimax ? 376 : 240), bh = isClimax ? 48 : (compactStamp ? 26 : 32);
       Pr.roundRect(ctx, -bw / 2, -bh / 2, bw, bh, 2); ctx.stroke();
       drawMeasuredText(ctx, actor.stamp, 0, isClimax ? 9 : 5, bw - 16, {
-        font: `700 ${isClimax ? 24 : (compactStamp ? 16 : 18)}px "IBM Plex Mono", monospace`, color: isSlate ? "#FF6B57" : "#C62828", skipAudit: true,
+        font: `700 ${isClimax ? 24 : (compactStamp ? 16 : 18)}px "IBM Plex Mono", monospace`, color: pal.loss, skipAudit: true,
       });
       ctx.restore();
     }
@@ -175,13 +172,13 @@
       const bp = motion.stampProg > 0 ? motion.stampProg : 1;
       const by = py + 414, colW = Math.floor((rect.w - 24) / actor.breakdown.length);
       ctx.save(); ctx.globalAlpha *= bp;
-      ctx.strokeStyle = isSlate ? "rgba(242,197,107,0.28)" : "rgba(22,31,48,0.20)"; ctx.lineWidth = 1.4;
+      ctx.strokeStyle = pal.divider; ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.moveTo(rect.x + 12, by); ctx.lineTo(rect.x + rect.w - 12, by);
       ctx.moveTo(rect.x + 12, by + 114); ctx.lineTo(rect.x + rect.w - 12, by + 114); ctx.stroke();
       actor.breakdown.forEach((b, i) => {
         const bx = rect.x + 12 + Math.round(colW * (i + 0.5));
-        const bcol = b.accent === "loss" ? (isSlate ? "#FF6B57" : "#C62828") : b.accent === "gain" ? "#3AD2BE" : "#F2C56B";
-        drawMeasuredText(ctx, b.label || "", bx, by + 36, colW - 14, { font: '700 22px "IBM Plex Mono", monospace', color: isSlate ? "#B8C4D8" : "#4A566B" });
+        const bcol = th.accentColor(b.accent, isSlate);
+        drawMeasuredText(ctx, b.label || "", bx, by + 36, colW - 14, { font: '700 22px "IBM Plex Mono", monospace', color: pal.muted });
         drawMeasuredText(ctx, b.value || "", bx, by + 88, colW - 14, { font: '700 32px "IBM Plex Mono", monospace', color: bcol });
       });
       ctx.restore();
@@ -257,14 +254,12 @@
     if (actor.display_style === "thesis_plaque" && window.GrammarCinemaActors) {
       window.GrammarCinemaActors.drawThesisPlaque(ctx, actor, rect, stage, frame, isSlate); return;
     }
-    const Pr = P(), bg = isSlate ? "rgba(18,28,44,0.94)" : "#FFFDF8", ink = isSlate ? "#FAF7F0" : "#161F30";
-    const accent = actor.accent === "loss" ? (isSlate ? "#FF6B57" : "#C62828")
-      : actor.accent === "gain" ? (isSlate ? "#3AD2BE" : "#0B7A6E") : (isSlate ? "#F2C56B" : "#8C5E08");
-
+    const Pr = P(), th = T(), pal = th.getSurfacePalette(isSlate);
+    const bg = isSlate ? pal.cardRgba : pal.card, ink = pal.ink, accent = th.accentColor(actor.accent, isSlate);
     ctx.save();
     if (actor.framed !== false) {
       ctx.fillStyle = bg; Pr.roundRect(ctx, rect.x, rect.y, rect.w, rect.h, 3); ctx.fill();
-      ctx.strokeStyle = isSlate ? "rgba(242,197,107,0.28)" : "rgba(22,31,48,0.16)"; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.strokeStyle = pal.border; ctx.lineWidth = 1.4; ctx.stroke();
       ctx.fillStyle = accent; ctx.fillRect(rect.x, rect.y, rect.w, 3.5);
     } else if (actor.left_rule) {
       ctx.fillStyle = accent; ctx.fillRect(rect.x + 8, rect.y + 24, 5, rect.h - 48);
@@ -285,7 +280,7 @@
     ctx.fillStyle = accent; ctx.fillRect(rect.cx - ruleW / 2, ruleY, ruleW, 3.5);
     if (actor.citation) {
       drawMeasuredText(ctx, actor.citation, rect.cx, Math.min(rect.y + rect.h - 14, ruleY + 38), maxW, {
-        font: '700 22px "IBM Plex Mono", monospace', color: isSlate ? "#B8C4D8" : "#4A566B",
+        font: '700 22px "IBM Plex Mono", monospace', color: pal.muted,
       });
     }
     ctx.restore();
@@ -302,7 +297,7 @@
     const x2 = horiz ? (rB.cx > rA.cx ? rB.x + 36 : rB.x + rB.w - 36) : rB.cx;
     const y2 = horiz ? rB.y + 78 : (rB.cy > rA.cy ? rB.y + 4 : rB.y + rB.h - 4);
     const cx = (x1 + x2) / 2 + (horiz ? 0 : 44), cy = (y1 + y2) / 2 + (horiz ? -46 : 0);
-    const col = actor.accent === "gain" ? (isSlate ? "#3AD2BE" : "#0B7A6E") : (isSlate ? "#FF6B57" : "#C62828");
+    const col = T().accentColor(actor.accent === "gain" ? "gain" : "loss", isSlate);
     AE().drawCurvedArrow(ctx, x1, y1, cx, cy, x2, y2, prog, col);
     if (actor.badge && prog > 0.55) {
       const bx = 0.25 * x1 + 0.5 * cx + 0.25 * x2, by = 0.25 * y1 + 0.5 * cy + 0.25 * y2 - 14;
@@ -320,6 +315,8 @@
     if (!rect) return;
     ctx.save();
     ctx.globalAlpha *= motion.alpha;
+    const layout = stage?.scene_graph?.layout;
+    if ((layout === "split_lr" || layout === "asymmetric_2_1") && /^(left|right|main|aside)$/.test(actor.slot || "")) { ctx.beginPath(); ctx.rect(rect.x, 378, rect.w, 828); ctx.clip(); }
     ctx.translate(motion.dx, motion.dy);
     if (motion.clipProg < 0.995) {
       ctx.beginPath();
@@ -343,5 +340,7 @@
     ctx.restore();
   }
 
-  window.GrammarActors = { drawMeasuredText, renderActor };
+  const api = { drawMeasuredText, drawStatPlate, renderActor };
+  if (typeof window !== "undefined") window.GrammarActors = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

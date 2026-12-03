@@ -43,6 +43,23 @@
     return { scale: curScale, cx: curCx, cy: curCy };
   }
 
+  function computeSplitGlideProgress(layoutName, actors, stage, frame) {
+    const companionSlot = layoutName === "split_lr" ? "right" : layoutName === "asymmetric_2_1" ? "aside" : null;
+    if (!companionSlot) return 1;
+    const comp = (actors || []).find((a) => a.slot === companionSlot && a.enter_beat);
+    if (!comp) return 1;
+    const cb = (stage?.beats || []).find((b) => b.beat_id === comp.enter_beat);
+    if (!cb) return 1;
+    const stStart = stage?.start_frame || 0;
+    if (cb.start_frame <= stStart) return 1;
+    const glideStart = Math.max(stStart, cb.start_frame - 12);
+    const glideDur = Math.max(1, cb.start_frame - glideStart);
+    if (frame < glideStart) return 0;
+    if (frame >= cb.start_frame) return 1;
+    const A = AE();
+    return A.aeEase(A.clamp01((frame - glideStart) / glideDur));
+  }
+
   function _renderSceneGraphActors(ctx, stage, frame, isSlate) {
     const sg = stage.scene_graph;
     if (!sg) return { shakeAmp: 0, shakeRel: 99, rgbSplit: 0 };
@@ -54,18 +71,9 @@
     const motions = {};
     let shakeAmp = 0, shakeRel = 99, rgbSplit = 0;
 
-    // Auto-glide lone left/main actor from dead-center to left column when right/aside arrives
-    const beats = stage.beats || [];
-    const companionSlot = layoutName === "split_lr" ? "right" : layoutName === "asymmetric_2_1" ? "aside" : null;
+    // Pre-glide lone left/main actor from dead-center to left column over the 12f before right/aside arrives
     const primarySlot = layoutName === "split_lr" ? "left" : layoutName === "asymmetric_2_1" ? "main" : null;
-    let glideP = 1;
-    if (companionSlot) {
-      const comp = actors.find((a) => a.slot === companionSlot && a.enter_beat);
-      if (comp) {
-        const cb = beats.find((b) => b.beat_id === comp.enter_beat);
-        if (cb) glideP = frame < cb.start_frame ? 0 : A.aeEase(A.clamp01((frame - cb.start_frame) / 14));
-      }
-    }
+    const glideP = computeSplitGlideProgress(layoutName, actors, stage, frame);
 
     for (const a of actors) {
       if (a.type !== "connector_arrow") {
@@ -245,8 +253,8 @@
     }
 
     const sg = cover.scene_graph || {};
-    const slots = GL().solveCoverSlots();
     const actors = sg.actors || [];
+    const slots = GL().solveCoverSlots(actors);
     const actorRects = {};
     for (const a of actors) {
       if (a.type !== "connector_arrow") actorRects[a.id] = slots[a.slot || "center"] || slots.center;
@@ -265,5 +273,7 @@
     A.applyPrintCraftPass(ctx, 0, cam, isSlate);
   }
 
-  window.GrammarScene = { renderStage, renderCover };
+  const api = { computeSplitGlideProgress, renderStage, renderCover };
+  if (typeof window !== "undefined") window.GrammarScene = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

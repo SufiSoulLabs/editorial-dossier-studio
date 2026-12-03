@@ -87,7 +87,27 @@ def prompt_sha256(prompt: str, seed: int) -> str:
     return hashlib.sha256(f"{prompt}|seed={seed}".encode("utf-8")).hexdigest()[:16]
 
 
-def _decontaminate_and_crop(raw_rgb: Any, alpha_f32: Any, max_side: int = 512) -> Any:
+def _clean_alpha_and_check_coverage(rgba: Any, *, prop_key: str = "") -> Any:
+    """Zero stray <1% alpha islands (8-connected) and reject degenerate (<1% or >92%) cutouts."""
+    import numpy as np
+    from scipy.ndimage import label
+
+    out = np.asarray(rgba, dtype=np.uint8).copy()
+    mask = out[:, :, 3] > 14
+    labeled, num_features = label(mask, structure=np.ones((3, 3), dtype=np.int8))
+    if num_features > 0:
+        counts = np.bincount(labeled.ravel())[1:]
+        keep = np.zeros(num_features + 1, dtype=bool)
+        keep[1:] = counts >= max(1.0, float(counts.max()) * 0.01)
+        out[mask & ~keep[labeled]] = 0
+    cov = float(np.mean(out[:, :, 3] > 14))
+    if cov < 0.01 or cov > 0.92:
+        tag = f" for '{prop_key}'" if prop_key else ""
+        raise ValueError(f"Degenerate prop matte coverage{tag}: {cov * 100.0:.2f}% (expected 1%..92%).")
+    return out
+
+
+def _decontaminate_and_crop(raw_rgb: Any, alpha_f32: Any, max_side: int = 512, *, prop_key: str = "") -> Any:
     """Remove background bleed on edge pixels while keeping interior cream pixels 100% solid."""
     import numpy as np
     from PIL import Image
@@ -108,9 +128,8 @@ def _decontaminate_and_crop(raw_rgb: Any, alpha_f32: Any, max_side: int = 512) -
         fg[fringe] = np.clip((rgb[fringe] - (1.0 - af) * c_bg[None, :]) / np.maximum(af, 0.16), 0.0, 255.0)
 
     rgba = np.dstack([fg.astype(np.uint8), (a * 255.0).round().astype(np.uint8)])
+    rgba = _clean_alpha_and_check_coverage(rgba, prop_key=prop_key)
     ys, xs = np.where(rgba[:, :, 3] > 14)
-    if len(xs) == 0:
-        return Image.fromarray(rgba, mode="RGBA")
     crop = Image.fromarray(rgba[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1], mode="RGBA")
     cw, ch = crop.size
     scale = max_side / max(cw, ch)
@@ -229,7 +248,7 @@ def generate_props_batch_l40s(specs: list[dict[str, Any]]) -> dict[str, Any]:
             Image.fromarray((pred * 255).astype(np.uint8)).resize(raw_img.size, Image.Resampling.BILINEAR),
             dtype=np.float32,
         ) / 255.0
-        hero = _decontaminate_and_crop(raw_img, alpha_768, max_side=int(sp.get("max_side", 768)))
+        hero = _decontaminate_and_crop(raw_img, alpha_768, max_side=int(sp.get("max_side", 768)), prop_key=key)
         xray = _build_blueprint_xray(hero)
         hb, xb = _to_png(hero), _to_png(xray)
         results[key] = {

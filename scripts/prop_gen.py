@@ -59,7 +59,7 @@ prop_gpu_image = (
     .pip_install("torch==2.6.0", "torchvision==0.21.0", index_url=TORCH_CU124)
     .pip_install(
         "diffusers>=0.32.0,<0.40", "transformers>=4.49.0,<5", "accelerate>=1.3.0,<2",
-        "safetensors>=0.4.5,<1", "sentencepiece>=0.2.0,<1", "protobuf>=4.25.0,<7",
+        "safetensors>=0.4.5,<1", "sentencepiece==0.2.3", "protobuf>=7.36.1,<8",
         "timm>=1.0.9,<2", "einops>=0.8.0,<1", "kornia>=0.7.3,<1",
         "opencv-python-headless>=4.10.0,<5", "Pillow>=10.4.0,<14",
         "numpy>=2.0.0,<3", "scipy>=1.14.0,<2", "rapidocr-onnxruntime>=1.4.0,<2",

@@ -12,16 +12,42 @@ import argparse
 import hashlib
 import json
 import random
+import re
 import statistics
 import sys
 from pathlib import Path
 from typing import Any
 
+from scripts.ffmpeg_metrics import load_thresholds
 from scripts.scene_grammar import interpolate_computed_values
 from scripts.validate import validate_script
 
 ROOT = Path(__file__).resolve().parent.parent
 FPS = 30
+
+_COMMON_SLOTS = frozenset({"header", "footer", "badge_tr", "full"})
+_NON_BODY_SLOTS = frozenset({"header", "footer", "badge_tr"})
+_COVER_SLOTS = frozenset({"primary", "right", "center", "badge_tr"})
+_RAIL_NODES = frozenset({"node_0", "node_1", "node_2", "node_3"})
+_LAYOUT_SLOTS: dict[str, frozenset[str]] = {
+    "solo_center": frozenset({"primary", "center", "hero"}),
+    "cold_open": frozenset({"cold_headline", "hero", "primary"}),
+    "split_lr": frozenset({"left", "right", "primary"}),
+    "stack_tb": frozenset({"top", "bottom", "primary"}),
+    "asymmetric_2_1": frozenset({"main", "aside", "primary"}),
+    "timeline_rail": frozenset({"rail", "node_0", "node_1", "node_2", "node_3", "primary"}),
+}
+_SLOT_ALIASES: dict[str, dict[str, str]] = {
+    "solo_center": {"center": "primary", "hero": "primary", "full": "primary"},
+    "cold_open": {"header": "cold_headline", "primary": "hero"},
+    "split_lr": {"primary": "left"},
+    "stack_tb": {"primary": "top"},
+    "asymmetric_2_1": {"primary": "main"},
+    "timeline_rail": {"primary": "rail"},
+}
+_ACTOR_BEAT_FIELDS = ("enter_beat", "exit_beat", "mutate_beat", "ribbon_enter_beat", "footer_enter_beat")
+_SUBITEM_BEAT_FIELDS = ("rows", "steps", "columns", "cards")
+_LEGACY_EP_RE = re.compile(r"^ep(\d+)(?:_|$)", re.IGNORECASE)
 
 
 def _sha256(path: Path) -> str:
@@ -30,6 +56,117 @@ def _sha256(path: Path) -> str:
 
 def _ms_to_frame(ms: float) -> int:
     return max(0, int(round((ms / 1000.0) * FPS)))
+
+
+def _slots_collide(layout: str, ca: str, cb: str) -> bool:
+    if ca == cb or (ca == "full" and cb not in _NON_BODY_SLOTS) or (cb == "full" and ca not in _NON_BODY_SLOTS):
+        return True
+    return layout == "timeline_rail" and ((ca == "rail" and cb in _RAIL_NODES) or (cb == "rail" and ca in _RAIL_NODES))
+
+
+def _hold_limit_for_script(script: dict[str, Any]) -> float:
+    th = load_thresholds()
+    m = _LEGACY_EP_RE.match(str(script.get("episode_id", "")))
+    if m and 1 <= int(m.group(1)) <= 5 and str(script.get("pacing_version", "")) < "v5.4":
+        return float(th["legacy_max_visual_hold_s"])
+    return float(th["max_static_hold_s"])
+
+
+def validate_compiled_choreography(
+    script: dict[str, Any], directed_stages: list[dict[str, Any]], *, total_frames: int, fps: int = FPS
+) -> None:
+    """Fail-loud pre-render gate for layout slots, beat-IDs, slot overlaps & real-audio static visual holds."""
+    errors: list[str] = []
+    cov_sg = (script.get("cover") or {}).get("scene_graph")
+    if isinstance(cov_sg, dict):
+        for a in cov_sg.get("actors") or []:
+            if isinstance(a, dict) and a.get("type") != "connector_arrow":
+                slot = str(a.get("slot") or "center")
+                if slot not in _COVER_SLOTS:
+                    errors.append(f"cover.{a.get('id', '?')}: invalid slot '{slot}' for layout 'cover'")
+
+    hold_limit_s = _hold_limit_for_script(script)
+    for s_idx, st_out in enumerate(directed_stages):
+        sg = st_out.get("scene_graph")
+        if not isinstance(sg, dict):
+            continue
+        sid, layout = str(st_out.get("stage_id", f"S{s_idx + 1}")), str(sg.get("layout") or "solo_center")
+        valid_slots = _COMMON_SLOTS | _LAYOUT_SLOTS.get(layout, frozenset())
+        aliases = _SLOT_ALIASES.get(layout, {})
+        stage_beats = st_out.get("beats") or []
+        beat_idx = {str(b["beat_id"]): i for i, b in enumerate(stage_beats)}
+        n_beats = len(stage_beats)
+        transition_beats: set[str] = set()
+        active_actors: list[tuple[str, str, str, str, int, int]] = []
+
+        for a in sg.get("actors") or []:
+            if not isinstance(a, dict):
+                continue
+            aid, atype, raw_slot = str(a.get("id", "?")), str(a.get("type", "")), str(a.get("slot") or "primary")
+            if atype != "connector_arrow" and raw_slot not in valid_slots:
+                errors.append(f"{sid}.{aid}: invalid slot '{raw_slot}' for layout '{layout}'")
+            for bf in _ACTOR_BEAT_FIELDS:
+                if a.get(bf):
+                    bid_s = str(a[bf])
+                    if bid_s not in beat_idx:
+                        errors.append(f"{sid}.{aid}.{bf}: unknown or cross-stage beat_id '{bid_s}'")
+                    else:
+                        transition_beats.add(bid_s)
+            for lf in _SUBITEM_BEAT_FIELDS:
+                for idx, item in enumerate(a.get(lf) or []) if isinstance(a.get(lf), list) else ():
+                    if isinstance(item, dict) and item.get("enter_beat"):
+                        bid_s = str(item["enter_beat"])
+                        if bid_s not in beat_idx:
+                            errors.append(f"{sid}.{aid}.{lf}[{idx}].enter_beat: unknown or cross-stage beat_id '{bid_s}'")
+                        else:
+                            transition_beats.add(bid_s)
+
+            ent_bid, ex_bid = a.get("enter_beat"), a.get("exit_beat")
+            ent_i = beat_idx.get(str(ent_bid)) if ent_bid else 0
+            ex_i = beat_idx.get(str(ex_bid)) if ex_bid else n_beats
+            if ex_bid and ent_i is not None and ex_i is not None and ex_i <= ent_i:
+                errors.append(f"{sid}.{aid}.exit_beat: lifetime invalid ('{ex_bid}' idx {ex_i} <= enter idx {ent_i})")
+            elif atype != "connector_arrow" and ent_i is not None and ex_i is not None:
+                active_actors.append((aid, atype, raw_slot, aliases.get(raw_slot, raw_slot), ent_i, ex_i))
+
+            if a.get("display_style") == "thesis_plaque" and ent_i is not None:
+                rem, has_toggle = stage_beats[ent_i:], bool(a.get("toggle_left") and a.get("toggle_right"))
+                if len(rem) >= 2 and (a.get("citation") or has_toggle):
+                    transition_beats.add(str(rem[1]["beat_id"]))
+                if len(rem) >= 3 and has_toggle:
+                    transition_beats.add(str(rem[2]["beat_id"]))
+
+        for i, (aid_a, type_a, slot_a, canon_a, s_a, e_a) in enumerate(active_actors):
+            for aid_b, type_b, slot_b, canon_b, s_b, e_b in active_actors[i + 1 :]:
+                ov_start = max(s_a, s_b)
+                if ov_start >= min(e_a, e_b):
+                    continue
+                ov_bid = str(stage_beats[ov_start]["beat_id"])
+                a_ic, b_ic = type_a == "kinetic_intercut", type_b == "kinetic_intercut"
+                if a_ic and b_ic:
+                    errors.append(f"{sid}: overlapping kinetic_intercut '{aid_a}' ({slot_a}) & '{aid_b}' ({slot_b}) at {ov_bid}")
+                elif not (a_ic or b_ic) and _slots_collide(layout, canon_a, canon_b):
+                    errors.append(f"{sid}: slot overlap '{aid_a}' ({slot_a}) & '{aid_b}' ({slot_b}) in '{layout}' at {ov_bid}")
+
+        if not stage_beats:
+            continue
+        vis_start = 0 if s_idx == 0 else int(st_out["start_frame"])
+        vis_end = int(directed_stages[s_idx + 1]["start_frame"]) if s_idx + 1 < len(directed_stages) else int(total_frames)
+        anchors: list[tuple[int, str]] = [(vis_start, str(stage_beats[0]["beat_id"]))]
+        for bt in stage_beats[1:]:
+            bid, b_verbs = str(bt["beat_id"]), bt.get("verbs") or (bt.get("action") or {}).get("verbs")
+            if bid in transition_beats or bool(bt.get("camera_cue")) or bool(b_verbs):
+                bf = int(bt["start_frame"])
+                if bf > anchors[-1][0]:
+                    anchors.append((bf, bid))
+        anchors.append((vis_end, "stage_end"))
+        for (f0, b0), (f1, b1) in zip(anchors, anchors[1:]):
+            hold_s = (f1 - f0) / float(fps)
+            if hold_s > hold_limit_s:
+                errors.append(f"{sid} ({b0}..{b1}): static visual hold {hold_s:.2f}s exceeds {hold_limit_s}s limit")
+
+    if errors:
+        raise ValueError("3_direction.json choreography preflight failed:\n  - " + "\n  - ".join(errors))
 
 
 def compile_direction(
@@ -154,6 +291,7 @@ def compile_direction(
             st_out["is_twist_stage"] = True
         directed_stages.append(st_out)
 
+    validate_compiled_choreography(script, directed_stages, total_frames=total_frames, fps=FPS)
     stdev_s = round(statistics.pstdev(beat_intervals_s), 3) if len(beat_intervals_s) > 1 else 0.0
     return {
         "$schema": "reel-maker/direction-v1.json",

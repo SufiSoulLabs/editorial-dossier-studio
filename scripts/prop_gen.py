@@ -17,7 +17,12 @@ from typing import Any
 import modal
 
 from scripts.budget import check_budget_before_dispatch, record_modal_usage
-from scripts.ffmpeg_metrics import BANNED_GLOSS_PROMPT_PATTERNS, check_matte_prop_subject
+from scripts.ffmpeg_metrics import (
+    BANNED_GLOSS_PROMPT_PATTERNS,
+    check_matte_prop_subject,
+    check_prop_negation_prompt,
+    generate_prop_with_ocr_guard,
+)
 
 APP_NAME = "editorial-dossier-prop-gen"
 VOLUME_NAME = "reel-maker-model-cache"
@@ -32,7 +37,7 @@ HOUSE_STYLE_PREFIX = (
     "ink crosshatching, "
 )
 HOUSE_STYLE_SUFFIX = (
-    ", completely blank smooth surfaces with zero lettering, flat front-three-quarter view, "
+    ", completely blank smooth unprinted paper surfaces, flat front-three-quarter view, "
     "centered with generous margin on a completely flat uniform solid light grey background"
 )
 
@@ -53,19 +58,11 @@ prop_gpu_image = (
     .apt_install("libgl1", "libglib2.0-0", "libatomic1")
     .pip_install("torch==2.6.0", "torchvision==0.21.0", index_url=TORCH_CU124)
     .pip_install(
-        "diffusers>=0.32.0",
-        "transformers>=4.49.0",
-        "accelerate>=1.3.0",
-        "safetensors>=0.4.5",
-        "sentencepiece>=0.2.0",
-        "protobuf>=4.25.0",
-        "timm>=1.0.9",
-        "einops>=0.8.0",
-        "kornia>=0.7.3",
-        "opencv-python-headless>=4.10.0",
-        "Pillow>=10.4.0",
-        "numpy>=2.0.0",
-        "scipy>=1.14.0",
+        "diffusers>=0.32.0,<0.40", "transformers>=4.49.0,<5", "accelerate>=1.3.0,<2",
+        "safetensors>=0.4.5,<1", "sentencepiece>=0.2.0,<1", "protobuf>=4.25.0,<7",
+        "timm>=1.0.9,<2", "einops>=0.8.0,<1", "kornia>=0.7.3,<1",
+        "opencv-python-headless>=4.10.0,<5", "Pillow>=10.4.0,<14",
+        "numpy>=2.0.0,<3", "scipy>=1.14.0,<2", "rapidocr-onnxruntime>=1.4.0,<2",
     )
     .add_local_python_source("scripts")
 )
@@ -78,6 +75,12 @@ def build_house_prompt(subject: str) -> str:
         raise ValueError(
             f"Prop subject contains banned gloss/3D trigger word(s) {banned}: {subject!r}. "
             "Use flat matte paper/ink wording only."
+        )
+    neg = check_prop_negation_prompt(subject)
+    if neg:
+        raise ValueError(
+            f"Prop subject contains negative-framing trigger(s) {neg}: {subject!r}. "
+            "Use positive framing only."
         )
     clean = str(subject).strip().rstrip(".")
     return f"{HOUSE_STYLE_PREFIX}{clean}{HOUSE_STYLE_SUFFIX}"
@@ -186,6 +189,7 @@ def generate_props_batch_l40s(specs: list[dict[str, Any]]) -> dict[str, Any]:
     import torch
     from diffusers import FluxPipeline
     from PIL import Image
+    from rapidocr_onnxruntime import RapidOCR
     from torchvision import transforms
     from transformers import AutoModelForImageSegmentation
 
@@ -195,7 +199,7 @@ def generate_props_batch_l40s(specs: list[dict[str, Any]]) -> dict[str, Any]:
     except Exception as exc:
         print(f"[prop-gen] Volume reload skipped: {exc}", flush=True)
 
-    # 1. Generate all raw images in one FLUX.1-schnell (Apache-2.0) pass
+    # 1. Generate all raw images in one FLUX.1-schnell (Apache-2.0) pass + RapidOCR gibberish guard
     pipe = FluxPipeline.from_pretrained(
         "unsloth/FLUX.1-schnell",
         torch_dtype=torch.bfloat16,
@@ -204,24 +208,24 @@ def generate_props_batch_l40s(specs: list[dict[str, Any]]) -> dict[str, Any]:
     model_cache.commit()
     pipe.to("cuda")
 
-    raw_map: dict[str, Any] = {}
+    ocr = RapidOCR()
+    raw_map: dict[str, tuple[Any, int, int]] = {}
     for sp in specs:
-        gen = torch.Generator(device="cuda").manual_seed(int(sp.get("seed", 42)))
-        raw_map[sp["key"]] = pipe(
-            prompt=sp["prompt"],
-            width=768,
-            height=768,
-            num_inference_steps=4,
-            guidance_scale=0.0,
-            generator=gen,
-        ).images[0]
+        def _render_seed(seed: int, _p: str = sp["prompt"]) -> Any:
+            gen = torch.Generator(device="cuda").manual_seed(seed)
+            return pipe(prompt=_p, width=768, height=768, num_inference_steps=4, guidance_scale=0.0, generator=gen).images[0]
+        raw_map[sp["key"]] = generate_prop_with_ocr_guard(
+            _render_seed, int(sp.get("seed", 42)), prop_key=sp["key"], ocr_fn=ocr
+        )
     torch.cuda.synchronize()
     del pipe
     gc.collect()
     torch.cuda.empty_cache()
 
     # 2. Run BiRefNet (MIT) + edge decontamination + Blueprint X-Ray across all generated props
-    biref = AutoModelForImageSegmentation.from_pretrained("ZhengPeng7/BiRefNet", trust_remote_code=True)
+    biref = AutoModelForImageSegmentation.from_pretrained(
+        "ZhengPeng7/BiRefNet", revision="e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4", trust_remote_code=True
+    )
     biref.to("cuda").eval()
     biref_dtype = next(biref.parameters()).dtype
     tfm = transforms.Compose(
@@ -240,7 +244,7 @@ def generate_props_batch_l40s(specs: list[dict[str, Any]]) -> dict[str, Any]:
     results: dict[str, dict[str, Any]] = {}
     for sp in specs:
         key = sp["key"]
-        raw_img = raw_map[key]
+        raw_img, used_seed, ocr_retries = raw_map[key]
         inp = tfm(raw_img).unsqueeze(0).to("cuda", dtype=biref_dtype)
         with torch.no_grad():
             pred = biref(inp)[-1].sigmoid().float().cpu()[0, 0].numpy()
@@ -257,6 +261,8 @@ def generate_props_batch_l40s(specs: list[dict[str, Any]]) -> dict[str, Any]:
             "bbox": {"width": hero.size[0], "height": hero.size[1]},
             "sha256_hero": hashlib.sha256(hb).hexdigest()[:16],
             "sha256_xray": hashlib.sha256(xb).hexdigest()[:16],
+            "used_seed": used_seed,
+            "ocr_retries": ocr_retries,
         }
     torch.cuda.synchronize()
     model_cache.commit()
@@ -329,6 +335,8 @@ def main(
         manifest["items"][key] = {
             "prompt_hash": sp["prompt_hash"],
             "seed": sp["seed"],
+            "used_seed": item["used_seed"],
+            "ocr_retries": item["ocr_retries"],
             "bbox": item["bbox"],
             "sha256_hero": item["sha256_hero"],
             "sha256_xray": item["sha256_xray"],

@@ -291,7 +291,7 @@ def validate_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HIST
 
     pv = str(script.get("pacing_version", ""))
     if ep_num >= 6 or pv >= "v5.4":
-        from scripts.ffmpeg_metrics import check_matte_prop_subject, load_thresholds
+        from scripts.ffmpeg_metrics import check_matte_prop_subject, check_prop_negation_prompt, load_thresholds
 
         th = load_thresholds()
         errors.extend(_validate_anti_spoiler(script))
@@ -303,6 +303,9 @@ def validate_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HIST
             bad = check_matte_prop_subject(f"{p.get('key', '')} {p.get('subject', '')}")
             if bad:
                 errors.append(f"props.{p.get('key', '?')}: banned gloss/3D trigger word(s) {bad} (flat matte gouache only)")
+            neg = check_prop_negation_prompt(str(p.get("subject", "")))
+            if neg:
+                errors.append(f"props.{p.get('key', '?')}: banned negation trigger(s) {neg} (use positive framing only)")
         for st in stages:
             eb = str(st.get("eyebrow", ""))
             if re.search(r"\bep\.?\s*\d+|\bepisode\s+\d+", eb, flags=re.IGNORECASE):

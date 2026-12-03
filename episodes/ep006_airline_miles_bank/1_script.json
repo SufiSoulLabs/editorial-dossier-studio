@@ -36,12 +36,12 @@
   "props": [
     {
       "key": "boarding_pass",
-      "subject": "flat matte cream and terracotta paper airline boarding pass stub with perforated tear line and dark charcoal ink outlines, completely blank smooth surface with zero numbers or lettering",
+      "subject": "flat matte cream and terracotta paper airline boarding pass stub with perforated tear line and dark charcoal ink outlines, completely blank smooth unprinted paper surface",
       "seed": 621
     },
     {
       "key": "luggage_tag",
-      "subject": "minimalist flat matte ochre and dark slate archival paper baggage claim tag with a flat cream paper tie loop and bold dark charcoal ink outlines, zero lettering",
+      "subject": "minimalist flat matte ochre and dark slate archival paper baggage claim tag with a flat cream paper tie loop and bold dark charcoal ink outlines, plain unprinted matte paper surface",
       "seed": 622
     },
     {
@@ -51,12 +51,12 @@
     },
     {
       "key": "airplane_tail",
-      "subject": "minimalist flat matte dark slate and ochre paper commercial jet tail fin in crisp side profile with subtle diagonal ink crosshatching and bold dark charcoal ink outlines, zero lettering",
+      "subject": "minimalist flat matte dark slate and ochre paper commercial jet tail fin in crisp side profile with subtle diagonal ink crosshatching and bold dark charcoal ink outlines, completely blank smooth unprinted matte paper surface",
       "seed": 624
     },
     {
       "key": "passport_book",
-      "subject": "single isolated minimalist flat matte dark slate and ochre paper travel passport booklet lying closed with a simple geometric circle emblem and bold dark charcoal ink outlines, zero lettering",
+      "subject": "single isolated minimalist flat matte dark slate and ochre paper travel passport booklet lying closed with a simple geometric circle emblem and bold dark charcoal ink outlines, plain unprinted matte paper cover",
       "seed": 625
     }
   ],

@@ -39,6 +39,100 @@ def check_matte_prop_subject(subject: str) -> list[str]:
     return [label for label, pat in BANNED_GLOSS_PROMPT_PATTERNS if pat.search(txt)]
 
 
+BANNED_NEGATION_PROMPT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("zero lettering", re.compile(r"\bzero\s+lettering\b", re.IGNORECASE)),
+    ("zero numbers", re.compile(r"\bzero\s+numbers?\b", re.IGNORECASE)),
+    ("no text", re.compile(r"\bno\s+text\b", re.IGNORECASE)),
+    ("no lettering", re.compile(r"\bno\s+lettering\b", re.IGNORECASE)),
+    ("no letters", re.compile(r"\bno\s+letters?\b", re.IGNORECASE)),
+    ("no words", re.compile(r"\bno\s+words?\b", re.IGNORECASE)),
+    ("no numbers", re.compile(r"\bno\s+numbers?\b", re.IGNORECASE)),
+    ("without text", re.compile(r"\bwithout\s+text\b", re.IGNORECASE)),
+    ("without lettering", re.compile(r"\bwithout\s+lettering\b", re.IGNORECASE)),
+    ("without words", re.compile(r"\bwithout\s+words?\b", re.IGNORECASE)),
+    ("without numbers", re.compile(r"\bwithout\s+numbers?\b", re.IGNORECASE)),
+    ("no logos", re.compile(r"\bno\s+logos?\b", re.IGNORECASE)),
+    ("no watermark", re.compile(r"\bno\s+watermarks?\b", re.IGNORECASE)),
+    ("no captions", re.compile(r"\bno\s+captions?\b", re.IGNORECASE)),
+    ("no labels", re.compile(r"\bno\s+labels?\b", re.IGNORECASE)),
+    ("no typography", re.compile(r"\bno\s+typography\b", re.IGNORECASE)),
+    ("no writing", re.compile(r"\bno\s+writing\b", re.IGNORECASE)),
+)
+
+
+def check_prop_negation_prompt(subject: str) -> list[str]:
+    """Return list of negative-framing text triggers that cause FLUX to hallucinate gibberish."""
+    txt = str(subject or "")
+    return [label for label, pat in BANNED_NEGATION_PROMPT_PATTERNS if pat.search(txt)]
+
+
+def detect_prop_gibberish_text(
+    image: Any,
+    *,
+    ocr_fn: Any,
+    min_confidence: float = 0.55,
+    min_alnum_chars: int = 2,
+) -> list[dict[str, Any]]:
+    """Detect leaked text/gibberish on a raw prop image via RapidOCR-compatible callable."""
+    import numpy as np
+
+    if isinstance(image, np.ndarray):
+        arr = image
+    elif hasattr(image, "convert"):
+        arr = np.asarray(image.convert("RGB"), dtype=np.uint8)
+    else:
+        arr = np.asarray(image)
+
+    raw_out = ocr_fn(arr)
+    res = raw_out[0] if isinstance(raw_out, tuple) else raw_out
+    if not res:
+        return []
+
+    hits: list[dict[str, Any]] = []
+    for item in res:
+        if not isinstance(item, (list, tuple)) or len(item) < 3:
+            continue
+        text = str(item[1] or "").strip()
+        conf = float(item[2])
+        alnum = sum(ch.isalnum() for ch in text)
+        if conf >= min_confidence and alnum >= min_alnum_chars:
+            hits.append({"text": text, "confidence": round(conf, 4), "alnum_chars": alnum})
+    return hits
+
+
+def generate_prop_with_ocr_guard(
+    render_seed_fn: Any,
+    base_seed: int,
+    *,
+    prop_key: str,
+    ocr_fn: Any,
+    seed_offsets: tuple[int, ...] = (0, 1000, 2000),
+    min_confidence: float = 0.55,
+    min_alnum_chars: int = 2,
+) -> tuple[Any, int, int]:
+    """Render a prop and retry deterministic seed offsets if RapidOCR detects gibberish text."""
+    tried: list[int] = []
+    last_hits: list[dict[str, Any]] = []
+    for attempt, offset in enumerate(seed_offsets):
+        seed = int(base_seed) + int(offset)
+        tried.append(seed)
+        img = render_seed_fn(seed)
+        hits = detect_prop_gibberish_text(
+            img, ocr_fn=ocr_fn, min_confidence=min_confidence, min_alnum_chars=min_alnum_chars
+        )
+        if not hits:
+            return img, seed, attempt
+        last_hits = hits
+        print(
+            f"[prop-gen:ocr] Rejected '{prop_key}' attempt {attempt + 1}/{len(seed_offsets)} "
+            f"(seed={seed}): {[h['text'] for h in hits]}",
+            flush=True,
+        )
+    raise ValueError(
+        f"Prop '{prop_key}' leaked gibberish text across all {len(seed_offsets)} seeds {tried}: {last_hits}"
+    )
+
+
 PERIPHERAL_SLOTS = frozenset({"header", "footer", "badge_tr", "cold_headline"})
 _LEGACY_EP_RE = re.compile(r"^ep(\d+)(?:_|$)", re.IGNORECASE)
 _ACTOR_BEAT_FIELDS = ("enter_beat", "exit_beat", "mutate_beat", "ribbon_enter_beat", "footer_enter_beat")

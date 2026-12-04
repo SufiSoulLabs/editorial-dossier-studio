@@ -36,27 +36,27 @@
   "props": [
     {
       "key": "boarding_pass",
-      "subject": "horizontal flat matte cream rectangular archival cardstock slip with a terracotta top band, semicircular punch notches on the top and bottom edges, a vertical perforated tear line on the right third, a small dark slate silhouette of a jet plane, and bold dark charcoal ink outlines, completely blank smooth unprinted paper surface",
+      "subject": "flat matte cream and terracotta paper airline boarding pass stub with perforated tear line and dark charcoal ink outlines, completely blank smooth surface with zero numbers or lettering",
       "seed": 621
     },
     {
       "key": "luggage_tag",
-      "subject": "vertical flat matte ochre and dark slate angled-corner archival cardstock pendant with a reinforced circular paper eyelet hole at the top, a flat cream paper string tie loop, and bold dark charcoal ink outlines, plain smooth unprinted matte paper surface",
+      "subject": "minimalist flat matte ochre and dark slate archival paper baggage claim tag with a flat cream paper tie loop and bold dark charcoal ink outlines, zero lettering",
       "seed": 622
     },
     {
       "key": "mail_offer",
-      "subject": "single isolated minimalist flat matte cream archival paper sealed envelope viewed from the back triangular flap, closed with a smooth blank flat matte terracotta circular paper disc seal and bold dark charcoal ink outlines, plain smooth unprinted matte paper surface",
+      "subject": "single isolated minimalist flat matte cream archival paper credit card offer envelope closed with a flat matte terracotta circular wax seal and bold dark charcoal ink outlines",
       "seed": 623
     },
     {
       "key": "airplane_tail",
-      "subject": "minimalist flat matte dark slate swept-back jet vertical tail fin with an ochre diagonal stripe in crisp side profile, subtle diagonal ink crosshatching, and bold dark charcoal ink outlines, completely blank smooth unprinted matte paper surface",
+      "subject": "minimalist flat matte dark slate and ochre paper commercial jet tail fin in crisp side profile with subtle diagonal ink crosshatching and bold dark charcoal ink outlines, zero lettering",
       "seed": 624
     },
     {
       "key": "passport_book",
-      "subject": "single isolated minimalist flat matte dark slate upright stitched pocket folio booklet lying closed with rounded outer corners, a centered ochre geometric globe-meridian circle emblem, and bold dark charcoal ink outlines, plain smooth unprinted matte paper cover",
+      "subject": "single isolated minimalist flat matte dark slate and ochre paper travel passport booklet lying closed with a simple geometric circle emblem and bold dark charcoal ink outlines, zero lettering",
       "seed": 625
     }
   ],

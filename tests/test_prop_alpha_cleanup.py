@@ -146,11 +146,51 @@ def test_prop_gpu_image_pinned_deps_and_birefnet_sha_contract() -> None:
                         biref_rev = kw.value.value
 
     assert has_scripts_mount, "prop_gpu_image must retain .add_local_python_source('scripts')"
+    assert "diffusers==0.42.1" in pip_specs, f"diffusers must be pinned to 0.42.1: {pip_specs}"
+    assert "transformers>=5.0.0,<6" in pip_specs, f"transformers must be >=5.0.0,<6: {pip_specs}"
     assert "sentencepiece==0.2.3" in pip_specs, f"sentencepiece must be pinned to 0.2.3: {pip_specs}"
     assert "protobuf>=7.36.1,<8" in pip_specs, f"protobuf must be >=7.36.1,<8 for sentencepiece 0.2.3: {pip_specs}"
     assert not any("rapidocr-onnxruntime" in s.lower() for s in pip_specs), f"rapidocr-onnxruntime must be removed: {pip_specs}"
     unbounded = [s for s in pip_specs if "==" not in s and "<" not in s]
     assert not unbounded, f"Unbounded specs in prop_gpu_image: {unbounded}"
-    assert biref_rev and re.fullmatch(r"[0-9a-f]{40}", biref_rev), f"BiRefNet revision must be 40-char hex SHA, got {biref_rev!r}"
+    assert biref_rev == "e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4" and re.fullmatch(r"[0-9a-f]{40}", biref_rev)
     assert "The New Yorker" in HOUSE_STYLE_PREFIX and "Monocle magazine" in HOUSE_STYLE_PREFIX
     assert "zero lettering" in HOUSE_STYLE_SUFFIX and "unprinted paper" not in HOUSE_STYLE_SUFFIX
+
+
+def test_z_image_turbo_style_toggle_and_cache_contract() -> None:
+    import ast
+    import hashlib
+    from pathlib import Path
+
+    from scripts.prop_gen import DEFAULT_STYLE, GENERATOR_MODEL, STYLE_MODIFIERS, build_house_prompt, prompt_sha256
+
+    assert GENERATOR_MODEL == "Tongyi-MAI/Z-Image-Turbo"
+    assert DEFAULT_STYLE == "pen_hatch" and set(STYLE_MODIFIERS.keys()) == {"pen_hatch", "flat"}
+
+    subj = "vintage brass balance scale."
+    p_def = build_house_prompt(subj)
+    p_hatch = build_house_prompt(subj, style="pen_hatch")
+    p_flat = build_house_prompt(subj, style="flat")
+    assert p_def == p_hatch and p_hatch != p_flat
+    assert prompt_sha256(p_hatch, 42) != prompt_sha256(p_flat, 42)
+    with pytest.raises(ValueError, match="Unknown prop style"):
+        build_house_prompt(subj, style="bogus")
+
+    legacy_hash = hashlib.sha256(f"{p_def}|seed=42".encode("utf-8")).hexdigest()[:16]
+    assert prompt_sha256(p_def, 42) != legacy_hash
+
+    src = (Path(__file__).resolve().parent.parent / "scripts/prop_gen.py").read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    has_zimage = any(
+        isinstance(n, ast.ImportFrom) and n.module == "diffusers" and any(a.name == "ZImagePipeline" for a in n.names)
+        for n in ast.walk(tree)
+    )
+    has_steps_9 = any(
+        isinstance(n, ast.Call)
+        and any(kw.arg == "num_inference_steps" and isinstance(kw.value, ast.Constant) and kw.value.value == 9 for kw in n.keywords)
+        for n in ast.walk(tree)
+    )
+    assert has_zimage, "scripts/prop_gen.py must import ZImagePipeline from diffusers"
+    assert has_steps_9, "scripts/prop_gen.py must set num_inference_steps=9 for Z-Image-Turbo"
+    assert 'manifest["generator_model"]' in src and 'manifest["style_preset"]' in src

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage 0.5 Hybrid Prop Generator (v5.0): Batched FLUX.1-schnell (Apache-2.0) + BiRefNet (MIT).
+"""Stage 0.5 Hybrid Prop Generator (v5.4): Batched Z-Image-Turbo (Apache-2.0) + BiRefNet (MIT).
 
 Generates isolated matte New Yorker/Monocle gouache cutouts + gold Blueprint X-Ray twins
 for all entries in 1_script.json["props"] inside ONE Modal L40S container boot (~$0.015/ep).
@@ -24,12 +24,22 @@ VOLUME_NAME = "reel-maker-model-cache"
 CACHE_MOUNT = "/cache/reel-maker"
 TORCH_CU124 = "https://download.pytorch.org/whl/cu124"
 L40S_RATE_PER_SEC = 0.000542  # Modal L40S $1.95/hr
+GENERATOR_MODEL = "Tongyi-MAI/Z-Image-Turbo"
+DEFAULT_STYLE = "pen_hatch"
 
+STYLE_MODIFIERS: dict[str, str] = {
+    "pen_hatch": (
+        "flat matte warm ochre-gold, cream ivory, terracotta, and dark slate gouache fills "
+        "with light hand-sketched diagonal ink hatching lines inside, "
+    ),
+    "flat": (
+        "smooth solid-fill flat matte warm ochre-gold, cream ivory, terracotta, and dark slate "
+        "gouache color blocks with zero crosshatching and zero texture lines, "
+    ),
+}
 HOUSE_STYLE_PREFIX = (
     "Minimalist 2D flat matte gouache editorial illustration in the style of The New Yorker "
-    "and Monocle magazine, bold hand-drawn dark charcoal ink outlines, flat unshaded warm "
-    "ochre-gold, cream ivory, terracotta, and dark slate paper color blocks with subtle diagonal "
-    "ink crosshatching, "
+    "and Monocle magazine, crisp bold hand-drawn dark charcoal ink outlines, "
 )
 HOUSE_STYLE_SUFFIX = (
     ", completely blank smooth surfaces with zero lettering, flat front-three-quarter view, "
@@ -53,26 +63,19 @@ prop_gpu_image = (
     .apt_install("libgl1", "libglib2.0-0", "libatomic1")
     .pip_install("torch==2.6.0", "torchvision==0.21.0", index_url=TORCH_CU124)
     .pip_install(
-        "diffusers>=0.32.0,<0.40",
-        "transformers>=4.49.0,<5",
-        "accelerate>=1.3.0,<2",
-        "safetensors>=0.4.5,<1",
-        "sentencepiece==0.2.3",
-        "protobuf>=7.36.1,<8",
-        "timm>=1.0.9,<2",
-        "einops>=0.8.0,<1",
-        "kornia>=0.7.3,<1",
-        "opencv-python-headless>=4.10.0,<5",
-        "Pillow>=10.4.0,<14",
-        "numpy>=2.0.0,<3",
-        "scipy>=1.14.0,<2",
+        "diffusers==0.42.1", "transformers>=5.0.0,<6", "accelerate>=1.3.0,<2",
+        "safetensors>=0.4.5,<1", "sentencepiece==0.2.3", "protobuf>=7.36.1,<8",
+        "timm>=1.0.9,<2", "einops>=0.8.0,<1", "kornia>=0.7.3,<1",
+        "opencv-python-headless>=4.10.0,<5", "Pillow>=10.4.0,<14", "numpy>=2.0.0,<3", "scipy>=1.14.0,<2",
     )
     .add_local_python_source("scripts")
 )
 
 
-def build_house_prompt(subject: str) -> str:
+def build_house_prompt(subject: str, style: str = DEFAULT_STYLE) -> str:
     """Wrap any episode prop subject in our locked matte New Yorker gouache house style."""
+    if style not in STYLE_MODIFIERS:
+        raise ValueError(f"Unknown prop style {style!r}; expected one of {sorted(STYLE_MODIFIERS)}")
     banned = check_matte_prop_subject(subject)
     if banned:
         raise ValueError(
@@ -80,11 +83,11 @@ def build_house_prompt(subject: str) -> str:
             "Use flat matte paper/ink wording only."
         )
     clean = str(subject).strip().rstrip(".")
-    return f"{HOUSE_STYLE_PREFIX}{clean}{HOUSE_STYLE_SUFFIX}"
+    return f"{HOUSE_STYLE_PREFIX}{STYLE_MODIFIERS[style]}{clean}{HOUSE_STYLE_SUFFIX}"
 
 
 def prompt_sha256(prompt: str, seed: int) -> str:
-    return hashlib.sha256(f"{prompt}|seed={seed}".encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha256(f"{GENERATOR_MODEL}|{prompt}|seed={seed}".encode("utf-8")).hexdigest()[:16]
 
 
 def _clean_alpha_and_check_coverage(rgba: Any, *, prop_key: str = "") -> Any:
@@ -184,7 +187,7 @@ def generate_props_batch_l40s(specs: list[dict[str, Any]]) -> dict[str, Any]:
     import gc
     import numpy as np
     import torch
-    from diffusers import FluxPipeline
+    from diffusers import ZImagePipeline
     from PIL import Image
     from torchvision import transforms
     from transformers import AutoModelForImageSegmentation
@@ -195,12 +198,8 @@ def generate_props_batch_l40s(specs: list[dict[str, Any]]) -> dict[str, Any]:
     except Exception as exc:
         print(f"[prop-gen] Volume reload skipped: {exc}", flush=True)
 
-    # 1. Generate all raw images in one FLUX.1-schnell (Apache-2.0) pass
-    pipe = FluxPipeline.from_pretrained(
-        "unsloth/FLUX.1-schnell",
-        torch_dtype=torch.bfloat16,
-        ignore_patterns=["flux1-schnell.safetensors", "ae.safetensors", "*.jpeg"],
-    )
+    # 1. Generate all raw images in one Z-Image-Turbo (Apache-2.0) pass
+    pipe = ZImagePipeline.from_pretrained(GENERATOR_MODEL, torch_dtype=torch.bfloat16)
     model_cache.commit()
     pipe.to("cuda")
 
@@ -211,7 +210,7 @@ def generate_props_batch_l40s(specs: list[dict[str, Any]]) -> dict[str, Any]:
             prompt=sp["prompt"],
             width=768,
             height=768,
-            num_inference_steps=4,
+            num_inference_steps=9,
             guidance_scale=0.0,
             generator=gen,
         ).images[0]
@@ -273,6 +272,7 @@ def main(
     script: str = "episodes/ep002_memory_rewrite/1_script.json",
     force: bool = False,
     override_soft_halt: bool = False,
+    style: str = "",
 ) -> None:
     script_path = Path(script).resolve()
     ep_dir = script_path.parent
@@ -282,6 +282,7 @@ def main(
         print(f"[prop-gen] No 'props' declared in {script_path.name}; skipping ($0.00).")
         return
 
+    active_style = style or str(doc.get("prop_style") or DEFAULT_STYLE)
     props_dir = ep_dir / "props"
     props_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = props_dir / "props_manifest.json"
@@ -290,8 +291,9 @@ def main(
         if manifest_path.exists()
         else {
             "schema": "editorial-dossier/props-manifest-v1",
-            "generator_model": "unsloth/FLUX.1-schnell",
+            "generator_model": GENERATOR_MODEL,
             "generator_spdx": "Apache-2.0",
+            "style_preset": active_style,
             "matting_model": "ZhengPeng7/BiRefNet",
             "matting_spdx": "MIT",
             "items": {},
@@ -302,7 +304,7 @@ def main(
     for sp in prop_specs:
         key = sp["key"]
         seed = int(sp.get("seed", 42))
-        prompt = build_house_prompt(sp["subject"])
+        prompt = build_house_prompt(sp["subject"], style=active_style)
         p_hash = prompt_sha256(prompt, seed)
         cached = manifest["items"].get(key, {})
         if (
@@ -334,5 +336,8 @@ def main(
             "sha256_xray": item["sha256_xray"],
             "spdx": ["Apache-2.0", "MIT"],
         }
+    manifest["generator_model"] = GENERATOR_MODEL
+    manifest["generator_spdx"] = "Apache-2.0"
+    manifest["style_preset"] = active_style
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"generated": [s["key"] for s in to_run], "elapsed_s": res["elapsed_s"], "billed_cost_usd": res["billed_cost_usd"], "usage": usage}, indent=2))

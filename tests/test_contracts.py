@@ -311,9 +311,9 @@ def test_broadcast_voice_strip_and_act2_pulse() -> None:
 
 def test_v5_hybrid_prop_house_prompt_and_spdx() -> None:
     prop_src = (ROOT / "scripts/prop_gen.py").read_text(encoding="utf-8")
-    assert "unsloth/FLUX.1-schnell" in prop_src and "ZhengPeng7/BiRefNet" in prop_src
+    assert "Tongyi-MAI/Z-Image-Turbo" in prop_src and "ZhengPeng7/BiRefNet" in prop_src
     assert "Apache-2.0" in prop_src and '"MIT"' in prop_src
-    for banned in ("FLUX.1-dev", "RMBG", "CC-BY-NC", "snap=True"):
+    for banned in ("FLUX.1-schnell", "FluxPipeline", "FLUX.1-dev", "RMBG", "CC-BY-NC", "snap=True"):
         assert banned not in prop_src, f"Banned token in prop_gen.py: {banned}"
     from scripts.prop_gen import build_house_prompt, prompt_sha256
 

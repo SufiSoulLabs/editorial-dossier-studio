@@ -318,7 +318,9 @@ def test_v5_hybrid_prop_house_prompt_and_spdx() -> None:
     from scripts.prop_gen import build_house_prompt, prompt_sha256
 
     p = build_house_prompt("vintage brass balance scale.")
-    assert p.startswith("Minimalist 2D flat matte gouache") and "vintage brass balance scale," in p
+    assert p.startswith("Editorial pen-and-ink crosshatched illustration") and "vintage brass balance scale." in p
+    assert "Minimalist 2D flat" not in p
+    assert build_house_prompt("vintage brass balance scale.", style="flat").startswith("Minimalist 2D flat matte gouache")
     assert len(prompt_sha256(p, 42)) == 16 and prompt_sha256(p, 42) != prompt_sha256(p, 43)
     ep2 = json.loads((ROOT / "episodes/ep002_memory_rewrite/1_script.json").read_text(encoding="utf-8"))
     assert {item["key"] for item in ep2.get("props", [])} == {"tape_reel", "brain_hippocampus"}

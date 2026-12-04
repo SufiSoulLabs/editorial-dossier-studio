@@ -224,7 +224,7 @@ def test_batch3_matte_prop_lock_and_6ep_anti_repeat() -> None:
             build_house_prompt(bad_prompt)
 
     ok_prompt = build_house_prompt("flat matte cream paper boarding pass stub with charcoal ink perforations")
-    assert "Minimalist 2D flat matte gouache" in ok_prompt
+    assert "Editorial pen-and-ink crosshatched illustration" in ok_prompt
 
     # Real references/history.jsonl must reject recycled hourglass, coin_stack & cash_bundle on ep006
     ep6_recycled = {

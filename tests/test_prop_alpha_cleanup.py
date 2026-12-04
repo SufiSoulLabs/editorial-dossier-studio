@@ -155,7 +155,9 @@ def test_prop_gpu_image_pinned_deps_and_birefnet_sha_contract() -> None:
     assert not unbounded, f"Unbounded specs in prop_gpu_image: {unbounded}"
     assert biref_rev == "e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4" and re.fullmatch(r"[0-9a-f]{40}", biref_rev)
     assert "The New Yorker" in HOUSE_STYLE_PREFIX and "Monocle magazine" in HOUSE_STYLE_PREFIX
-    assert "zero lettering" in HOUSE_STYLE_SUFFIX and "unprinted paper" not in HOUSE_STYLE_SUFFIX
+    assert "Blank matte paper surfaces" in HOUSE_STYLE_SUFFIX and "#E6E6E6" in HOUSE_STYLE_SUFFIX
+    assert "unprinted paper" not in HOUSE_STYLE_SUFFIX and "zero lettering" not in HOUSE_STYLE_SUFFIX
+    assert "flat" not in HOUSE_STYLE_SUFFIX.lower()
 
 
 def test_z_image_turbo_style_toggle_and_cache_contract() -> None:
@@ -173,10 +175,13 @@ def test_z_image_turbo_style_toggle_and_cache_contract() -> None:
     p_hatch = build_house_prompt(subj, style="pen_hatch")
     p_flat = build_house_prompt(subj, style="flat")
     assert p_def == p_hatch and p_hatch != p_flat
-    assert "smooth surfaces" not in p_hatch and "smooth surfaces" in p_flat
-    assert "crosshatched shading" in p_hatch and "light hand-sketched" not in p_hatch
-    assert "zero lettering" in p_hatch and "The New Yorker" in p_hatch and "Monocle magazine" in p_hatch
-    assert p_hatch.startswith("Minimalist 2D flat matte gouache")
+    assert p_hatch.startswith("Editorial pen-and-ink crosshatched illustration")
+    assert p_flat.startswith("Minimalist 2D flat matte gouache")
+    assert "Minimalist 2D flat" not in p_hatch
+    assert "smooth solid-fill" in p_flat and "smooth" not in p_hatch
+    assert "parallel diagonal ink hatching" in p_hatch
+    assert "The New Yorker" in p_hatch and "Monocle magazine" in p_hatch
+    assert "Blank matte paper surfaces" in p_hatch and "#E6E6E6" in p_hatch
     assert prompt_sha256(p_hatch, 42) != prompt_sha256(p_flat, 42)
     with pytest.raises(ValueError, match="Unknown prop style"):
         build_house_prompt(subj, style="bogus")

@@ -29,21 +29,23 @@ DEFAULT_STYLE = "pen_hatch"
 
 STYLE_MODIFIERS: dict[str, str] = {
     "pen_hatch": (
-        "matte warm ochre-gold, cream ivory, terracotta, and dark slate gouache fills "
-        "with bold hand-drawn dark charcoal ink crosshatched shading inside the fills, "
+        "Editorial pen-and-ink crosshatched illustration with warm matte gouache washes in the style of "
+        "The New Yorker and Monocle magazine. Fine hand-drawn dark charcoal ink outlines and neat parallel "
+        "diagonal ink hatching lines shade the edges and recessed folds, colored in warm ochre-gold, cream "
+        "ivory, terracotta, and dark slate matte gouache, depicting "
     ),
     "flat": (
-        "smooth solid-fill flat matte warm ochre-gold, cream ivory, terracotta, and dark slate "
-        "gouache color blocks with smooth surfaces, zero crosshatching, and zero texture lines, "
+        "Minimalist 2D flat matte gouache editorial illustration in the style of The New Yorker and "
+        "Monocle magazine. Crisp hand-drawn dark charcoal ink outlines surround smooth solid-fill warm "
+        "ochre-gold, cream ivory, terracotta, and dark slate gouache color blocks with unshaded flat paper "
+        "surfaces, depicting "
     ),
 }
-HOUSE_STYLE_PREFIX = (
-    "Minimalist 2D flat matte gouache editorial illustration in the style of The New Yorker "
-    "and Monocle magazine, crisp bold hand-drawn dark charcoal ink outlines, "
-)
+HOUSE_STYLE_PREFIX = STYLE_MODIFIERS[DEFAULT_STYLE]
 HOUSE_STYLE_SUFFIX = (
-    ", completely blank surfaces with zero lettering, flat front-three-quarter view, "
-    "centered with generous margin on a completely flat uniform solid light grey background"
+    ". Blank matte paper surfaces marked only with simple geometric bands and emblems, front-three-quarter "
+    "editorial view. Isolated cleanly as a single centered object with generous margin on a uniform solid "
+    "pale light-grey #E6E6E6 background."
 )
 
 app = modal.App(APP_NAME)
@@ -83,7 +85,7 @@ def build_house_prompt(subject: str, style: str = DEFAULT_STYLE) -> str:
             "Use flat matte paper/ink wording only."
         )
     clean = str(subject).strip().rstrip(".")
-    return f"{HOUSE_STYLE_PREFIX}{STYLE_MODIFIERS[style]}{clean}{HOUSE_STYLE_SUFFIX}"
+    return f"{STYLE_MODIFIERS[style]}{clean}{HOUSE_STYLE_SUFFIX}"
 
 
 def prompt_sha256(prompt: str, seed: int) -> str:

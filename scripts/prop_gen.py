@@ -29,12 +29,12 @@ DEFAULT_STYLE = "pen_hatch"
 
 STYLE_MODIFIERS: dict[str, str] = {
     "pen_hatch": (
-        "flat matte warm ochre-gold, cream ivory, terracotta, and dark slate gouache fills "
-        "with light hand-sketched diagonal ink hatching lines inside, "
+        "matte warm ochre-gold, cream ivory, terracotta, and dark slate gouache fills "
+        "with bold hand-drawn dark charcoal ink crosshatched shading inside the fills, "
     ),
     "flat": (
         "smooth solid-fill flat matte warm ochre-gold, cream ivory, terracotta, and dark slate "
-        "gouache color blocks with zero crosshatching and zero texture lines, "
+        "gouache color blocks with smooth surfaces, zero crosshatching, and zero texture lines, "
     ),
 }
 HOUSE_STYLE_PREFIX = (
@@ -42,7 +42,7 @@ HOUSE_STYLE_PREFIX = (
     "and Monocle magazine, crisp bold hand-drawn dark charcoal ink outlines, "
 )
 HOUSE_STYLE_SUFFIX = (
-    ", completely blank smooth surfaces with zero lettering, flat front-three-quarter view, "
+    ", completely blank surfaces with zero lettering, flat front-three-quarter view, "
     "centered with generous margin on a completely flat uniform solid light grey background"
 )
 

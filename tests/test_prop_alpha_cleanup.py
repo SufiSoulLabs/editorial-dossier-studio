@@ -173,6 +173,10 @@ def test_z_image_turbo_style_toggle_and_cache_contract() -> None:
     p_hatch = build_house_prompt(subj, style="pen_hatch")
     p_flat = build_house_prompt(subj, style="flat")
     assert p_def == p_hatch and p_hatch != p_flat
+    assert "smooth surfaces" not in p_hatch and "smooth surfaces" in p_flat
+    assert "crosshatched shading" in p_hatch and "light hand-sketched" not in p_hatch
+    assert "zero lettering" in p_hatch and "The New Yorker" in p_hatch and "Monocle magazine" in p_hatch
+    assert p_hatch.startswith("Minimalist 2D flat matte gouache")
     assert prompt_sha256(p_hatch, 42) != prompt_sha256(p_flat, 42)
     with pytest.raises(ValueError, match="Unknown prop style"):
         build_house_prompt(subj, style="bogus")

@@ -14,7 +14,7 @@ description: Standalone, $0/mo, commercial-clean faceless Tactile Swiss-Editoria
   2. **6 Safe-Zone Layouts (`config/thresholds.json["safe_zone_ig"]`):** `cold_open | solo_center | split_lr | stack_tb | asymmetric_2_1 | timeline_rail` plus `slot: "full"`.
   3. **7 Composable Motion Verbs:** `drop_settle | ink_wipe | stamp_slam | xray_laser_scan | draw_trace | dim_spotlight | ink_annotate`.
   4. **Audio Soul (`scripts/foley_timeline.py`, `scripts/score_engine.py`, `scripts/voice_dsp.py`):** `Qwen3-TTS 1.7B` speaker **Ryan** (`Modal T4`) + `wav2vec2` + 1ms onset snap, 4 distinct `audio_mood.arc` scores + Act-3 coda contrabass drop-out, auto stereo multi-hit Foley + `0.44` climax `sub_boom`/stamp.
-  5. **Hybrid Matte Props (`scripts/prop_gen.py`):** `4–6` batched flat-matte gouache cutouts (`768px` native `max_side`) in 1 warm Modal `L40S` call (`unsloth/FLUX.1-schnell` + `ZhengPeng7/BiRefNet`), gloss/3D trigger words blocked, 6-episode `prop_archetypes`/`scale_icons` no-repeat in `references/history.jsonl`.
+  5. **Hybrid Matte Props (`scripts/prop_gen.py`):** `4–6` batched flat-matte gouache cutouts (`768px` native `max_side`) in 1 warm Modal `L40S` call (`Tongyi-MAI/Z-Image-Turbo` + `ZhengPeng7/BiRefNet`), gloss/3D trigger words blocked, 6-episode `prop_archetypes`/`scale_icons` no-repeat in `references/history.jsonl`.
   6. **OLED Noir Encode (`scripts/render_worker.py`):** BT.709 H.264 with `aq-mode=3:aq-strength=0.9`.
 
 ## Anti-Ripple Stage Pipeline (`episodes/<id>/`)

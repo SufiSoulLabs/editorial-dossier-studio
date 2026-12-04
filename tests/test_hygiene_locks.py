@@ -102,9 +102,10 @@ def test_v5_license_manifest_and_gitignore_hygiene() -> None:
     manifest = json.loads((ROOT / "references/license_manifest.json").read_text(encoding="utf-8"))
     allowed = set(manifest["allowed_spdx"])
     models = {m["id"]: m["spdx"] for m in manifest["models"]}
-    for req_id in ("unsloth/FLUX.1-schnell", "ZhengPeng7/BiRefNet"):
-        assert req_id in models, f"Missing v5.0 model in license_manifest.json: {req_id}"
+    for req_id in ("Tongyi-MAI/Z-Image-Turbo", "ZhengPeng7/BiRefNet"):
+        assert req_id in models, f"Missing v5.4 model in license_manifest.json: {req_id}"
         assert models[req_id] in allowed, f"Disallowed SPDX for {req_id}: {models[req_id]}"
+    assert "unsloth/FLUX.1-schnell" not in models, "Legacy FLUX.1-schnell must be removed (One In, One Out)"
 
     gi_lines = {line.strip() for line in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()}
     for required in (".env", ".env.*", "episodes/*/props/", "episodes/*/4_video.mp4", "episodes/*/2_audio.wav"):

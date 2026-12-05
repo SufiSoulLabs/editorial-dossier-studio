@@ -36,8 +36,10 @@
     return { x: (spec.x || 0) + driftX + shakeX, y: (spec.y || 0) + driftY + shakeY, zoom: spec.zoom || 1.0, rot: (spec.rot || 0) + driftRot, shakeX, shakeY, rgbSplit };
   }
 
-  function applyCam(ctx, cam, depth = 1.0) {
-    const cx = 540, cy = 960, z = 1 + (cam.zoom - 1) * depth;
+  function applyCam(ctx, cam, depth = 1.0, pivot = null) {
+    const cx = pivot && Number.isFinite(pivot.cx) ? pivot.cx : 540;
+    const cy = pivot && Number.isFinite(pivot.cy) ? pivot.cy : 960;
+    const z = 1 + (cam.zoom - 1) * depth;
     ctx.translate(cx, cy); ctx.rotate(cam.rot * depth); ctx.scale(z, z);
     ctx.translate(-cx + cam.x * depth, -cy + cam.y * depth);
   }

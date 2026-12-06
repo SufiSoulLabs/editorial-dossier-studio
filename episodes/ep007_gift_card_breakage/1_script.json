@@ -3,7 +3,7 @@
   "episode_id": "ep007_gift_card_breakage",
   "pacing_version": "v5.4",
   "title": "The $27B Drawer: Why Retailers Love Unspent Gift Cards",
-  "target_duration_s": 44.5,
+  "target_duration_s": 44.0,
   "art_seed": 7019,
   "computed_formulas": {
     "card_val": { "expr": "100", "expected": "100" },
@@ -190,10 +190,10 @@
         },
         {
           "beat_id": "B04",
-          "text": "Americans hold twenty-seven billion dollars in forgotten plastic.",
-          "acting": "Measured documentary weight on 'twenty-seven billion dollars.'",
-          "emphasis_words": ["twenty-seven", "billion", "forgotten"],
-          "hold_ms": 280,
+          "text": "Twenty-seven billion dollars sits in drawers.",
+          "acting": "Crisp documentary clarity on 'twenty-seven billion dollars.'",
+          "emphasis_words": ["twenty-seven", "billion", "drawers"],
+          "hold_ms": 220,
           "foley": "box_thud",
           "action": { "op": "reveal_us_stat", "target": "s1_stat_us" },
           "verbs": [{ "actor": "s1_drawer", "verb": "xray_laser_scan", "dur_f": 24 }]

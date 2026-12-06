@@ -117,7 +117,10 @@ def apply_broadcast_voice_strip(vo_stereo: np.ndarray, sr: int = 48000) -> np.nd
     target = float(np.percentile(rms[speech_mask], 65)) if np.any(speech_mask) else 0.08
     desired_gain = np.where(speech_mask, np.clip((target / (rms + 1e-6)) ** 0.14, 0.92, 1.16), 1.0)
     smooth_w = max(64, int(sr * 0.06))
-    gain_env = np.convolve(desired_gain, np.ones(smooth_w) / smooth_w, mode="same").astype(np.float32)
+    pad = smooth_w // 2
+    gain_env = np.convolve(
+        np.pad(desired_gain, (pad, smooth_w - 1 - pad), mode="edge"), np.ones(smooth_w) / smooth_w, mode="valid"
+    ).astype(np.float32)
     return (out * gain_env[:, None]).astype(np.float32)
 
 

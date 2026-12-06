@@ -200,9 +200,13 @@ def generate_props_batch_l40s(specs: list[dict[str, Any]]) -> dict[str, Any]:
     except Exception as exc:
         print(f"[prop-gen] Volume reload skipped: {exc}", flush=True)
 
+    _cc = lambda: sum(1 for _ in Path(CACHE_MOUNT).rglob("*")) if Path(CACHE_MOUNT).exists() else 0
+    cache_n = [_cc()]
+    _commit_if_changed = lambda: (model_cache.commit(), cache_n.__setitem__(0, cur)) if (cur := _cc()) != cache_n[0] else None
+
     # 1. Generate all raw images in one Z-Image-Turbo (Apache-2.0) pass
     pipe = ZImagePipeline.from_pretrained(GENERATOR_MODEL, torch_dtype=torch.bfloat16)
-    model_cache.commit()
+    _commit_if_changed()
     pipe.to("cuda")
 
     raw_map: dict[str, Any] = {}
@@ -260,12 +264,8 @@ def generate_props_batch_l40s(specs: list[dict[str, Any]]) -> dict[str, Any]:
             "sha256_xray": hashlib.sha256(xb).hexdigest()[:16],
         }
     torch.cuda.synchronize()
-    model_cache.commit()
-    elapsed_s = round(time.perf_counter() - t_start, 3)
-    return {
-        "props": results,
-        "elapsed_s": elapsed_s,
-    }
+    _commit_if_changed()
+    return {"props": results, "elapsed_s": round(time.perf_counter() - t_start, 3)}
 
 
 @app.local_entrypoint()

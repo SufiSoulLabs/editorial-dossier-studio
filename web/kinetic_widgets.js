@@ -87,15 +87,18 @@
     }
     if (!flat.length) return null;
 
-    let current = 0, p = 0, isZero = false;
+    let current = 0, p = 0, isZero = false, total = 0, lastScale = Infinity, lastScaleP = 0;
+    let paired = false, hasScale = false, hasDecimal = false, decText = "", decScale = "", isYear = false;
     const t0 = flat[0].tok;
     if (t0 === "a" && flat[1] && (flat[1].tok === "hundred" || flat[1].tok in SCALES)) { current = 1; p = 1; }
     else if (t0 in SMALL) { current = SMALL[t0]; p = 1; isZero = t0 === "zero"; }
-    else return null;
-
-    let total = 0, lastScale = Infinity, lastScaleP = 0;
-    let paired = false, hasScale = false, hasDecimal = false, decText = "", decScale = "", isYear = false;
-    while (p < flat.length) {
+    else if (t0 === "point") {
+      const fd = _parseFrac(flat, 1);
+      if (!fd) return null;
+      hasDecimal = true; decText = `0.${fd.frac}`; p = fd.next;
+      if (p < flat.length && flat[p].tok in SCALES) { decScale = SCALE_SYM[flat[p].tok]; hasScale = true; p += 1; }
+    } else return null;
+    while (!hasDecimal && p < flat.length) {
       const t = flat[p].tok;
       if (t === "point" && !paired) {
         const fd = _parseFrac(flat, p + 1);
@@ -168,7 +171,7 @@
       const m = _parseSpokenSpan(toks, i);
       if (m) {
         const first = rawWords[i], last = rawWords[m.endW];
-        out.push({ display: m.display, start_ms: first.start_ms, ...(first.onset_ms !== undefined ? { onset_ms: first.onset_ms } : {}), end_ms: last.end_ms || first.end_ms });
+        out.push({ display: m.display, start_ms: first.start_ms, ...(first.onset_ms !== undefined ? { onset_ms: first.onset_ms } : {}), end_ms: last.end_ms || first.end_ms, ...(last.pause_after ? { pause_after: true } : {}) });
         i = m.endW;
       } else out.push(rawWords[i]);
     }
@@ -247,7 +250,7 @@
       const rem = words.length - i;
       let cut = Math.min(maxWords, rem);
       for (let k = 1; k < cut; k++) {
-        if (/[.!?,;:]$/.test(String(words[i + k].display || ""))) { cut = k + 1; break; }
+        if (words[i + k].pause_after || /[.!?,;:]$/.test(String(words[i + k].display || ""))) { cut = k + 1; break; }
       }
       if (cut === maxWords && rem === maxWords + 1) cut = 3; // balance 5 -> 3 + 2 (no 1-word orphan)
       else if (cut >= 3 && i + cut < words.length) {
@@ -263,7 +266,9 @@
   function renderCenteredCaptions(bt, frameIdx, fps, isSlate) {
     const raw = bt.words || [];
     if (!raw.length) return "";
-    const words = formatDisplayWords(raw);
+    const textToks = String(bt.text || "").replace(/\.\.\./g, " ").replace(/[\u2014\u2013]/g, " ").split(/\s+/).filter((t) => t.replace(/^[.,?!'"]+|[.,?!'"]+$/g, ""));
+    const tagged = textToks.length === raw.length ? raw.map((w, i) => (/[.!?,;:]["'’”]*$/.test(textToks[i]) ? { ...w, pause_after: true } : w)) : raw;
+    const words = formatDisplayWords(tagged);
     const ms = (frameIdx / Math.max(1, fps || 30)) * 1000.0;
     const wStart = (w) => w?.onset_ms ?? w?.start_ms ?? 0;
     let cur = 0;

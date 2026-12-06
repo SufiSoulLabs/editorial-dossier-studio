@@ -13,6 +13,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.budget import run_billed_modal
+from scripts.ffmpeg_metrics import sha256_file
 from scripts.validate import validate_script
 
 
@@ -55,6 +56,9 @@ def run_render(
     script = json.loads(script_path.read_text(encoding="utf-8"))
     validate_script(script)
     direction = json.loads(dir_path.read_text(encoding="utf-8"))
+    recorded_sha = (direction.get("input_hashes") or {}).get("script_sha256")
+    if recorded_sha and recorded_sha != sha256_file(script_path):
+        raise ValueError(f"Stale {dir_path.name}: script_sha256 mismatch with {script_path.name}; re-run direct.py first.")
     ep_id = script["episode_id"]
 
     props_b64 = _load_declared_props_b64(script, ep_dir)

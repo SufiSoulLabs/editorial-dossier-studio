@@ -253,11 +253,11 @@
 
       let tx = rect.cx, ty = rect.cy, tw = rect.w * 0.42, th = 42;
       if (actor.type === "receipt_card" && (typeof spec.target_row === "number" || spec.target_row === "footer")) {
-        const { cardW, cx0, cardH, cy0 } = window.GrammarActors.receiptCardLayout(actor, rect);
+        const { cardW, cx0, rowStep, cardH, cy0 } = window.GrammarActors.receiptCardLayout(actor, rect);
         if (spec.target_row === "footer") {
           ty = cy0 + cardH - 38; tx = cx0 + cardW * 0.835; tw = cardW * 0.28; th = 44;
         } else {
-          ty = cy0 + 120 + spec.target_row * 58;
+          ty = cy0 + 120 + spec.target_row * rowStep;
           tx = spec.side === "left" ? cx0 + cardW * 0.28 : spec.side === "full" ? rect.cx : cx0 + cardW * 0.84;
           tw = spec.side === "full" ? cardW * 0.86 : cardW * 0.26; th = 38;
         }

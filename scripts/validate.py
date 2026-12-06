@@ -22,7 +22,7 @@ BANNED_CTA_PATTERNS = [
     r"\bcomment\s+below\b", r"\bdrop\s+a\s+comment\b", r"\bhit\s+the\s+like\b", r"\bshare\s+this\s+reel\b",
     r"\bthanks\s+for\s+watching\b",
 ]
-_NUM_PUNCH_RE = re.compile(r"\$[0-9][0-9,\.]*[kKmMbB]?|[0-9]+(?:\.[0-9]+)?%")
+_NUM_PUNCH_RE = re.compile(r"\$[0-9][0-9,\.]*[kKmMbBtT]?|[0-9]+(?:\.[0-9]+)?%")
 _NUM_TOK_RE = re.compile(r"^\d+(?:\.\d+)?$")
 _STOP_WORDS = {
     "that", "this", "with", "from", "into", "your", "have", "been", "they", "them",

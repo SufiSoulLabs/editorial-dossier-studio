@@ -44,4 +44,5 @@ jobs:
 
       - name: Validate all episode scripts
         run: |
-          for s in episodes/*/1_script.json; do python3 -m scripts.validate "$s"; done
+          shopt -s nullglob
+          for s in episodes/*/1_script.json episodes/*/hook_variants/*/1_script.json; do python3 -m scripts.validate "$s"; done

@@ -20,7 +20,7 @@ import statistics
 import sys
 from typing import Any
 
-from scripts.scene_grammar import DEFAULT_HISTORY_PATH, interpolate_computed_values, load_history
+from scripts.scene_grammar import DEFAULT_HISTORY_PATH, interpolate_computed_values, prior_history_rows
 
 getcontext().prec = 28
 
@@ -51,6 +51,10 @@ _BIN_OPS: dict[type[ast.AST], Any] = {
 _UNARY_OPS: dict[type[ast.AST], Any] = {ast.UAdd: operator.pos, ast.USub: operator.neg}
 
 
+def _split_sentences(text: str) -> list[str]:
+    return [s.strip() for s in re.split(r"(?<![A-Z]\.)(?<!\b[A-Z])[.!?]+(?=\s|$)", text) if s.strip()]
+
+
 def _count_syllables(word: str) -> int:
     w = re.sub(r"[^a-z]", "", word.lower())
     if len(w) <= 3:
@@ -62,7 +66,7 @@ def _count_syllables(word: str) -> int:
 
 def compute_fk_grade(text: str) -> float:
     """Compute Flesch-Kincaid Grade Level for spoken clarity (sweet spot: 5.5 - 9.0)."""
-    sents = [s.strip() for s in re.split(r"[.!?]+", text) if s.strip()]
+    sents = _split_sentences(text)
     words = re.findall(r"[A-Za-z]+", text)
     if not sents or len(words) < 6:
         return 6.5
@@ -181,7 +185,7 @@ def lint_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HISTORY_
     fk_grade = compute_fk_grade(all_nar) if all_nar else 6.5
     if len(words_all) >= 20 and fk_grade > 10.5:
         deduct("voice_clarity", 5, f"spoken Flesch-Kincaid grade is {fk_grade} (simplify to Grade 5.5-9.0)")
-    sents = [s.strip() for s in re.split(r"[.!?]+", all_nar) if s.strip()]
+    sents = _split_sentences(all_nar)
     sent_lens = [len(s.split()) for s in sents]
     if sent_lens:
         avg_sw = sum(sent_lens) / len(sent_lens)
@@ -200,13 +204,12 @@ def lint_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HISTORY_
     worlds = {str(st.get("world", "")) for st in stages}
     if len(stages) >= 3 and "slate" not in worlds:
         deduct("craft", 6, "no Prussian-Slate Noir twist stage (maintain 80/20 paper-to-slate contrast)")
-    hist = load_history(history_path)[-5:]
     ep_id = str(script.get("episode_id", ""))
-    prior = [h for h in hist if h.get("episode_id") != ep_id and h.get("opening_world")]
+    prior = [h for h in prior_history_rows(ep_id, history_path) if h.get("opening_world")]
     if len(prior) >= 3 and stages:
         w0 = str(stages[0].get("world", ""))
         arc0 = str((script.get("audio_mood") or {}).get("arc", ""))
-        if all(h.get("opening_world") == w0 and (not h.get("score_arc") or h.get("score_arc") == arc0) for h in prior[-3:]):
+        if all(h.get("opening_world") == w0 and (not arc0 or h.get("score_arc") == arc0) for h in prior[-3:]):
             deduct("craft", 4, "last 3 episodes share identical opening world + score arc (rotate to beat anti-template filters)")
 
     # 4. Shareability (specificity + DM-send reflex + platform metadata hygiene)

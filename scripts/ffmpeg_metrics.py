@@ -81,25 +81,37 @@ def audit_cut_and_tail_frames(
         tail_ocr_ok = bool(tail_ocr and len(tail_ocr) > 0)
     final_non_blank = bool(tail_std >= min_std and tail_ocr_ok)
 
-    fps = float(direction.get("fps") or 30.0)
     total_f = int(direction.get("total_frames") or 1)
     stages = direction.get("stages") or []
     failed_cuts: list[dict[str, Any]] = []
     min_cut_std = 999.0
     checked = 0
 
-    for st in stages[1:]:
-        cut_f = int(st.get("start_frame") or 0)
-        sid = str(st.get("stage_id", "?"))
-        for off in (-6, -3, 0, 3, 6):
-            f_idx = max(0, min(total_f - 1, cut_f + off))
-            t_s = f_idx / fps
-            fp = tmp_dir / f"cut_{sid}_{f_idx}.png"
-            subprocess.run(
-                ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-ss", f"{t_s:.4f}", "-i", str(vid_path), "-frames:v", "1", str(fp)],
-                check=True,
-            )
-            st_std = _lane2_stage_std(fp)
+    cut_reqs = [
+        (str(st.get("stage_id", "?")), off, max(0, min(total_f - 1, int(st.get("start_frame") or 0) + off)))
+        for st in stages[1:]
+        for off in (-6, -3, 0, 3, 6)
+    ]
+    if cut_reqs:
+        import numpy as np
+
+        uniq = sorted({f for _, _, f in cut_reqs})
+        sel = "+".join(f"eq(n\\,{f})" for f in uniq)
+        proc = subprocess.run(
+            [
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(vid_path),
+                "-vf", f"select='{sel}',crop=824:828:64:378", "-vsync", "0",
+                "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1",
+            ],
+            capture_output=True,
+            check=True,
+        )
+        f_bytes = 824 * 828 * 3
+        n_got = len(proc.stdout) // f_bytes
+        raw = np.frombuffer(proc.stdout[: n_got * f_bytes], dtype=np.uint8).reshape(n_got, 828, 824, 3).astype(np.float32)
+        std_by_f = {f: round(float(np.std(raw[i])), 2) for i, f in enumerate(uniq[:n_got])}
+        for sid, off, f_idx in cut_reqs:
+            st_std = std_by_f.get(f_idx, 0.0)
             checked += 1
             min_cut_std = min(min_cut_std, st_std)
             if st_std < min_std:

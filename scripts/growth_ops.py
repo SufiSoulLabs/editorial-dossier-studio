@@ -147,8 +147,8 @@ def _sync_calendar_on_log(workspace: Path, row: dict[str, Any]) -> int:
     for ep in sprint:
         cid = str(ep.get("episode_id") or "")
         if cid == row["episode"] or (cid and row["episode"].startswith(f"{cid}_")):
-            ep.update({"episode_id": row["episode"], "status": "published",
-                       "metrics": {k: row[k] for k in ("views", "hold3s", "avg_watch", "sends_pct", "follows", "tier")}})
+            m = ep["metrics"] if isinstance(ep.get("metrics"), dict) and "views" not in ep["metrics"] else {}
+            ep.update({"episode_id": row["episode"], "status": "published", "metrics": {**m, row["platform"]: {k: row[k] for k in ("views", "hold3s", "avg_watch", "sends_pct", "follows", "tier")}}})
             if row.get("hook") and not ep.get("topic"):
                 ep["topic"] = row["hook"][:80]
             break

@@ -20,7 +20,8 @@ episodes/*/4_cover.png
 episodes/*/4_cover_4x5.png
 episodes/*/4_captions.srt
 episodes/*/4_post_pack.md
-episodes/*/hook_variants/
+episodes/*/hook_variants/*/*
+!episodes/*/hook_variants/*/1_script.json
 episodes/*/4_hud_audit.json
 episodes/*/4_carousel_*.png
 episodes/*/5_qa.json

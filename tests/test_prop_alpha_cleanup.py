@@ -203,3 +203,62 @@ def test_z_image_turbo_style_toggle_and_cache_contract() -> None:
     assert has_zimage, "scripts/prop_gen.py must import ZImagePipeline from diffusers"
     assert has_steps_9, "scripts/prop_gen.py must set num_inference_steps=9 for Z-Image-Turbo"
     assert 'manifest["generator_model"]' in src and 'manifest["style_preset"]' in src
+
+
+def test_prop_gen_main_manifest_cache_and_hook_variant_reuse(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Round 12 #8: prop_gen.main() writes props+manifest, hits $0 cache on repeat, and reuses parent props/ on hook_variants."""
+    import json
+    from pathlib import Path
+    import scripts.prop_gen as pg
+
+    ep_dir = tmp_path / "episodes" / "ep007_coffee"
+    v_dir = ep_dir / "hook_variants" / "v1"
+    v_dir.mkdir(parents=True)
+    doc = {
+        "episode_id": "ep007_coffee",
+        "prop_style": "pen_hatch",
+        "props": [{"key": "coffee_cup", "subject": "matte cream paper coffee cup", "seed": 71}],
+    }
+    base_script = ep_dir / "1_script.json"
+    var_script = v_dir / "1_script.json"
+    base_script.write_text(json.dumps(doc), encoding="utf-8")
+    var_script.write_text(json.dumps({**doc, "episode_id": "ep007_coffee_hook_v1"}), encoding="utf-8")
+
+    remote_calls: list[list[dict]] = []
+
+    def _fake_remote(specs: list[dict]) -> dict:
+        remote_calls.append(specs)
+        return {
+            "elapsed_s": 4.2,
+            "props": {
+                sp["key"]: {
+                    "hero_png": b"\x89PNGhero",
+                    "xray_png": b"\x89PNGxray",
+                    "bbox": {"width": 768, "height": 512},
+                    "sha256_hero": "aaaa1111bbbb2222",
+                    "sha256_xray": "cccc3333dddd4444",
+                }
+                for sp in specs
+            },
+        }
+
+    monkeypatch.setattr(pg.generate_props_batch_l40s, "remote", _fake_remote)
+    monkeypatch.setattr(pg, "run_billed_modal", lambda _st, _tier, _est, _ep, fn, **_kw: (fn(), {"cost_usd": 0.01}))
+
+    # 1. Cache miss generates PNGs + props_manifest.json once
+    pg.main.info.raw_f(script=str(base_script))
+    assert len(remote_calls) == 1 and remote_calls[0][0]["key"] == "coffee_cup"
+    assert (ep_dir / "props/coffee_cup.png").read_bytes() == b"\x89PNGhero"
+    assert (ep_dir / "props/coffee_cup_xray.png").read_bytes() == b"\x89PNGxray"
+    man = json.loads((ep_dir / "props/props_manifest.json").read_text(encoding="utf-8"))
+    assert man["generator_model"] == pg.GENERATOR_MODEL and "coffee_cup" in man["items"]
+
+    # 2. Repeat run on base script is a $0 cache HIT (zero remote calls)
+    pg.main.info.raw_f(script=str(base_script))
+    assert len(remote_calls) == 1
+
+    # 3. hook_variants child script resolves parent props/ and hits $0 cache without creating nested props/
+    pg.main.info.raw_f(script=str(var_script))
+    assert len(remote_calls) == 1
+    assert not (v_dir / "props").exists()
+

@@ -159,25 +159,27 @@ def load_history(history_path: Path = DEFAULT_HISTORY_PATH) -> list[dict[str, An
     return rows
 
 
+def prior_history_rows(episode_id: str, history_path: Path = DEFAULT_HISTORY_PATH) -> list[dict[str, Any]]:
+    """Return history.jsonl rows strictly prior to episode_id (ignoring _hook_ variant suffix)."""
+    rows, ep_s = load_history(history_path), str(episode_id)
+    base_id = ep_s.split("_hook_", 1)[0]
+    ep_idx = next((i for i, r in enumerate(rows) if r.get("episode_id") in (ep_s, base_id)), None)
+    if ep_idx is not None:
+        return rows[:ep_idx]
+    if ep_m := re.match(r"^ep(\d+)", ep_s, flags=re.IGNORECASE):
+        cur_n = int(ep_m.group(1))
+        return [
+            r for r in rows
+            if not (rm := re.match(r"^ep(\d+)", str(r.get("episode_id", "")), flags=re.IGNORECASE)) or int(rm.group(1)) < cur_n
+        ]
+    return rows
+
+
 def check_anti_repeat(script: dict[str, Any], history_path: Path = DEFAULT_HISTORY_PATH) -> list[str]:
     """Reject opener/closer/>50% layout repeats vs last 2 eps, and prop/scale icon repeats vs last 6 eps (ep006+)."""
     errors: list[str] = []
     fp = extract_episode_fingerprint(script)
-    ep_id = fp["episode_id"]
-    ep_m = re.match(r"^ep(\d+)", str(ep_id), flags=re.IGNORECASE)
-    rows = load_history(history_path)
-    base_id = str(ep_id).split("_hook_", 1)[0]
-    ep_idx = next((i for i, r in enumerate(rows) if r.get("episode_id") in (ep_id, base_id)), None)
-    if ep_idx is not None:
-        all_prior = rows[:ep_idx]
-    elif ep_m:
-        cur_n = int(ep_m.group(1))
-        all_prior = [
-            r for r in rows
-            if not (rm := re.match(r"^ep(\d+)", str(r.get("episode_id", "")), flags=re.IGNORECASE)) or int(rm.group(1)) < cur_n
-        ]
-    else:
-        all_prior = rows
+    all_prior = prior_history_rows(str(fp["episode_id"]), history_path)
     prior = all_prior[-2:]
     cur_pairs = [tuple(x) for x in fp["stage_sequence"]]
 

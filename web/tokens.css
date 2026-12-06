@@ -64,8 +64,6 @@
   /* Bright Daylight Ivory & Sunlit Paper (Primary 75% of episode + Cover) */
   --day-bg: #F7F3EA;
   --day-paper-bg: #EFE9DC;
-  --day-card: #FFFFFF;
-  --day-surface: #F2ECE0;
   --day-ink: #161F30;          /* 14.90:1 AAA on #F7F3EA */
   --day-ink-muted: #434E63;    /*  7.56:1 AAA on #F7F3EA */
   --day-brass: #8C5E08;        /*  5.10:1 AA  on #F7F3EA */
@@ -75,38 +73,19 @@
 
   /* Luminous Prussian Slate (Stage 3 Twist — zero flat black) */
   --slate-bg: #1E2A42;
-  --slate-glow: #27344E;
   --slate-card: #FAF7F0;       /* Floating white paper slips (15.42:1 AAA) */
-  --slate-panel: #25334F;
   --slate-ink: #F8F5EE;        /* 13.16:1 AAA on #1E2A42 */
   --slate-ink-muted: #B8C4D8;
   --slate-brass: #F2C56B;      /*  8.86:1 AAA on #1E2A42 */
   --slate-loss: #FF6B57;       /*  5.11:1 AA  on #1E2A42 */
-  --slate-gain: #38DFC9;       /*  8.58:1 AAA on #1E2A42 */
-  --slate-rule: #3A4B6C;
 
   /* Atmospheric Depth & Swiss Architectural Surfaces */
   --glass-light: rgba(252, 249, 242, 0.94);
-  --glass-slate: rgba(24, 35, 56, 0.92);
   --radius-plate: 3px;
   --hairline-day: rgba(22, 31, 48, 0.22);
   --hairline-slate: rgba(242, 197, 107, 0.34);
-  --shadow-float: 0 18px 42px rgba(18, 26, 42, 0.16);
   --shadow-soft: 0 8px 20px rgba(18, 26, 42, 0.10);
   --shadow-plate: 0 12px 26px rgba(18, 26, 42, 0.11);
-
-  /* Locked 2026 3-Lane Safe Geometry (1080x1920) */
-  --canvas-w: 1080px;
-  --canvas-h: 1920px;
-  --safe-left: 64px;
-  --safe-width: 824px;
-  --lane1-top: 270px;
-  --lane1-height: 84px;
-  --lane2-top: 378px;
-  --lane2-height: 828px;
-  --lane3-top: 1230px;
-  --lane3-height: 145px;
-  --gutter: 24px;
 
   /* Typography Roles */
   --font-display: "Instrument Serif", Georgia, serif;

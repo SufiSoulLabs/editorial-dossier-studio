@@ -126,7 +126,7 @@
           if (!tail) break;
           const sameWord = flat[tail.next - 1].wIdx === startW;
           const nextScale = tail.next < flat.length && flat[tail.next].tok in SCALES;
-          if (!sameWord && !nextScale && !(allowYear && flat[tail.next - 1].isLast)) break;
+          if ((!sameWord || current > 20) && !nextScale && !(allowYear && flat[tail.next - 1].isLast)) break;
           if (allowYear && !nextScale) isYear = true;
           current = current * 100 + tail.val; paired = true; p = tail.next;
         } else break;

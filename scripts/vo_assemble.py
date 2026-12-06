@@ -63,11 +63,13 @@ def split_loop_utterance(
 
 
 def apply_pronounce(text: str, overrides: dict[str, Any] | None) -> str:
-    """Apply whole-word phonetic overrides for TTS only without mutating displayed captions."""
+    """Apply whole-token phonetic overrides for TTS only without mutating displayed captions."""
     out = str(text)
-    for k, v in (overrides or {}).items():
-        out = re.sub(rf"\b{re.escape(str(k))}\b", str(v), out)
-    return out
+    items = {str(k): str(v) for k, v in (overrides or {}).items() if str(k)}
+    if not items:
+        return out
+    pat = re.compile("|".join(rf"(?<!\w){re.escape(k)}(?!\w)" for k in sorted(items, key=len, reverse=True)))
+    return pat.sub(lambda m: items[m.group(0)], out)
 
 
 def _synth_with_repeat_guard(

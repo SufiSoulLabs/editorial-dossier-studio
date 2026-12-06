@@ -136,7 +136,7 @@
       bars.forEach((b, i) => {
         const segP = A.clamp01((trace * n - i * 0.65) / 0.9);
         const cx = x0 + colW * (i + 0.5);
-        const bh = Math.max(4, ((Number(b.value || 0) / maxVal) * (plotH - 36)) * A.easeOutExpo(segP));
+        const bh = Math.max(4, ((Math.abs(Number(b.value || 0)) / maxVal) * (plotH - 36)) * A.easeOutExpo(segP));
         if (segP > 0.02) {
           ctx.fillStyle = _barColor(b.accent, isSlate);
           Pr.roundRect(ctx, cx - barW / 2, y0 + plotH - bh, barW, bh, 3);

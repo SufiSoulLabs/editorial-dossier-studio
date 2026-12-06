@@ -159,7 +159,7 @@
       const sp = motion.stampProg ?? 1;
       ctx.save();
       ctx.translate(rect.cx, compactBreak ? py + 184 : isClimax ? py + 278 : py + plateH - (compactStamp ? 22 : 28));
-      ctx.rotate(compactStamp ? -0.02 : -0.055); ctx.scale(1.3 - 0.3 * sp, 1.3 - 0.3 * sp); ctx.globalAlpha = sp;
+      ctx.rotate(compactStamp ? -0.02 : -0.055); ctx.scale(1.3 - 0.3 * sp, 1.3 - 0.3 * sp); ctx.globalAlpha *= sp;
       ctx.strokeStyle = pal.loss; ctx.lineWidth = isClimax ? 3.2 : 2.2;
       const bw = Math.min(rect.w - 40, isClimax ? 376 : 240), bh = isClimax && !compactBreak ? 48 : (compactStamp ? 26 : 32);
       Pr.roundRect(ctx, -bw / 2, -bh / 2, bw, bh, 2); ctx.stroke();
@@ -195,8 +195,9 @@
     const bg = xray || isSlate ? pal.cardRgba : pal.card, ink = pal.ink, muted = pal.muted, loss = pal.loss;
     const rows = actor.rows || [];
     const cardW = Math.min(rect.w, 600), cx0 = rect.cx - Math.round(cardW / 2), rowStep = 58;
-    const cardH = Math.min(rect.h, Math.max(300, 126 + rows.length * rowStep + 92));
-    const cy0 = rect.y + Math.round((rect.h - cardH) / 2);
+    const topPad = actor.callback_pill || actor.mutated_banner ? 40 : 0;
+    const cardH = Math.min(rect.h - topPad, Math.max(300, 126 + rows.length * rowStep + 92));
+    const cy0 = rect.y + topPad + Math.round((rect.h - topPad - cardH) / 2);
 
     ctx.save();
     if (actor.callback_pill && CA) CA.drawMutateBanner(ctx, { tag: actor.callback_pill }, rect.cx, cy0, cardW, 1);

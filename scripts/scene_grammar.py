@@ -272,9 +272,16 @@ def validate_scene_graph(script: dict[str, Any], *, history_path: Path = DEFAULT
         if not isinstance(actors, list) or not actors:
             errors.append(f"{sid}: scene_graph.actors must be a non-empty list")
             continue
-        actor_ids = {str(a.get("id")) for a in actors if isinstance(a, dict) and a.get("id")}
+        actor_ids = {str(a.get("id")).strip() for a in actors if isinstance(a, dict) and str(a.get("id") or "").strip()}
+        seen_actor_ids: set[str] = set()
         for a in actors:
-            aid = a.get("id", "?")
+            aid = str(a.get("id") or "").strip() if isinstance(a, dict) else ""
+            if not aid:
+                errors.append(f"{sid}: actor missing non-empty 'id'")
+                continue
+            if aid in seen_actor_ids:
+                errors.append(f"{sid}: duplicate actor id '{aid}'")
+            seen_actor_ids.add(aid)
             atype = a.get("type")
             if atype not in ALLOWED_ACTORS:
                 errors.append(f"{sid}.{aid}: invalid actor type '{atype}'; allowed={sorted(ALLOWED_ACTORS)}")
@@ -283,7 +290,8 @@ def validate_scene_graph(script: dict[str, Any], *, history_path: Path = DEFAULT
             if atype == "kinetic_intercut" and a.get("watermark_prop") and a["watermark_prop"] not in prop_keys:
                 errors.append(f"{sid}.{aid}: kinetic_intercut watermark_prop '{a['watermark_prop']}' not in script.props")
             if a.get("display_style") == "cold_open" or a.get("slot") == "cold_headline":
-                hl_words = str(a.get("headline_serif") or a.get("quote") or a.get("value") or "").split()
+                raw_hl = str(a.get("headline_serif") or a.get("quote") or a.get("value") or "")
+                hl_words = str(interpolate_computed_values(raw_hl, computed)).split()
                 if len(hl_words) > 4:
                     errors.append(f"{sid}.{aid}: cold_open headline exceeds 4-word limit ({len(hl_words)} words)")
             if atype == "connector_arrow":

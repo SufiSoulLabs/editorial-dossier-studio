@@ -134,6 +134,12 @@
     const actors = sg.actors || [];
     const { actorRects, motions } = preEval || _evalStageActors(stage, frame);
 
+    const activeIntercut = actors.find((a) => a.type === "kinetic_intercut" && motions[a.id]?.alpha > 0.05);
+    if (activeIntercut) {
+      GA().renderActor(ctx, activeIntercut, actorRects[activeIntercut.id], actorRects, motions[activeIntercut.id], frame, true, stage);
+      return;
+    }
+
     // Lane-2 strictly clipped documentary camera_cue zoom clamped to all visible actors (Lane 1 + Lane 3 stay rock-steady!)
     const visibleRects = [];
     for (const a of actors) {
@@ -154,13 +160,6 @@
       ctx.translate(cue.cx, cue.cy);
       ctx.scale(cue.scale, cue.scale);
       ctx.translate(-cue.cx, -cue.cy);
-    }
-
-    const activeIntercut = actors.find((a) => a.type === "kinetic_intercut" && motions[a.id]?.alpha > 0.05);
-    if (activeIntercut) {
-      GA().renderActor(ctx, activeIntercut, actorRects[activeIntercut.id], actorRects, motions[activeIntercut.id], frame, true, stage);
-      ctx.restore();
-      return;
     }
 
     for (const a of actors) {

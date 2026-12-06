@@ -107,7 +107,7 @@ def _extract_cover_ocr_tokens(script: dict[str, Any], direction: dict[str, Any])
     hl_raw = str(cov_cfg.get("headline", "")).lower().replace(",", "")
     stat_raw = str(cov_cfg.get("hero_stat", "")).lower().replace(",", "")
     hl_tokens = [t for t in re.findall(r"[a-z0-9]{4,}", hl_raw) if t not in {"this", "that", "with", "from"}]
-    stat_tokens = re.findall(r"[a-z0-9]{2,}", stat_raw)
+    stat_tokens = re.findall(r"[0-9]+[a-z]*|[a-z]{2,}", stat_raw)
     return hl_tokens, stat_tokens
 
 
@@ -154,16 +154,17 @@ def _run_gate1_audio(
 
 
 def _run_gate2_hud(vid_p: Path, tmp: Path, safe_zones: dict[str, Any], hud_audit: dict[str, Any] | None) -> dict[str, Any]:
-    from PIL import Image
-
     box = safe_zones["safe_box"]
     if hud_audit is not None:
+        frames_checked = int(hud_audit.get("frames_checked", 0))
         max_spill_px = int(hud_audit.get("max_overflow_px", 0))
         return {
-            "pass": max_spill_px == 0, "audit_mode": "semantic_dom_fullbleed",
-            "frames_checked": hud_audit.get("frames_checked", 0), "max_hud_spill_px": max_spill_px,
+            "pass": frames_checked > 0 and max_spill_px == 0, "audit_mode": "semantic_dom_fullbleed",
+            "frames_checked": frames_checked, "max_hud_spill_px": max_spill_px,
             "violations": hud_audit.get("violations", [])[:5], "safe_box": box,
         }
+    from PIL import Image
+
     kfs = _extract_keyframes(vid_p, tmp / "kfs_master", count=12)
     max_spill_px, min_neg_ratio = 0, 1.0
     for kf in kfs:

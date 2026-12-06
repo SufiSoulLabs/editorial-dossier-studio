@@ -80,7 +80,7 @@ def build_grade_filter(direction: dict[str, Any], day_lut: Path, noir_lut: Path)
     tail = "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p"
     if not windows:
         return f"[0:v]lut3d=file='{d_p}':interp=tetrahedral,{tail}[v]"
-    expr = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in windows)
+    expr = "+".join(f"gte(t,{a:.3f})*lt(t,{b:.3f})" for a, b in windows)
     return (
         f"[0:v]split[ga][gb];[ga]lut3d=file='{d_p}':interp=tetrahedral[gd];"
         f"[gb]lut3d=file='{n_p}':interp=tetrahedral[gn];"
@@ -255,7 +255,7 @@ async def render_all_assets_async(
                                     png_bytes = slots.pop(next_to_write)
                                     next_to_write += 1
                                     slot_cond.notify_all()
-                                ff_proc.stdin.write(png_bytes)
+                                await asyncio.to_thread(ff_proc.stdin.write, png_bytes)
                                 if next_to_write % 150 == 0 or next_to_write == total_frames:
                                     print(f"[render] streamed {next_to_write}/{total_frames} frames", flush=True)
 

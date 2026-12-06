@@ -84,7 +84,7 @@ jobs:
           fi
 
       - name: Save Stage 0.5 hybrid props cache (persists even if later QA fails)
-        if: always() && steps.props_cache.outputs.cache-hit != 'true' && hashFiles(format('episodes/{0}/props/*.png', inputs.episode_id)) != ''
+        if: steps.props_cache.outputs.cache-hit != 'true' && hashFiles(format('episodes/{0}/props/*.png', inputs.episode_id)) != ''
         uses: actions/cache/save@v4
         with:
           path: episodes/${{ inputs.episode_id }}/props

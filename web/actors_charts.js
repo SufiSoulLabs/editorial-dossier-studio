@@ -54,7 +54,7 @@
       const bStart = _beatStart(stage, it.enter_beat);
       const lead = it.enter_beat && it.enter_beat === firstBid ? 6 : 0;
       return bStart >= 0
-        ? (frame < bStart ? 0 : A.clamp01((frame - bStart + lead - Number(it.delay_f || 0)) / 14))
+        ? (frame + lead < bStart ? 0 : A.clamp01((frame - bStart + lead - Number(it.delay_f || 0)) / 14))
         : A.clamp01((trace * n - i * spread) / win);
     };
 
@@ -270,7 +270,8 @@
       { px: lx, py: ly, drop: leftDrop, lbl: actor.left_label || "LEFT", val: actor.left_value || "", icon: actor.left_icon, col: actor.left_accent === "gain" ? pal.gain : pal.loss },
       { px: rx, py: ry, drop: rightDrop, lbl: actor.right_label || "RIGHT", val: actor.right_value || "", icon: actor.right_icon, col: actor.right_accent === "loss" ? pal.loss : pal.gain },
     ].forEach((side) => {
-      const panY = side.py + 96;
+      const maxDrop = Math.max(54, rect.y + rect.h - pivotY - Math.round(Math.abs(Math.sin(tilt)) * arm) - (side.icon ? 82 : 44));
+      const panY = side.py + Math.min(96, maxDrop);
       const chainDx = Math.max(28, panHalf - 12);
       const sideW = Math.max(72, Math.floor(2 * Math.min(side.px - rect.x, rect.x + rect.w - side.px) - 8));
       ctx.strokeStyle = pal.muted; ctx.lineWidth = 1.8;

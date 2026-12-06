@@ -8,6 +8,7 @@ Zero CC-BY-NC MMS_FA weights; zero 80ms quantized grid.
 from __future__ import annotations
 
 from functools import lru_cache
+import math
 from typing import Any
 
 import numpy as np
@@ -86,17 +87,19 @@ def snap_onset_ms(
     ms_per_step: float,
     search_before_ms: float = 24.0,
     search_after_ms: float = 36.0,
+    min_ms: float = 0.0,
 ) -> float:
     """Snap a Stage-A 20ms CTC boundary to the nearest 1ms acoustic onset peak."""
     n = len(env)
+    floor_ms = max(0.0, float(min_ms))
     if n == 0:
-        return round(coarse_start_ms, 2)
-    win_start = max(0, int(round((coarse_start_ms - search_before_ms) / ms_per_step)))
-    max_end = min(coarse_end_ms, coarse_start_ms + search_after_ms)
+        return round(max(floor_ms, coarse_start_ms), 2)
+    win_start = max(int(math.ceil(floor_ms / ms_per_step)), int(round((coarse_start_ms - search_before_ms) / ms_per_step)))
+    max_end = max(floor_ms, min(coarse_end_ms, coarse_start_ms + search_after_ms))
     win_end = min(n, max(win_start + 1, int(round(max_end / ms_per_step)) + 1))
     window = env[win_start:win_end]
     if window.size == 0 or float(np.max(window)) < 1e-4:
-        return round(coarse_start_ms, 2)
+        return round(max(floor_ms, coarse_start_ms), 2)
 
     # Pick the earliest strong onset peak (>= 45% of local window max) so consonant
     # attacks snap to leading edge rather than mid-vowel energy.
@@ -107,7 +110,7 @@ def snap_onset_ms(
     # Walk forward up to 6 ms to land on the crisp local maximum of that attack
     climb_end = min(window.size, first_idx + max(1, int(round(6.0 / ms_per_step))))
     local_peak = first_idx + int(np.argmax(window[first_idx:climb_end]))
-    snapped_ms = (win_start + local_peak) * ms_per_step
+    snapped_ms = max(floor_ms, (win_start + local_peak) * ms_per_step)
     return round(float(snapped_ms), 2)
 
 
@@ -119,10 +122,12 @@ def refine_words_with_1ms_onsets(
     """Run Stage-B 1ms onset snapping on any list of coarse word dicts."""
     env, ms_per_step = compute_onset_envelope_1ms(mono, sr)
     refined: list[dict[str, Any]] = []
+    prev_onset = 0.0
     for w in coarse_words:
         st = float(w["start_ms"])
         en = float(w["end_ms"])
-        onset = snap_onset_ms(st, en, env, ms_per_step)
+        onset = snap_onset_ms(st, en, env, ms_per_step, min_ms=prev_onset)
+        prev_onset = onset
         item = dict(w)
         item["onset_ms"] = onset
         item["onset_delta_ms"] = round(onset - st, 2)
@@ -166,6 +171,9 @@ def align_wav2vec2_and_snap(
     target_ids: list[int] = []
     word_char_slices: list[tuple[int, int]] = []
     for entry in word_entries:
+        if entry.get("align_text") == "":
+            word_char_slices.append((len(target_ids), len(target_ids)))
+            continue
         spoken_parts = str(entry.get("align_text") or entry["text"]).split() or [str(entry["text"])]
         s0 = len(target_ids)
         for p_idx, part in enumerate(spoken_parts):
@@ -192,16 +200,21 @@ def align_wav2vec2_and_snap(
     span_idx = 0
     for idx, (entry, (s0, s1)) in enumerate(zip(word_entries, word_char_slices), start=1):
         char_count = s1 - s0
-        word_spans = [sp for sp in spans[span_idx : span_idx + char_count] if sp.token != delim_id]
-        span_idx += char_count + 1  # skip trailing delimiter span
-        if word_spans:
-            st_ms = round(word_spans[0].start * ms_per_frame, 2)
-            en_ms = round(max(st_ms + 30.0, word_spans[-1].end * ms_per_frame), 2)
-            conf = round(float(np.mean([sp.score for sp in word_spans])), 4)
+        if char_count == 0 and coarse_words:
+            prev = coarse_words[-1]
+            st_ms, en_ms, conf = float(prev["start_ms"]), float(prev["end_ms"]), float(prev["confidence"])
         else:
-            st_ms = round((idx - 1) * (dur_ms / max(1, len(word_entries))), 2)
-            en_ms = round(min(dur_ms, st_ms + 120.0), 2)
-            conf = 0.5
+            word_spans = [sp for sp in spans[span_idx : span_idx + char_count] if sp.token != delim_id]
+            if char_count > 0:
+                span_idx += char_count + 1  # skip trailing delimiter span
+            if word_spans:
+                st_ms = round(word_spans[0].start * ms_per_frame, 2)
+                en_ms = round(max(st_ms + 30.0, word_spans[-1].end * ms_per_frame), 2)
+                conf = round(float(np.mean([sp.score for sp in word_spans])), 4)
+            else:
+                st_ms = round((idx - 1) * (dur_ms / max(1, len(word_entries))), 2)
+                en_ms = round(min(dur_ms, st_ms + 120.0), 2)
+                conf = 0.5
         coarse_words.append(
             {
                 "id": f"w_{idx:03d}",

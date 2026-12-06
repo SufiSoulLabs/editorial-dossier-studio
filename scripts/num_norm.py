@@ -16,10 +16,10 @@ _SCALES = {"thousand": 1_000, "million": 1_000_000, "billion": 1_000_000_000, "t
 _DROP_WORDS = frozenset({"dollar", "dollars", "percent"})
 _BREAK = "<BRK>"
 
-_TOK_RE = re.compile(r"\$?\d+(?:\.\d+)?[kmb]\b|\$?\d+(?:\.\d+)?|[a-z]+|[.,!?;:()]")
+_TOK_RE = re.compile(r"\$?\d+(?:\.\d+)?[kmbt]\b|\$?\d+(?:\.\d+)?|[a-z]+|[.,!?;:()]")
 _CURRENCY_CENTS_RE = re.compile(r"^\$([1-9]\d?)\.(\d{2})$")
-_SCALE_SUFFIX_RE = re.compile(r"^\$?(\d+(?:\.\d+)?)([kmb])$")
-_SUFFIX_MULT = {"k": 1_000, "m": 1_000_000, "b": 1_000_000_000}
+_SCALE_SUFFIX_RE = re.compile(r"^\$?(\d+(?:\.\d+)?)([kmbt])$")
+_SUFFIX_MULT = {"k": 1_000, "m": 1_000_000, "b": 1_000_000_000, "t": 1_000_000_000_000}
 _NUM_LIT_RE = re.compile(r"^\$?(\d+(?:\.\d+)?)$")
 _INT_LIT_RE = re.compile(r"^\$?\d+$")
 
@@ -97,6 +97,11 @@ def _parse_number(tokens: list[str], start: int) -> tuple[str, int] | None:
         current, from_digit, is_zero, i = 1, False, False, start + 1
     elif tok in _SMALL:
         current, from_digit, is_zero, i = _SMALL[tok], False, tok == "zero", start + 1
+    elif tok == "point" and (frac := _parse_frac_digits(tokens, start + 1)) is not None:
+        val, j = Decimal(f"0.{frac[0]}"), frac[1]
+        if j < len(tokens) and tokens[j] in _SCALES:
+            val, j = val * _SCALES[tokens[j]], j + 1
+        return _fmt_decimal(val), j
     else:
         return None
 

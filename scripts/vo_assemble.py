@@ -108,7 +108,7 @@ def build_word_entries(
         for i, clean in enumerate(disp_words):
             ent: dict[str, Any] = {"beat_id": beat_id, "text": clean, "emphasis": any(e in clean.lower() for e in emph)}
             part = " ".join(spoken_words[(i * n) // k : ((i + 1) * n) // k]) if n >= k else (" ".join(spoken_words) if i == 0 else "")
-            if part and part != clean:
+            if part != clean:
                 ent["align_text"] = part
             entries.append(ent)
         pos = m.end()

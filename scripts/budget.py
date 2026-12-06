@@ -66,7 +66,7 @@ def check_budget_before_dispatch(
         raise ValueError(f"Unknown compute tier '{tier}'. Expected one of {sorted(rates)}")
     soft_halt = float(data.get("soft_halt_usd", 20.0))
     ceiling = float(data.get("monthly_free_ceiling_usd", 30.0))
-    spent = get_month_spend_usd(path, month)
+    spent = round(float(data.get("months", {}).get(month or current_month_key(), {}).get("total_usd", 0.0)), 6)
     est_cost = round(float(est_seconds) * float(rates[tier]), 6)
     projected = round(spent + est_cost, 6)
 

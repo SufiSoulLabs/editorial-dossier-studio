@@ -152,7 +152,8 @@
 
     ctx.save();
     ctx.globalAlpha *= A.clamp01(rel / 5);
-    const fSize = Math.min(90, Math.max(58, Number(actor.font_size || 78)));
+    const maxF = rect.h < 420 ? Math.max(40, Math.floor((rect.h - 170) / 3)) : 90;
+    const fSize = Math.min(maxF, Math.max(Math.min(58, maxF), Number(actor.font_size || 78)));
     const minTopY = rect.y + Math.round(fSize * 0.9) + (actor.eyebrow ? 34 : 12);
     const topY = Math.max(minTopY, rect.y + Math.round(rect.h * 0.22)) + (1 - qP) * 20;
     const parts = String(actor.quote || "").split(/\n|\\n|>/).map((s) => s.trim()).filter(Boolean);
@@ -187,7 +188,8 @@
     if (actor.toggle_left && actor.toggle_right && ph.toggleProg > 0.02) {
       const barP = ph.toggleProg;
       const halfW = Math.min(340, Math.floor((rect.w - 48) / 2)) * barP;
-      const by = Math.min(rect.y + rect.h - 110, subY + 54), bh = 62;
+      const bh = rect.h < 420 ? 52 : 62;
+      const by = Math.max(subY + 24, Math.min(rect.y + rect.h - bh - 48, subY + 54));
       const locked = ph.lockProg > 0.02;
       const lockFill = th.accentColor(effAcc, false);
       ctx.fillStyle = "#162135"; ctx.fillRect(rect.cx - halfW, by, halfW, bh);
@@ -204,10 +206,11 @@
       }
       ctx.fillStyle = "#8C5E08"; ctx.fillRect(rect.cx - 2, by - 10, 4, bh + 20);
       if (barP > 0.55) {
-        text(ctx, actor.toggle_left, rect.cx - halfW * 0.5, by + 38, halfW - 16, {
+        const ty = by + Math.round(bh * 0.61);
+        text(ctx, actor.toggle_left, rect.cx - halfW * 0.5, ty, halfW - 16, {
           font: '700 18px "IBM Plex Mono", monospace', color: locked ? "#B8C4D8" : "#F2C56B",
         });
-        text(ctx, actor.toggle_right, rect.cx + halfW * 0.5, by + 38, halfW - 16, {
+        text(ctx, actor.toggle_right, rect.cx + halfW * 0.5, ty, halfW - 16, {
           font: '700 18px "IBM Plex Mono", monospace', color: locked ? "#FFFFFF" : "#0B7A6E",
         });
       }

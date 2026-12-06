@@ -32,6 +32,7 @@ from scripts.ffmpeg_metrics import (
     measure_loop_seam_db,
 )
 from scripts.num_norm import normalize_tokens as _norm_tokens
+from scripts.vo_assemble import apply_pronounce
 
 
 def _word_error_rate(ref: list[str], hyp: list[str]) -> float:
@@ -135,7 +136,9 @@ def _run_gate1_audio(
     )
     hyp_text = " ".join(s.text.strip() for s in segs)
     ref_text = " ".join(b.get("text", "") for st in script["stages"] for b in st["beats"])
-    wer = round(_word_error_rate(_norm_tokens(ref_text), _norm_tokens(hyp_text)) * 100.0, 2)
+    hyp_toks, pron = _norm_tokens(hyp_text), (script.get("voice") or {}).get("pronounce") or {}
+    wer_raw = _word_error_rate(_norm_tokens(ref_text), hyp_toks)
+    wer = round((min(wer_raw, _word_error_rate(_norm_tokens(apply_pronounce(ref_text, pron)), hyp_toks)) if pron else wer_raw) * 100.0, 2)
 
     g1_pass = (
         wer <= 5.5
@@ -195,13 +198,13 @@ def _run_gate3_container(script: dict[str, Any], direction: dict[str, Any], vid_
         and v_st.get("color_transfer") == "bt709" and v_st.get("pix_fmt") == "yuv420p"
     )
     stdev_s = float(direction["pacing_stats"]["beat_interval_stdev_s"])
-    hold_limit_s, enforce_hold = hold_policy_for_script(script)
+    hold_limit_s, _ = hold_policy_for_script(script)
     hold_aud = audit_max_static_hold(vid_p, max_hold_s=hold_limit_s)
     energy_aud = audit_motion_energy(vid_p)
     return {
         "pass": bool(
             is_cfr_30 and is_bt709 and v_st.get("width") == 1080 and v_st.get("height") == 1920
-            and stdev_s >= float(th["beat_interval_stdev_min_s"]) and (not enforce_hold or hold_aud["static_hold_ok"])
+            and stdev_s >= float(th["beat_interval_stdev_min_s"]) and hold_aud["static_hold_ok"]
         ),
         "width": v_st.get("width"), "height": v_st.get("height"),
         "r_frame_rate": v_st.get("r_frame_rate"), "avg_frame_rate": v_st.get("avg_frame_rate"),

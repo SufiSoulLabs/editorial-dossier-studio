@@ -82,6 +82,7 @@ def synthesize_3act_score(
     arc: str = "noir_investigative",
     key: str = "Dm",
     coda_start_s: float | None = None,
+    ir: np.ndarray | None = None,
 ) -> np.ndarray:
     """Render 3-Act CC0 Felt-Voiced Piano + Contrabass Pizzicato bed with real arc variation & coda drop-out."""
     profile = get_score_arc_profile(arc, key)
@@ -89,7 +90,8 @@ def synthesize_3act_score(
     inst_dir = ROOT / "assets/instruments"
     piano_bank = {m: _load_48k_stereo(inst_dir / fn) for m, fn in PIANO_SAMPLES.items()}
     bass_bank = {m: _load_48k_stereo(inst_dir / fn) for m, fn in BASS_SAMPLES.items()}
-    ir = _load_48k_stereo(inst_dir / "dark_room_ir.wav")
+    if ir is None:
+        ir = _load_48k_stereo(inst_dir / "dark_room_ir.wav")
 
     p_cache: dict[int, np.ndarray] = {}
     b_cache: dict[int, np.ndarray] = {}
@@ -212,7 +214,8 @@ def mix_and_master_episode(
     twist_end_s = (silence_win[1] / 1000.0) if silence_win else twist_s + 0.26
     coda_s = resolve_coda_start_s(script, words_doc, twist_end_s, dur_s)
 
-    score = synthesize_3act_score(n_samples, silence_win, bpm=bpm, arc=arc, key=key, coda_start_s=coda_s)
+    ir = _load_48k_stereo(ROOT / "assets/instruments/dark_room_ir.wav")
+    score = synthesize_3act_score(n_samples, silence_win, bpm=bpm, arc=arc, key=key, coda_start_s=coda_s, ir=ir)
     score += synthesize_act2_pulse(
         n_samples, dur_s * 0.24, twist_s, bpm=bpm, sr=SR, gain_scale=float(profile["pulse_gain"])
     )
@@ -243,7 +246,6 @@ def mix_and_master_episode(
 
     if float(np.max(np.abs(foley_bus))) > 1e-5:
         b_hp, a_hp = butter(2, 150.0 / (0.5 * SR), btype="high")
-        ir = _load_48k_stereo(ROOT / "assets/instruments/dark_room_ir.wav")
         for ch in range(2):
             hp = filtfilt(b_hp, a_hp, foley_bus[:, ch].astype(np.float64)).astype(np.float32)
             wet = fftconvolve(hp, ir[:, ch], mode="full")[:n_samples].astype(np.float32)

@@ -95,6 +95,16 @@ qa_cpu_image = (
 )
 
 
+def _cache_file_count() -> int:
+    root = Path(CACHE_MOUNT)
+    return sum(1 for _ in root.rglob("*")) if root.exists() else 0
+
+
+def _commit_if_changed(before: int) -> None:
+    if _cache_file_count() != before:
+        model_cache.commit()
+
+
 def _safe_volume_reload() -> None:
     try:
         model_cache.reload()
@@ -113,6 +123,7 @@ def _run_qwen3_core(script: dict[str, Any], speakers: list[str]) -> dict[str, An
 
     t0 = time.perf_counter()
     _safe_volume_reload()
+    cache_before = _cache_file_count()
     device = "cuda" if torch.cuda.is_available() else "cpu"
     gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
     use_bf16 = device == "cuda" and torch.cuda.get_device_capability(0)[0] >= 8
@@ -176,7 +187,7 @@ def _run_qwen3_core(script: dict[str, Any], speakers: list[str]) -> dict[str, An
             "synth_and_align_s": round(time.perf_counter() - ts, 3),
         }
 
-    model_cache.commit()
+    _commit_if_changed(cache_before)
     return {
         "model_load_s": t_load,
         "total_s": round(time.perf_counter() - t0, 3),
@@ -253,6 +264,7 @@ def qa_episode_cpu(
     from scripts.qa_engine import run_all_5_gates
 
     _safe_volume_reload()
+    cache_before = _cache_file_count()
     report = run_all_5_gates(
         script,
         words_doc,
@@ -265,5 +277,5 @@ def qa_episode_cpu(
         cache_dir=f"{CACHE_MOUNT}/hf",
         hud_audit=hud_audit,
     )
-    model_cache.commit()
+    _commit_if_changed(cache_before)
     return report

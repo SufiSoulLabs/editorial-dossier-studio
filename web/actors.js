@@ -188,7 +188,7 @@
   }
 
   function receiptCardLayout(actor, rect) {
-    const rows = actor.rows || [], cardW = Math.min(rect.w, 600), cx0 = rect.cx - Math.round(cardW / 2), rowStep = 58, topPad = actor.callback_pill || actor.mutated_banner ? 40 : 0, cardH = Math.min(rect.h - topPad, Math.max(300, 126 + rows.length * rowStep + 92));
+    const rows = actor.rows || [], cardW = Math.min(rect.w, 600), cx0 = rect.cx - Math.round(cardW / 2), topPad = actor.callback_pill || actor.mutated_banner ? 40 : 0, cardH = Math.min(rect.h - topPad, Math.max(300, 126 + rows.length * 58 + 92)), rowStep = Math.min(58, Math.max(36, Math.floor((cardH - 210) / Math.max(1, rows.length))));
     return { rows, cardW, cx0, rowStep, cardH, cy0: rect.y + topPad + Math.round((rect.h - topPad - cardH) / 2) };
   }
   function drawReceiptCard(ctx, actor, rect, motion, isSlate, stage, frame) {

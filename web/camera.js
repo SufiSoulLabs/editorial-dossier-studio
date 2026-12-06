@@ -281,11 +281,14 @@
     }
 
     let overlayHtml = "";
-    const rawVac = sg.vacuum_label;
+    const twStage = tw?.beat_id ? stages.find((s) => (s.beats || []).some((b) => b.beat_id === tw.beat_id)) : null;
+    const rawVac = (twStage?.scene_graph || sg).vacuum_label;
     if (inVacuum && rawVac !== "") {
       const vacW = (180 + 120 * Math.abs(Math.sin(frame * 0.25))).toFixed(0);
-      const lbl = (rawVac || "AUDITING TRUE COST").replace(/</g, "&lt;");
-      overlayHtml = `<div class="hud-safe vacuum-bar" style="top:340px;"><div class="vac-lbl tabular">${lbl}</div><div class="vac-rule" style="width:${vacW}px;"></div></div>`;
+      const lbl = (rawVac || "AUDITING TRUE COST").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const lblCol = bgWorld === "slate" ? "" : ' style="color:#161F30;"';
+      const ruleCol = bgWorld === "slate" ? "" : "background:#8C5E08;";
+      overlayHtml = `<div class="hud-safe vacuum-bar" style="top:340px;"><div class="vac-lbl tabular"${lblCol}>${lbl}</div><div class="vac-rule" style="width:${vacW}px;${ruleCol}"></div></div>`;
     }
 
     // Sync folio header swap cleanly to the pan midpoint (tp >= 0.5) so headers never flash 8f early

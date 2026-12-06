@@ -54,6 +54,7 @@ jobs:
 
       # shortcut: GitHub Actions cache evicts entries unused for 7 days; move budget.json to a git branch or Modal API if render gaps exceed 7 days
       - name: Restore cumulative monthly Modal budget ledger (budget.json)
+        id: budget_restore
         uses: actions/cache/restore@v4
         with:
           path: budget.json
@@ -135,7 +136,7 @@ jobs:
           python3 -m scripts.qa "episodes/${EPISODE_ID}/1_script.json"
 
       - name: Save cumulative monthly Modal budget ledger (budget.json)
-        if: always()
+        if: always() && steps.budget_restore.outcome == 'success'
         uses: actions/cache/save@v4
         with:
           path: budget.json

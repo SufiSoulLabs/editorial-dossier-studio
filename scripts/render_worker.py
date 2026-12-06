@@ -75,6 +75,13 @@ def build_grade_filter(direction: dict[str, Any], day_lut: Path, noir_lut: Path)
                 a_e = int(ex["start_frame"]) if ex else vis_e
                 if a_e > a_s:
                     windows.append((a_s, a_e))
+        if not st.get("scene_graph"):
+            for b in st.get("beats") or []:
+                if (b.get("action") or {}).get("op") in ("dim_except_delta", "collapse_to_rules"):
+                    b_s = int(b.get("start_frame") or 0)
+                    if vis_e > b_s:
+                        windows.append((b_s, vis_e))
+                    break
     d_p, n_p = day_lut.as_posix().replace(":", r"\:"), noir_lut.as_posix().replace(":", r"\:")
     tail = "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p"
     if not windows:
@@ -210,6 +217,10 @@ async def render_all_assets_async(
                             args=["--no-sandbox", "--disable-dev-shm-usage", "--font-render-hinting=none"],
                         )
                         context = await browser.new_context(viewport={"width": 1080, "height": 1920}, device_scale_factor=1)
+                        def _raise_if_js_errors() -> None:
+                            if errors:
+                                raise RuntimeError("Playwright JS errors detected:\n" + "\n".join(errors))
+
                         pages = []
                         for _ in range(num_tabs):
                             page = await context.new_page()
@@ -219,12 +230,11 @@ async def render_all_assets_async(
                             await page.evaluate("() => document.fonts.ready")
                             await page.evaluate("(d) => window.initDirection(d)", direction)
                             pages.append(page)
+                        _raise_if_js_errors()
 
                         # Bounded 16-frame ordered pipeline (<150 MB RAM, zero /dev/shm PNG dump)
                         slots: dict[int, bytes] = {}
-                        slot_cond = asyncio.Condition()
-                        next_to_write = 0
-                        max_inflight = 16
+                        slot_cond, next_to_write, max_inflight = asyncio.Condition(), 0, 16
                         frame_q: asyncio.Queue[int | None] = asyncio.Queue()
                         for f_idx in range(total_frames):
                             frame_q.put_nowait(f_idx)
@@ -240,6 +250,7 @@ async def render_all_assets_async(
                                     while len(slots) >= max_inflight and f_idx > next_to_write + max_inflight:
                                         await slot_cond.wait()
                                 await page.evaluate("(i) => window.renderFrame(i)", f_idx)
+                                _raise_if_js_errors()
                                 png_bytes = await page.screenshot(type="jpeg", quality=97, animations="disabled")
                                 async with slot_cond:
                                     slots[f_idx] = png_bytes
@@ -269,36 +280,25 @@ async def render_all_assets_async(
                             ff_stderr = ff_err_path.read_text(encoding="utf-8", errors="ignore").strip()
                             raise RuntimeError(f"FFmpeg pipe closed early: {ff_stderr}") from eg
                         ff_proc.stdin.close()
-                        rc = ff_proc.wait()
-                        if rc != 0:
-                            ff_stderr = ff_err_path.read_text(encoding="utf-8", errors="ignore")
-                            raise RuntimeError(f"FFmpeg encode failed (rc={rc}): {ff_stderr}")
+                        if (rc := ff_proc.wait()) != 0:
+                            raise RuntimeError(f"FFmpeg encode failed (rc={rc}): {ff_err_path.read_text(encoding='utf-8', errors='ignore')}")
 
                         # Beat-complete DOM + Canvas HUD Safe-Zone & Lane-2 Containment Audit
-                        audit_page = pages[0]
-                        violations: list[dict[str, Any]] = []
-                        gutter_warnings: list[dict[str, Any]] = []
-                        max_overflow = 0
-                        safe_zone = load_thresholds()["safe_zone_ig"]
-                        safe_lanes = direction.get("safe_lanes")
+                        audit_page, violations, gutter_warnings, max_overflow = pages[0], [], [], 0
+                        safe_zone, safe_lanes = load_thresholds()["safe_zone_ig"], direction.get("safe_lanes")
                         sample_frames = select_hud_audit_frames(direction)
                         for sf_idx in sample_frames:
                             await audit_page.evaluate("(i) => window.renderFrame(i)", sf_idx)
                             boxes = await audit_page.evaluate("() => window.measureHudBoxes ? window.measureHudBoxes() : []")
-                            f_viol, f_warn, f_max = evaluate_hud_snapshot(
-                                sf_idx, boxes, safe_zone=safe_zone, safe_lanes=safe_lanes
-                            )
+                            f_viol, f_warn, f_max = evaluate_hud_snapshot(sf_idx, boxes, safe_zone=safe_zone, safe_lanes=safe_lanes)
                             violations.extend(f_viol)
                             gutter_warnings.extend(f_warn)
-                            if f_max > max_overflow:
-                                max_overflow = f_max
+                            max_overflow = max(max_overflow, f_max)
                         hud_audit = {
                             "frames_checked": len(sample_frames),
                             "beats_covered": sum(len(st.get("beats") or []) for st in (direction.get("stages") or [])),
-                            "max_overflow_px": max_overflow,
-                            "violations": violations,
-                            "gutter_warning_count": len(gutter_warnings),
-                            "gutter_warnings": gutter_warnings,
+                            "max_overflow_px": max_overflow, "violations": violations,
+                            "gutter_warning_count": len(gutter_warnings), "gutter_warnings": gutter_warnings,
                         }
 
                         # Render 4_cover.png from the exact same template (--mode=cover)
@@ -314,12 +314,10 @@ async def render_all_assets_async(
                             await c_page.goto(url, wait_until="networkidle")
                             await c_page.evaluate("() => document.fonts.ready")
                             await c_page.evaluate("(d) => window.initDirection(d)", direction)
-                            slides = (direction.get("carousel") or script.get("carousel") or {}).get("slides", [])
-                            for idx, slide in enumerate(slides, start=1):
+                            for idx, slide in enumerate((direction.get("carousel") or script.get("carousel") or {}).get("slides", []), start=1):
                                 await c_page.evaluate("(s) => window.renderCarouselSlide(s)", slide)
                                 carousel_slides[f"4_carousel_{idx:02d}.png"] = await c_page.screenshot(type="png")
                             await c_page.close()
-
                         await browser.close()
                 finally:
                     if not ff_proc.stdin.closed:
@@ -331,16 +329,10 @@ async def render_all_assets_async(
                         ff_proc.terminate()
                         ff_proc.wait(timeout=5)
 
-            if errors:
-                raise RuntimeError("Playwright JS errors detected:\n" + "\n".join(errors))
-
+            _raise_if_js_errors()
             return {
-                "video_bytes": video_path.read_bytes(),
-                "cover_bytes": cover_bytes,
-                "hud_audit": hud_audit,
-                "carousel_slides": carousel_slides,
-                "total_frames": total_frames,
-                "elapsed_s": round(time.perf_counter() - t0, 3),
+                "video_bytes": video_path.read_bytes(), "cover_bytes": cover_bytes, "hud_audit": hud_audit,
+                "carousel_slides": carousel_slides, "total_frames": total_frames, "elapsed_s": round(time.perf_counter() - t0, 3),
             }
     finally:
         server.shutdown()

@@ -169,8 +169,10 @@
     const muted = isSlate ? "#B8C4D8" : "#4A566B";
     const gap = 14;
     const cardW = Math.floor((rect.w - gap * (cards.length - 1) - 12) / cards.length);
-    const cardH = Math.min(346, Math.max(246, rect.h - 110));
-    const cy = rect.cy + 8;
+    const topPad = actor.title ? 48 : 12, botPad = cards.some((c) => Boolean(c.footer)) ? 50 : 12;
+    const cardH = Math.min(346, Math.max(150, rect.h - topPad - botPad));
+    const cy = rect.y + topPad + Math.round((rect.h - topPad - botPad) / 2);
+    const compact = cardH < 246;
     const tilts = [-0.028, 0.022, -0.018, 0.026];
     const firstBid = stage?.beats?.[0]?.beat_id;
 
@@ -194,7 +196,7 @@
       ctx.save();
       ctx.globalAlpha *= A.clamp01(p * 1.8);
       ctx.fillStyle = isSlate ? "rgba(0,0,0,0.34)" : "rgba(22,31,48,0.14)";
-      ctx.beginPath(); ctx.ellipse(cx + 3, cy + cardH / 2 + 12, cardW * 0.45, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(cx + 3, cy + cardH / 2 + 10, cardW * 0.45, 9, 0, 0, Math.PI * 2); ctx.fill();
 
       ctx.translate(cx, cy - drop); ctx.rotate(tilts[idx % tilts.length]);
       ctx.fillStyle = wash; Pr.roundRect(ctx, -cardW / 2, -cardH / 2, cardW, cardH, 3); ctx.fill();
@@ -210,7 +212,7 @@
       });
 
       // Crosshatched archival valuation meter window
-      const winW = cardW - 24, winH = 82, winY = -cardH / 2 + 52;
+      const winW = cardW - 24, winH = compact ? Math.max(28, Math.round(cardH * 0.24)) : 82, winY = -cardH / 2 + (compact ? 38 : 52);
       ctx.fillStyle = "#EFE9DC"; ctx.fillRect(-winW / 2, winY, winW, winH);
       const fillH = Math.round((winH - 14) * barFrac), fy0 = winY + winH - fillH - 6;
       ctx.save();
@@ -223,19 +225,19 @@
       ctx.restore();
       ctx.strokeStyle = "rgba(22,31,48,0.28)"; ctx.lineWidth = 1.2; ctx.strokeRect(-winW / 2, winY, winW, winH);
 
-      text(ctx, c.top_tag || "", 0, -cardH / 2 + 36, cardW - 22, { font: '700 22px "IBM Plex Mono", monospace', color: "#344054", align: "center" });
-      text(ctx, c.value || "", 0, winY + winH + 46, cardW - 14, { font: '700 32px "IBM Plex Mono", monospace', color: col, align: "center" });
-      if (c.sublabel) text(ctx, c.sublabel, 0, winY + winH + 78, cardW - 16, { font: '700 20px "IBM Plex Mono", monospace', color: "#4A566B", align: "center" });
+      text(ctx, c.top_tag || "", 0, -cardH / 2 + (compact ? 28 : 36), cardW - 22, { font: `700 ${compact ? 17 : 22}px "IBM Plex Mono", monospace`, color: "#344054", align: "center" });
+      text(ctx, c.value || "", 0, winY + winH + (compact ? 32 : 46), cardW - 14, { font: `700 ${compact ? 26 : 32}px "IBM Plex Mono", monospace`, color: col, align: "center" });
+      if (c.sublabel) text(ctx, c.sublabel, 0, winY + winH + (compact ? 56 : 78), cardW - 16, { font: `700 ${compact ? 16 : 20}px "IBM Plex Mono", monospace`, color: "#4A566B", align: "center" });
       if (c.stamp && p > 0.65) {
-        ctx.save(); ctx.translate(0, cardH / 2 - 30); ctx.rotate(-0.06);
+        ctx.save(); ctx.translate(0, cardH / 2 - (compact ? 20 : 30)); ctx.rotate(-0.06);
         ctx.strokeStyle = c.tone === "loss" ? "#C62828" : col; ctx.lineWidth = 2.2;
-        Pr.roundRect(ctx, -(cardW - 22) / 2, -16, cardW - 22, 32, 2); ctx.stroke();
-        text(ctx, c.stamp, 0, 6, cardW - 28, { font: '700 18px "IBM Plex Mono", monospace', color: c.tone === "loss" ? "#C62828" : col, align: "center" });
+        Pr.roundRect(ctx, -(cardW - 22) / 2, compact ? -13 : -16, cardW - 22, compact ? 26 : 32, 2); ctx.stroke();
+        text(ctx, c.stamp, 0, compact ? 5 : 6, cardW - 28, { font: `700 ${compact ? 15 : 18}px "IBM Plex Mono", monospace`, color: c.tone === "loss" ? "#C62828" : col, align: "center" });
         ctx.restore();
       }
       ctx.restore();
 
-      text(ctx, c.footer || "", cx, cy + cardH / 2 + 42, cardW + 4, { font: '700 22px "IBM Plex Mono", monospace', color: muted, align: "center" });
+      text(ctx, c.footer || "", cx, cy + cardH / 2 + 38, cardW + 4, { font: '700 22px "IBM Plex Mono", monospace', color: muted, align: "center" });
     });
     ctx.restore();
   }

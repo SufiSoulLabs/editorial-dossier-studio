@@ -109,7 +109,7 @@ def _run_qwen3_core(script: dict[str, Any], speakers: list[str]) -> dict[str, An
     import torch
     from qwen_tts import Qwen3TTSModel
     from scripts.align_onset import align_wav2vec2_and_snap
-    from scripts.vo_assemble import apply_pronounce, assemble_vo_stem, tokenize_spoken_words
+    from scripts.vo_assemble import assemble_vo_stem, build_word_entries
 
     t0 = time.perf_counter()
     _safe_volume_reload()
@@ -149,7 +149,7 @@ def _run_qwen3_core(script: dict[str, Any], speakers: list[str]) -> dict[str, An
         def find_split_ms(loop_48k: np.ndarray, sr: int, full_sent: str, split_word: str) -> float | None:
             import re
 
-            entries = [{"beat_id": "LOOP", "text": w, "align_text": apply_pronounce(w, pronounce)} for w in tokenize_spoken_words(full_sent)]
+            entries = build_word_entries(full_sent, "LOOP", pronounce)
             aligned, _ = align_wav2vec2_and_snap(loop_48k, sr, entries, device=device, cache_dir=f"{CACHE_MOUNT}/hf")
             target = re.sub(r"[^a-z0-9']+", "", split_word.lower())
             for i, w in enumerate(aligned[:-1]):

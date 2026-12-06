@@ -9,29 +9,17 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from scripts.ffmpeg_metrics import check_matte_prop_subject, hold_policy_for_script, load_thresholds, sha256_file
+from scripts.choreography import check_matte_prop_subject, hold_policy_for_script
+from scripts.ffmpeg_metrics import load_thresholds, sha256_file
 from scripts.num_norm import normalize_tokens
 from scripts.scene_grammar import DEFAULT_HISTORY_PATH, interpolate_computed_values, validate_scene_graph
 
 ALLOWED_WORLDS = {"daylight", "paper", "slate"}
-ALLOWED_ARCHETYPES = {
-    "serrated_receipt",
-    "hairline_chart",
-    "scale_comparison",
-    "dossier_stamp",
-    "ledger_diff",
-    "grammar_scene",
-}
+ALLOWED_ARCHETYPES = {"serrated_receipt", "hairline_chart", "scale_comparison", "dossier_stamp", "ledger_diff", "grammar_scene"}
 ALLOWED_VOICE_ENGINES = {"qwen3_custom"}
 BANNED_CTA_PATTERNS = [
-    r"\blike\s+and\s+subscribe\b",
-    r"\bsubscribe\b",
-    r"\bfollow\s+(me|us|for)\b",
-    r"\bsave\s+this\b",
-    r"\bcomment\s+below\b",
-    r"\bdrop\s+a\s+comment\b",
-    r"\bhit\s+the\s+like\b",
-    r"\bshare\s+this\s+reel\b",
+    r"\blike\s+and\s+subscribe\b", r"\bsubscribe\b", r"\bfollow\s+(me|us|for)\b", r"\bsave\s+this\b",
+    r"\bcomment\s+below\b", r"\bdrop\s+a\s+comment\b", r"\bhit\s+the\s+like\b", r"\bshare\s+this\s+reel\b",
     r"\bthanks\s+for\s+watching\b",
 ]
 _NUM_PUNCH_RE = re.compile(r"\$[0-9][0-9,\.]*[kKmMbB]?|[0-9]+(?:\.[0-9]+)?%")
@@ -263,6 +251,14 @@ def validate_script(
         if not (130.0 <= active_wpm <= 170.0):
             errors.append(f"Active WPM={active_wpm:.1f} outside 130..170 WPM guard (words={total_words}, active_speech_s={active_speech_s:.2f}s)")
 
+    ep_id = str(script.get("episode_id", ""))
+    ep_num = int(ep_num_m.group(1)) if (ep_num_m := re.match(r"^ep(\d+)", ep_id, flags=re.IGNORECASE)) else 0
+    _, strict_v54 = hold_policy_for_script(script)
+
+    def _norm_loop(s: str) -> list[str]:
+        cleaned = s.replace("...", " ").replace("\u2014", " ").replace("\u2013", " ")
+        return [w for w in (re.sub(r"[^a-z0-9']+", "", t.lower()) for t in cleaned.split()) if w]
+
     loop_bridge = script.get("loop_bridge", {})
     if loop_bridge.get("enabled"):
         full_sent = str(loop_bridge.get("full_sentence", "")).strip()
@@ -270,14 +266,21 @@ def validate_script(
         if not full_sent or not split_word:
             errors.append("loop_bridge.enabled=true requires non-empty full_sentence and split_after_word")
         else:
-            norm_sent = full_sent.replace("...", " ").replace("\u2014", " ").replace("\u2013", " ")
-            sent_words = [w for w in (re.sub(r"[^a-z0-9']+", "", t.lower()) for t in norm_sent.split()) if w]
-            if re.sub(r"[^a-z0-9']+", "", split_word.lower()) not in sent_words[:-1]:
+            sent_words = _norm_loop(full_sent)
+            split_norm = re.sub(r"[^a-z0-9']+", "", split_word.lower())
+            if split_norm not in sent_words[:-1]:
                 errors.append(f"loop_bridge.split_after_word '{split_word}' not found as whole word before end of full_sentence")
+            elif strict_v54 and not is_smoke:
+                roles = {b.get("loop_role") for b in all_beats}
+                if not {"opening_tail", "closing_lead"}.issubset(roles):
+                    errors.append("loop_bridge.enabled=true requires both 'opening_tail' and 'closing_lead' beat loop_roles")
+                else:
+                    s_idx = sent_words.index(split_norm) + 1
+                    got_open = [w for b in all_beats if b.get("loop_role") == "opening_tail" for w in _norm_loop(str(b.get("text", "")))]
+                    got_close = [w for b in all_beats if b.get("loop_role") in ("closing_lead", "closing_bridge") for w in _norm_loop(str(b.get("text", "")))]
+                    if got_close != sent_words[:s_idx] or got_open != sent_words[s_idx:]:
+                        errors.append("loop_bridge.full_sentence does not match closing_lead + opening_tail beat text")
 
-    ep_id = str(script.get("episode_id", ""))
-    ep_num = int(ep_num_m.group(1)) if (ep_num_m := re.match(r"^ep(\d+)", ep_id, flags=re.IGNORECASE)) else 0
-    _, strict_v54 = hold_policy_for_script(script)
     if (ep_num >= 5 or strict_v54) and all_beats and not is_smoke:
         b1_txt = str(all_beats[0].get("text", "")).strip()
         if re.match(r"^(so|and|but|or|well)\b", b1_txt, flags=re.IGNORECASE):
@@ -297,8 +300,6 @@ def validate_script(
     if strict_v54:
         th = load_thresholds()
         errors.extend(_validate_anti_spoiler(script))
-        if loop_bridge.get("enabled") and not is_smoke and not {"opening_tail", "closing_lead"}.issubset({b.get("loop_role") for b in all_beats}):
-            errors.append("loop_bridge.enabled=true requires both 'opening_tail' and 'closing_lead' beat loop_roles")
         props = [p for p in (script.get("props") or []) if isinstance(p, dict)]
         p_cfg = th.get("props_per_episode") or {"min": 4, "max": 6}
         if not is_smoke and not (int(p_cfg["min"]) <= len(props) <= int(p_cfg["max"])):

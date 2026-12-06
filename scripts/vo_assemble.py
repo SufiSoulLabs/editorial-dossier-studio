@@ -68,14 +68,52 @@ def split_loop_utterance(
     return closing_wav, opening_wav, seam_db
 
 
+def _pronounce_regex(overrides: dict[str, Any] | None) -> tuple[re.Pattern[str] | None, dict[str, str]]:
+    items = {str(k): str(v) for k, v in (overrides or {}).items() if str(k)}
+    if not items:
+        return None, {}
+    pat = re.compile("|".join(rf"(?<!\w){re.escape(k)}(?!\w)" for k in sorted(items, key=len, reverse=True)))
+    return pat, items
+
+
 def apply_pronounce(text: str, overrides: dict[str, Any] | None) -> str:
     """Apply whole-token phonetic overrides for TTS only without mutating displayed captions."""
     out = str(text)
-    items = {str(k): str(v) for k, v in (overrides or {}).items() if str(k)}
-    if not items:
-        return out
-    pat = re.compile("|".join(rf"(?<!\w){re.escape(k)}(?!\w)" for k in sorted(items, key=len, reverse=True)))
-    return pat.sub(lambda m: items[m.group(0)], out)
+    pat, items = _pronounce_regex(overrides)
+    return pat.sub(lambda m: items[m.group(0)], out) if pat else out
+
+
+def build_word_entries(
+    text: str,
+    beat_id: str,
+    pronounce: dict[str, Any] | None = None,
+    emphasis_words: list[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Build caption/aligner word entries while preserving multi-word & dotted pronounce overrides."""
+    emph = {e.lower() for e in (emphasis_words or [])}
+    pat, items = _pronounce_regex(pronounce)
+    raw = str(text or "")
+    entries: list[dict[str, Any]] = []
+
+    def _append_plain(segment: str) -> None:
+        for clean in tokenize_spoken_words(segment):
+            entries.append({"beat_id": beat_id, "text": clean, "emphasis": any(e in clean.lower() for e in emph)})
+
+    pos = 0
+    for m in (pat.finditer(raw) if pat else ()):
+        _append_plain(raw[pos : m.start()])
+        disp_words = tokenize_spoken_words(m.group(0))
+        spoken_words = items[m.group(0)].split()
+        k, n = len(disp_words), len(spoken_words)
+        for i, clean in enumerate(disp_words):
+            ent: dict[str, Any] = {"beat_id": beat_id, "text": clean, "emphasis": any(e in clean.lower() for e in emph)}
+            part = " ".join(spoken_words[(i * n) // k : ((i + 1) * n) // k]) if n >= k else (" ".join(spoken_words) if i == 0 else "")
+            if part and part != clean:
+                ent["align_text"] = part
+            entries.append(ent)
+        pos = m.end()
+    _append_plain(raw[pos:])
+    return entries
 
 
 def _synth_with_repeat_guard(
@@ -184,13 +222,7 @@ def assemble_vo_stem(
                 chunks.append(wav)
                 cursor += len(wav)
 
-            emph = {e.lower() for e in beat.get("emphasis_words", [])}
-            for clean in tokenize_spoken_words(text):
-                entry: dict[str, Any] = {"beat_id": bid, "text": clean, "emphasis": any(e in clean.lower() for e in emph)}
-                spoken = apply_pronounce(clean, pronounce)
-                if spoken != clean:
-                    entry["align_text"] = spoken
-                word_entries.append(entry)
+            word_entries.extend(build_word_entries(text, bid, pronounce, beat.get("emphasis_words")))
 
             if hold_ms > 0:
                 h_wav = np.zeros(int(round(sr_target * hold_ms / 1000.0)), dtype=np.float32)

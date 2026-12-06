@@ -246,6 +246,10 @@ def test_ponytail_round9_audit_fixes(tmp_path: Path) -> None:
     assert set(loaded) == {"boarding_pass", "boarding_pass_xray"}
     wf_txt = (ROOT / ".github/workflows/render_episode.yml").read_text(encoding="utf-8")
     assert "artifact_slug=${EPISODE_ID//\\//-}" in wf_txt and "steps.ep_meta.outputs.artifact_slug" in wf_txt
+    assert "props_ep=${EPISODE_ID%%/hook_variants/*}" in wf_txt
+    assert "episodes/${{ steps.ep_meta.outputs.props_ep }}/props" in wf_txt
+    assert "episode-render-${ARTIFACT_SLUG}/episodes/${EPISODE_ID}/2_vo_dry.wav" in wf_txt
+    assert "episode-render-${EPISODE_ID}/" not in wf_txt
 
     # 3. extract_episode_fingerprint includes score_arc & script_lint catches 3 repeats without all([]) false positive
     ep6 = json.loads((ROOT / "episodes/ep006_airline_miles_bank/1_script.json").read_text(encoding="utf-8"))

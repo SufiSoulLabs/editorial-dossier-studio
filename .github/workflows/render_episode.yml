@@ -51,6 +51,7 @@ jobs:
           set -euo pipefail
           pytest tests/ -v
           python3 -m scripts.validate "episodes/${EPISODE_ID}/1_script.json"
+          python3 -m scripts.script_lint "episodes/${EPISODE_ID}/1_script.json"
 
       # shortcut: GitHub Actions cache evicts entries unused for 7 days; move budget.json to a git branch or Modal API if render gaps exceed 7 days
       - name: Restore cumulative monthly Modal budget ledger (budget.json)
@@ -135,6 +136,14 @@ jobs:
           set -euo pipefail
           python3 -m scripts.qa "episodes/${EPISODE_ID}/1_script.json"
 
+      - name: Stage 4.5 Build Distribution Pack (4_captions.srt, 4_cover_4x5.png, 4_post_pack.md — $0 local CPU)
+        if: always() && hashFiles(format('episodes/{0}/4_cover.png', inputs.episode_id)) != ''
+        env:
+          EPISODE_ID: ${{ inputs.episode_id }}
+        run: |
+          set -euo pipefail
+          python3 -m scripts.post_pack "episodes/${EPISODE_ID}/1_script.json"
+
       - name: Save cumulative monthly Modal budget ledger (budget.json)
         if: always() && steps.budget_restore.outcome == 'success'
         uses: actions/cache/save@v4
@@ -142,7 +151,7 @@ jobs:
           path: budget.json
           key: reel-maker-budget-${{ github.run_id }}
 
-      - name: Upload Episode Artifacts (props, 2_vo_dry.wav, 2_audio.wav, 4_video.mp4, 4_cover.png, 5_qa.json)
+      - name: Upload Episode Artifacts (props, 2_vo_dry.wav, 2_audio.wav, 4_video.mp4, 4_cover.png, 4_cover_4x5.png, 4_captions.srt, 4_post_pack.md, 5_qa.json)
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -156,6 +165,9 @@ jobs:
             episodes/${{ inputs.episode_id }}/3_direction.json
             episodes/${{ inputs.episode_id }}/4_video.mp4
             episodes/${{ inputs.episode_id }}/4_cover.png
+            episodes/${{ inputs.episode_id }}/4_cover_4x5.png
+            episodes/${{ inputs.episode_id }}/4_captions.srt
+            episodes/${{ inputs.episode_id }}/4_post_pack.md
             episodes/${{ inputs.episode_id }}/4_hud_audit.json
             episodes/${{ inputs.episode_id }}/4_carousel_*.png
             episodes/${{ inputs.episode_id }}/5_qa.json

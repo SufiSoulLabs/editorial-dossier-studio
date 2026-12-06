@@ -24,7 +24,7 @@ HOOK_ROTATION = (
     "Absurd Math Delta", "Before/After Visual Proof", "Supply-Chain Paradox",
     "Silent Status Signal", "Time-Compressed Turning Point", "Specific Identity Mirror",
 )
-SCORE_ARC_ROTATION = ("noir_investigative", "ledger_tension", "clockwork_audit", "warm_essay")
+SCORE_ARC_ROTATION = ("noir_investigative", "daylight_investigative", "ledger_tension", "quiet_elegy")
 MILESTONES_60D = (
     {"day": 14, "phase": "calibration", "target_followers": 3_000},
     {"day": 30, "phase": "amplification", "target_followers": 20_000},
@@ -135,7 +135,7 @@ def _append_swipe(workspace: Path, episode: str, platform: str, archetype: str, 
     if not swipe.exists():
         swipe.write_text(SWIPE_HDR, encoding="utf-8")
     with swipe.open("a", encoding="utf-8") as fh:
-        fh.write(f"| {dt.date.today().isoformat()} | `{episode}` | {platform} | {archetype} | {hold3s:.0f}% | {sends_pct:.2f}% | {hook} |\n")
+        fh.write(f"| {dt.date.today().isoformat()} | `{episode}` | {platform} | {archetype} | {hold3s:.0f}% | {sends_pct:.2f}% | {' '.join(hook.split()).replace('|', '/')} |\n")
 
 
 def _sync_calendar_on_log(workspace: Path, row: dict[str, Any]) -> int:
@@ -145,9 +145,10 @@ def _sync_calendar_on_log(workspace: Path, row: dict[str, Any]) -> int:
     cal = json.loads(cal_p.read_text(encoding="utf-8"))
     sprint = cal.get("sprint") or []
     for ep in sprint:
-        if ep.get("episode_id") == row["episode"]:
-            ep["status"] = "published"
-            ep["metrics"] = {k: row[k] for k in ("views", "hold3s", "avg_watch", "sends_pct", "follows", "tier")}
+        cid = str(ep.get("episode_id") or "")
+        if cid == row["episode"] or (cid and row["episode"].startswith(f"{cid}_")):
+            ep.update({"episode_id": row["episode"], "status": "published",
+                       "metrics": {k: row[k] for k in ("views", "hold3s", "avg_watch", "sends_pct", "follows", "tier")}})
             if row.get("hook") and not ep.get("topic"):
                 ep["topic"] = row["hook"][:80]
             break
@@ -191,6 +192,8 @@ def cmd_log(workspace: Path, args: argparse.Namespace) -> dict[str, Any]:
 
 def cmd_log_ab(workspace: Path, episode: str, variants: list[str], hooks: list[str] | None = None) -> dict[str, Any]:
     """Evaluate Trial Reel A/B variants: Composite = hold3s * sends_pct (>=300 views, >=15% lift)."""
+    if len(variants) < 2:
+        raise ValueError("Need at least 2 --variant specs for an A/B test")
     workspace.mkdir(parents=True, exist_ok=True)
     hooks_map = {k.strip().lower(): v.strip() for h in (hooks or []) if ":" in h for k, v in [h.split(":", 1)]}
     parsed = []
@@ -203,8 +206,8 @@ def cmd_log_ab(workspace: Path, episode: str, variants: list[str], hooks: list[s
         parsed.append({"label": lbl, "views": v_n, "hold3s": h3, "sends_pct": sp, "avg_watch": aw,
                        "composite": round(h3 * sp, 2), "hook": hooks_map.get(lbl, "")})
     parsed.sort(key=lambda x: x["composite"], reverse=True)
-    best, runner = parsed[0], (parsed[1] if len(parsed) > 1 else None)
-    lift = round(((best["composite"] - runner["composite"]) / max(runner["composite"], 0.01)) * 100.0, 1) if runner else 100.0
+    best, runner = parsed[0], parsed[1]
+    lift = round(((best["composite"] - runner["composite"]) / max(runner["composite"], 0.01)) * 100.0, 1)
     confident = all(v["views"] >= 300 for v in parsed) and lift >= 15.0
     res = {
         "date": dt.date.today().isoformat(), "episode": episode, "winner": best["label"],
@@ -275,8 +278,9 @@ def cmd_diagnose(workspace: Path) -> dict[str, Any]:
     p_rank, h_rank, pl_rank = _rank(by_p), _rank(by_h), _rank(by_pl)
     rem_f = max(0, 100_000 - all_agg["follows"])
     breakouts = max(0, math.ceil((rem_f / max(all_agg["follow_conv_pct"] / 100.0, 0.004)) / 1_500_000)) if rem_f else 0
-    ms = next((m for m in MILESTONES_60D if len(rows) <= m["day"]), MILESTONES_60D[-1])
-    pace = "AHEAD_OF_100K_PACE" if all_agg["follows"] >= int(ms["target_followers"] * (len(rows) / ms["day"])) else "BEHIND_PACE"
+    n_eps = max(1, len({r.get("episode") for r in rows}))
+    ms = next((m for m in MILESTONES_60D if n_eps <= m["day"]), MILESTONES_60D[-1])
+    pace = "AHEAD_OF_100K_PACE" if all_agg["follows"] >= int(ms["target_followers"] * min(1.0, n_eps / ms["day"])) else "BEHIND_PACE"
     top_leak = max(((k, v) for k, v in tiers.items() if k.endswith("_LEAK")), key=lambda kv: kv[1], default=("NONE", 0))[0]
     report = {
         "episodes_logged": len(rows), "sprint_pace_status": pace, "primary_bottleneck": top_leak,

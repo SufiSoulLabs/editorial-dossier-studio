@@ -45,10 +45,12 @@ jobs:
           pip install -q -e ".[dev]"
 
       - name: Run full offline pytest suite & validate target episode script (fail-fast)
+        id: ep_meta
         env:
           EPISODE_ID: ${{ inputs.episode_id }}
         run: |
           set -euo pipefail
+          echo "artifact_slug=${EPISODE_ID//\//-}" >> "$GITHUB_OUTPUT"
           pytest tests/ -v
           python3 -m scripts.validate "episodes/${EPISODE_ID}/1_script.json"
           python3 -m scripts.script_lint "episodes/${EPISODE_ID}/1_script.json"
@@ -155,7 +157,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: episode-render-${{ inputs.episode_id }}
+          name: episode-render-${{ steps.ep_meta.outputs.artifact_slug }}
           path: |
             episodes/${{ inputs.episode_id }}/props/*.png
             episodes/${{ inputs.episode_id }}/props/props_manifest.json

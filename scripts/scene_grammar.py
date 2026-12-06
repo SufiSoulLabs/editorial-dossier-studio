@@ -138,6 +138,7 @@ def extract_episode_fingerprint(script: dict[str, Any]) -> dict[str, Any]:
     return {
         "episode_id": script.get("episode_id", "unknown"),
         "opening_world": stages[0].get("world", "daylight") if stages else "daylight",
+        "score_arc": str((script.get("audio_mood") or {}).get("arc") or ""),
         "opener_layout": seq[0][0] if seq else "unknown",
         "opener_camera_path": opener_cam,
         "closer_layout": seq[-1][0] if seq else "unknown",

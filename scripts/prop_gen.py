@@ -284,7 +284,8 @@ def main(
         return
 
     active_style = style or str(doc.get("prop_style") or DEFAULT_STYLE)
-    props_dir = ep_dir / "props"
+    parent_props = ep_dir.parent.parent / "props"
+    props_dir = parent_props if (ep_dir.parent.name == "hook_variants" and parent_props.is_dir()) else (ep_dir / "props")
     props_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = props_dir / "props_manifest.json"
     manifest: dict[str, Any] = (

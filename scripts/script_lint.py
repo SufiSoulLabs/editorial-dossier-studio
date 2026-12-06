@@ -21,7 +21,7 @@ from typing import Any
 
 import numpy as np
 
-from scripts.scene_grammar import DEFAULT_HISTORY_PATH, interpolate_computed_values
+from scripts.scene_grammar import DEFAULT_HISTORY_PATH, interpolate_computed_values, load_history
 
 getcontext().prec = 28
 
@@ -139,19 +139,6 @@ def _extract_frame0_headline(script: dict[str, Any]) -> str:
     return str(interpolate_computed_values(cov_hl, computed)).strip()
 
 
-def _load_recent_history(history_path: Path, n: int = 5) -> list[dict[str, Any]]:
-    if not history_path.exists():
-        return []
-    rows: list[dict[str, Any]] = []
-    for ln in history_path.read_text(encoding="utf-8").splitlines()[-n:]:
-        if ln.strip():
-            try:
-                rows.append(json.loads(ln))
-            except json.JSONDecodeError as exc:
-                print(f"[script_lint] skipping malformed history line: {exc}", file=sys.stderr)
-    return rows
-
-
 def lint_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HISTORY_PATH) -> dict[str, Any]:
     """Score viral readiness & craft (0-100) across 7 dimensions for 1_script.json."""
     warns: list[str] = []
@@ -215,13 +202,13 @@ def lint_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HISTORY_
     worlds = {str(st.get("world", "")) for st in stages}
     if len(stages) >= 3 and "slate" not in worlds:
         deduct("craft", 6, "no Prussian-Slate Noir twist stage (maintain 80/20 paper-to-slate contrast)")
-    hist = _load_recent_history(history_path, n=5)
+    hist = load_history(history_path)[-5:]
     ep_id = str(script.get("episode_id", ""))
-    prior = [h for h in hist if h.get("episode_id") != ep_id]
+    prior = [h for h in hist if h.get("episode_id") != ep_id and h.get("opening_world")]
     if len(prior) >= 3 and stages:
         w0 = str(stages[0].get("world", ""))
         arc0 = str((script.get("audio_mood") or {}).get("arc", ""))
-        if all(h.get("opening_world") == w0 and h.get("score_arc") == arc0 for h in prior[-3:] if h.get("opening_world")):
+        if all(h.get("opening_world") == w0 and (not h.get("score_arc") or h.get("score_arc") == arc0) for h in prior[-3:]):
             deduct("craft", 4, "last 3 episodes share identical opening world + score arc (rotate to beat anti-template filters)")
 
     # 4. Shareability (specificity + DM-send reflex + platform metadata hygiene)

@@ -24,6 +24,8 @@ def _load_declared_props_b64(script: dict[str, Any], ep_dir: Path) -> dict[str, 
     if not prop_keys:
         return {}
     props_dir = ep_dir / "props"
+    if not props_dir.is_dir() and ep_dir.parent.name == "hook_variants" and (ep_dir.parent.parent / "props").is_dir():
+        props_dir = ep_dir.parent.parent / "props"
     props_b64: dict[str, str] = {}
     missing: list[str] = []
     for key in prop_keys:

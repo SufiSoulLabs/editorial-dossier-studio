@@ -217,5 +217,63 @@ def test_growth_ops_full_closed_loop_lifecycle(tmp_path: Path) -> None:
     assert sch["scheduled_days"] == 14 and (ws / "schedule.csv").exists() and (ws / "next_episode_brief.md").exists()
     assert "HIGH_SEQUEL" in (ws / "next_episode_brief.md").read_text(encoding="utf-8")
 
+    with pytest.raises(ValueError, match="at least 2"):
+        cmd_log_ab(ws, "ep003", ["control:500:75:2.0"])
     with pytest.raises(ValueError, match="Invalid --variant"):
-        cmd_log_ab(ws, "ep003", ["bad_spec"])
+        cmd_log_ab(ws, "ep003", ["control:500:75:2.0", "bad_spec"])
+
+
+def test_ponytail_round9_audit_fixes(tmp_path: Path) -> None:
+    """Regression locks for Round 9 audit: score arcs, hook_variants prop reuse, history lint, slug match, swipe escape, multi-platform pace, dead budget helper."""
+    from scripts import budget
+    from scripts.growth_ops import SCORE_ARC_ROTATION
+    from scripts.render import _load_declared_props_b64
+    from scripts.scene_grammar import extract_episode_fingerprint
+    from scripts.voice_dsp import SCORE_ARCS
+
+    # 1. Calendar score arcs match real voice_dsp.SCORE_ARCS
+    assert set(SCORE_ARC_ROTATION) == set(SCORE_ARCS)
+    assert not hasattr(budget, "get_month_spend_usd")
+
+    # 2. hook_variants child script reuses parent episode props/ & CI sanitizes '/' in artifact name
+    ep_dir = tmp_path / "ep006_airline_miles_bank"
+    (ep_dir / "props").mkdir(parents=True)
+    for stem in ("boarding_pass", "boarding_pass_xray"):
+        (ep_dir / "props" / f"{stem}.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    v_dir = ep_dir / "hook_variants" / "v1_bank"
+    v_dir.mkdir(parents=True)
+    loaded = _load_declared_props_b64({"props": [{"key": "boarding_pass"}]}, v_dir)
+    assert set(loaded) == {"boarding_pass", "boarding_pass_xray"}
+    wf_txt = (ROOT / ".github/workflows/render_episode.yml").read_text(encoding="utf-8")
+    assert "artifact_slug=${EPISODE_ID//\\//-}" in wf_txt and "steps.ep_meta.outputs.artifact_slug" in wf_txt
+
+    # 3. extract_episode_fingerprint includes score_arc & script_lint catches 3 repeats without all([]) false positive
+    ep6 = json.loads((ROOT / "episodes/ep006_airline_miles_bank/1_script.json").read_text(encoding="utf-8"))
+    assert extract_episode_fingerprint(ep6)["score_arc"] == "ledger_tension"
+    h_empty = tmp_path / "hist_no_world.jsonl"
+    h_empty.write_text('{"episode_id":"ep001"}\n{"episode_id":"ep002"}\n{"episode_id":"ep003"}\n', encoding="utf-8")
+    assert not any("last 3 episodes" in w for w in lint_script(ep6, history_path=h_empty)["warnings"])
+    h_rep = tmp_path / "hist_repeat.jsonl"
+    h_rep.write_text(
+        "".join(json.dumps({"episode_id": f"ep00{i}", "opening_world": "daylight", "score_arc": "ledger_tension"}) + "\n" for i in (1, 2, 3)),
+        encoding="utf-8",
+    )
+    assert any("last 3 episodes" in w for w in lint_script(ep6, history_path=h_rep)["warnings"])
+
+    # 4, 6, 7. Slugged epNNN_slug calendar sync, pipe/newline swipe escaping, and multi-platform pace counting
+    ws = tmp_path / "growth_r9"
+    cmd_init(ws)
+    for plat, follows in (("ig", 250), ("yt", 100), ("tt", 50)):
+        cmd_log(ws, argparse.Namespace(
+            episode="ep001_free_shipping_tax", platform=plat, pillar="Hidden Mechanism",
+            hook_type="Hidden Cost Receipt", hook="Free shipping | $1,420\ncost",
+            views=10_000, hold3s=82.0, avg_watch=92.0, sends=260, saves=100, follows=follows,
+            viewed_pct=None, drop_second=None,
+        ))
+    cal = json.loads((ws / "series_calendar.json").read_text(encoding="utf-8"))
+    assert cal["sprint"][0]["status"] == "published" and cal["sprint"][0]["episode_id"] == "ep001_free_shipping_tax"
+    swipe_lines = (ws / "hook_swipe_file.md").read_text(encoding="utf-8").splitlines()
+    assert any("Free shipping / $1,420 cost" in ln and ln.count("|") == 8 for ln in swipe_lines[3:])
+    # 1 episode logged across 3 platforms with 400 follows > Day-1 target (3000/14 = 214) -> AHEAD_OF_100K_PACE (3-row bug would demand 642 -> BEHIND)
+    assert cmd_diagnose(ws)["sprint_pace_status"] == "AHEAD_OF_100K_PACE"
+

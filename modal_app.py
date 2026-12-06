@@ -95,21 +95,19 @@ qa_cpu_image = (
 )
 
 
+from scripts.budget import commit_volume_if_changed, count_cache_files, reload_modal_volume
+
+
 def _cache_file_count() -> int:
-    root = Path(CACHE_MOUNT)
-    return sum(1 for _ in root.rglob("*")) if root.exists() else 0
+    return count_cache_files(CACHE_MOUNT)
 
 
-def _commit_if_changed(before: int) -> None:
-    if _cache_file_count() != before:
-        model_cache.commit()
+def _commit_if_changed(before: int) -> int:
+    return commit_volume_if_changed(model_cache, CACHE_MOUNT, before)
 
 
 def _safe_volume_reload() -> None:
-    try:
-        model_cache.reload()
-    except Exception as exc:
-        print(f"[reel-maker] Skipping Volume reload on warm container ({exc})", flush=True)
+    reload_modal_volume(model_cache)
 
 
 def _run_qwen3_core(script: dict[str, Any], speakers: list[str]) -> dict[str, Any]:

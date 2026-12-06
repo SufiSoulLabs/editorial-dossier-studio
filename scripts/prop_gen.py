@@ -16,7 +16,7 @@ from typing import Any
 
 import modal
 
-from scripts.budget import run_billed_modal
+from scripts.budget import commit_volume_if_changed, count_cache_files, reload_modal_volume, run_billed_modal
 from scripts.choreography import check_matte_prop_subject
 
 APP_NAME = "editorial-dossier-prop-gen"
@@ -195,18 +195,12 @@ def generate_props_batch_l40s(specs: list[dict[str, Any]]) -> dict[str, Any]:
     from transformers import AutoModelForImageSegmentation
 
     t_start = time.perf_counter()
-    try:
-        model_cache.reload()
-    except Exception as exc:
-        print(f"[prop-gen] Volume reload skipped: {exc}", flush=True)
-
-    _cc = lambda: sum(1 for _ in Path(CACHE_MOUNT).rglob("*")) if Path(CACHE_MOUNT).exists() else 0
-    cache_n = [_cc()]
-    _commit_if_changed = lambda: (model_cache.commit(), cache_n.__setitem__(0, cur)) if (cur := _cc()) != cache_n[0] else None
+    reload_modal_volume(model_cache, tag="prop-gen")
+    cache_n = count_cache_files(CACHE_MOUNT)
 
     # 1. Generate all raw images in one Z-Image-Turbo (Apache-2.0) pass
     pipe = ZImagePipeline.from_pretrained(GENERATOR_MODEL, torch_dtype=torch.bfloat16)
-    _commit_if_changed()
+    cache_n = commit_volume_if_changed(model_cache, CACHE_MOUNT, cache_n)
     pipe.to("cuda")
 
     raw_map: dict[str, Any] = {}
@@ -264,7 +258,7 @@ def generate_props_batch_l40s(specs: list[dict[str, Any]]) -> dict[str, Any]:
             "sha256_xray": hashlib.sha256(xb).hexdigest()[:16],
         }
     torch.cuda.synchronize()
-    _commit_if_changed()
+    commit_volume_if_changed(model_cache, CACHE_MOUNT, cache_n)
     return {"props": results, "elapsed_s": round(time.perf_counter() - t_start, 3)}
 
 
@@ -285,7 +279,7 @@ def main(
 
     active_style = style or str(doc.get("prop_style") or DEFAULT_STYLE)
     parent_props = ep_dir.parent.parent / "props"
-    props_dir = parent_props if (ep_dir.parent.name == "hook_variants" and parent_props.is_dir()) else (ep_dir / "props")
+    props_dir = parent_props if ep_dir.parent.name == "hook_variants" else (ep_dir / "props")
     props_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = props_dir / "props_manifest.json"
     manifest: dict[str, Any] = (

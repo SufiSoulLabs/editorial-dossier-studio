@@ -36,7 +36,7 @@ def test_script_lint_decimal_formulas_slop_fk_and_real_episodes() -> None:
     bad_math = verify_computed_formulas({
         "wrong": {"expr": "10 - 3", "expected": "8"},
         "unsafe": {"expr": "__import__('os').system('echo hi')", "expected": "0"},
-        "huge_pow": {"expr": "2 ** 99", "expected": "0"},
+        "huge_pow": {"expr": "2 ** 9999", "expected": "0"},
     })
     assert len(bad_math) == 3
 
@@ -280,4 +280,63 @@ def test_ponytail_round9_audit_fixes(tmp_path: Path) -> None:
     assert any("Free shipping / $1,420 cost" in ln and ln.count("|") == 8 for ln in swipe_lines[3:])
     # 1 episode logged across 3 platforms with 400 follows > Day-1 target (3000/14 = 214) -> AHEAD_OF_100K_PACE (3-row bug would demand 642 -> BEHIND)
     assert cmd_diagnose(ws)["sprint_pace_status"] == "AHEAD_OF_100K_PACE"
+
+
+def test_ponytail_round11_audit_fixes(tmp_path: Path) -> None:
+    """Regression locks for Round 11 audit: compounding math, sequel dedup, smooth pace, custom-slug variants, stdlib lint, shared Volume helpers."""
+    import types
+    from scripts.budget import commit_volume_if_changed, count_cache_files, reload_modal_volume
+    from scripts.scene_grammar import check_anti_repeat, extract_episode_fingerprint
+
+    # 1. Compounding exponents (** 360) + negative round() digits work, and script_lint has no numpy import
+    assert verify_computed_formulas({
+        "r": {"expr": "0.0642 / 12", "expected": "0.00535"},
+        "pmt": {"expr": "round(400000 * r * (1 + r) ** 360 / ((1 + r) ** 360 - 1), 2)", "expected": "2507.26"},
+        "rounded_hundreds": {"expr": "round(62560, -2)", "expected": "62600"},
+    }) == []
+    assert "numpy" not in (ROOT / "scripts/script_lint.py").read_text(encoding="utf-8")
+
+    # 2. Multi-platform breakout queues only 2 sequels (not 6), and Day-15 pace interpolates smoothly from Day-14 (target 4,062)
+    ws = tmp_path / "growth_r11"
+    cmd_init(ws)
+    for plat in ("ig", "yt", "tt"):
+        cmd_log(ws, argparse.Namespace(
+            episode="ep001_free_shipping_tax", platform=plat, pillar="Hidden Mechanism",
+            hook_type="Hidden Cost Receipt", hook="Free shipping costs $1,420",
+            views=10_000, hold3s=82.0, avg_watch=92.0, sends=260, saves=100, follows=100,
+            viewed_pct=None, drop_second=None,
+        ))
+    cal = json.loads((ws / "series_calendar.json").read_text(encoding="utf-8"))
+    assert sum(1 for e in cal["sprint"] if e.get("priority") == "HIGH_SEQUEL") == 2
+
+    ws_pace = tmp_path / "growth_pace"
+    cmd_init(ws_pace)
+    for d in range(1, 16):
+        cmd_log(ws_pace, argparse.Namespace(
+            episode=f"ep{d:03d}", platform="ig", pillar="Hidden Mechanism",
+            hook_type="Hidden Cost Receipt", hook="", views=10_000, hold3s=72.0,
+            avg_watch=78.0, sends=150, saves=50, follows=350, viewed_pct=None, drop_second=None,
+        ))
+    assert cmd_diagnose(ws_pace)["sprint_pace_status"] == "AHEAD_OF_100K_PACE"
+
+    # 3. Custom-slug hook variant matches parent in history.jsonl instead of self-failing anti-repeat
+    ep6 = json.loads((ROOT / "episodes/ep006_airline_miles_bank/1_script.json").read_text(encoding="utf-8"))
+    ep6["episode_id"] = "airline_miles_bank"
+    h_custom = tmp_path / "hist_custom.jsonl"
+    h_custom.write_text(json.dumps(extract_episode_fingerprint(ep6)) + "\n", encoding="utf-8")
+    assert check_anti_repeat({**ep6, "episode_id": "airline_miles_bank_hook_v1"}, history_path=h_custom) == []
+
+    # 4. Shared Modal Volume helpers handle warm reload errors & commit only on file-count delta
+    cdir, commits = tmp_path / "vol", [0]
+    cdir.mkdir()
+    fake_vol = types.SimpleNamespace(
+        reload=lambda: (_ for _ in ()).throw(RuntimeError("open xet log")),
+        commit=lambda: commits.__setitem__(0, commits[0] + 1),
+    )
+    reload_modal_volume(fake_vol, tag="test")
+    n0 = count_cache_files(cdir)
+    assert commit_volume_if_changed(fake_vol, cdir, n0) == n0 and commits[0] == 0
+    (cdir / "model.bin").write_bytes(b"x")
+    assert commit_volume_if_changed(fake_vol, cdir, n0) == n0 + 1 and commits[0] == 1
+
 

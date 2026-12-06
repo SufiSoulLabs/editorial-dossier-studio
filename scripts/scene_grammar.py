@@ -166,7 +166,8 @@ def check_anti_repeat(script: dict[str, Any], history_path: Path = DEFAULT_HISTO
     ep_id = fp["episode_id"]
     ep_m = re.match(r"^ep(\d+)", str(ep_id), flags=re.IGNORECASE)
     rows = load_history(history_path)
-    ep_idx = next((i for i, r in enumerate(rows) if r.get("episode_id") == ep_id), None)
+    base_id = str(ep_id).split("_hook_", 1)[0]
+    ep_idx = next((i for i, r in enumerate(rows) if r.get("episode_id") in (ep_id, base_id)), None)
     if ep_idx is not None:
         all_prior = rows[:ep_idx]
     elif ep_m:

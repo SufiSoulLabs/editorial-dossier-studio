@@ -251,11 +251,7 @@
 
       let tx = rect.cx, ty = rect.cy, tw = rect.w * 0.42, th = 42;
       if (actor.type === "receipt_card" && (typeof spec.target_row === "number" || spec.target_row === "footer")) {
-        const rows = actor.rows || [];
-        const cardW = Math.min(rect.w, 600), cx0 = rect.cx - Math.round(cardW / 2);
-        const topPad = actor.callback_pill || actor.mutated_banner ? 40 : 0;
-        const cardH = Math.min(rect.h - topPad, Math.max(300, 126 + rows.length * 58 + 92));
-        const cy0 = rect.y + topPad + Math.round((rect.h - topPad - cardH) / 2);
+        const { cardW, cx0, cardH, cy0 } = window.GrammarActors.receiptCardLayout(actor, rect);
         if (spec.target_row === "footer") {
           ty = cy0 + cardH - 38; tx = cx0 + cardW * 0.835; tw = cardW * 0.28; th = 44;
         } else {

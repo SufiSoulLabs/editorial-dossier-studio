@@ -168,8 +168,8 @@
       });
       ctx.restore();
     }
-    if (hasBreak) {
-      const bp = motion.stampProg > 0 ? motion.stampProg : 1;
+    if (hasBreak && (motion.stampProg ?? 1) > 0.05) {
+      const bp = motion.stampProg ?? 1;
       const by = compactBreak ? py + plateH - 122 : py + 414, bH = compactBreak ? 108 : 114;
       const colW = Math.floor((rect.w - 24) / actor.breakdown.length);
       ctx.save(); ctx.globalAlpha *= bp;
@@ -187,17 +187,17 @@
     ctx.restore();
   }
 
+  function receiptCardLayout(actor, rect) {
+    const rows = actor.rows || [], cardW = Math.min(rect.w, 600), cx0 = rect.cx - Math.round(cardW / 2), rowStep = 58, topPad = actor.callback_pill || actor.mutated_banner ? 40 : 0, cardH = Math.min(rect.h - topPad, Math.max(300, 126 + rows.length * rowStep + 92));
+    return { rows, cardW, cx0, rowStep, cardH, cy0: rect.y + topPad + Math.round((rect.h - topPad - cardH) / 2) };
+  }
   function drawReceiptCard(ctx, actor, rect, motion, isSlate, stage, frame) {
     const Pr = P(), CA = window.GrammarCinemaActors;
     const mut = CA ? CA.evalMutationState(actor, stage, frame) : { active: false, prog: 0 };
     const xray = Boolean(actor.xray || motion.xraySplit > 0.5);
     const pal = T().getSurfacePalette(xray || isSlate);
     const bg = xray || isSlate ? pal.cardRgba : pal.card, ink = pal.ink, muted = pal.muted, loss = pal.loss;
-    const rows = actor.rows || [];
-    const cardW = Math.min(rect.w, 600), cx0 = rect.cx - Math.round(cardW / 2), rowStep = 58;
-    const topPad = actor.callback_pill || actor.mutated_banner ? 40 : 0;
-    const cardH = Math.min(rect.h - topPad, Math.max(300, 126 + rows.length * rowStep + 92));
-    const cy0 = rect.y + topPad + Math.round((rect.h - topPad - cardH) / 2);
+    const { rows, cardW, cx0, rowStep, cardH, cy0 } = receiptCardLayout(actor, rect);
 
     ctx.save();
     if (actor.callback_pill && CA) CA.drawMutateBanner(ctx, { tag: actor.callback_pill }, rect.cx, cy0, cardW, 1);
@@ -316,7 +316,7 @@
     ctx.save();
     ctx.globalAlpha *= motion.alpha;
     const layout = stage?.scene_graph?.layout;
-    if ((layout === "split_lr" || layout === "asymmetric_2_1") && /^(left|right|main|aside)$/.test(actor.slot || "")) { ctx.beginPath(); ctx.rect(rect.x, 378, rect.w, 828); ctx.clip(); }
+    if ((layout === "split_lr" || layout === "asymmetric_2_1") && (!actor.slot || /^(left|right|main|aside|primary)$/.test(actor.slot))) { ctx.beginPath(); ctx.rect(rect.x, 378, rect.w, 828); ctx.clip(); }
     ctx.translate(motion.dx, motion.dy);
     if (actor.type !== "gouache_prop" && typeof motion.scale === "number" && Math.abs(motion.scale - 1) > 0.001) {
       ctx.translate(rect.cx, rect.cy); ctx.scale(motion.scale, motion.scale); ctx.translate(-rect.cx, -rect.cy);
@@ -343,7 +343,7 @@
     ctx.restore();
   }
 
-  const api = { drawMeasuredText, drawStatPlate, renderActor };
+  const api = { drawMeasuredText, drawStatPlate, receiptCardLayout, renderActor };
   if (typeof window !== "undefined") window.GrammarActors = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

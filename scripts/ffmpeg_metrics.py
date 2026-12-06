@@ -48,7 +48,7 @@ PERIPHERAL_SLOTS = frozenset({"header", "footer", "badge_tr", "cold_headline"})
 _LEGACY_EP_RE = re.compile(r"^ep(\d+)(?:_|$)", re.IGNORECASE)
 _VER_RE = re.compile(r"v?(\d+)\.(\d+)", re.IGNORECASE)
 ACTOR_BEAT_FIELDS = ("enter_beat", "exit_beat", "mutate_beat", "ribbon_enter_beat", "footer_enter_beat")
-SUBITEM_BEAT_FIELDS = ("rows", "steps", "columns", "cards")
+SUBITEM_BEAT_FIELDS = ("rows", "steps", "bars", "columns", "cards")
 
 
 def _pacing_tuple(raw: Any) -> tuple[int, int]:

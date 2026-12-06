@@ -364,39 +364,51 @@
             "type": "receipt_card",
             "slot": "primary",
             "enter_beat": "B11",
-            "mutate_beat": "B12",
+            "exit_beat": "B12",
             "xray": true,
             "merchant": "RETAIL BREAKAGE LEDGER",
-            "subtitle": "PER {card_usd} CARD SOLD",
-            "mutated_banner": { "old": "RETAIL SALE", "next": "UNSPENT CARD" },
+            "subtitle": "PER {card_usd} UNSPENT CARD",
             "rows": [
               {
                 "label": "MERCHANDISE COST",
-                "value": "{goods_neg_usd}",
-                "mutated_value": "{zero_usd}",
+                "value": "{zero_usd}",
                 "enter_beat": "B11"
               },
               {
                 "label": "PROFIT MARGIN",
-                "value": "{sale_margin_pct}",
-                "mutated_value": "{breakage_margin_pct}",
-                "mutated_accent": "loss",
+                "value": "{breakage_margin_pct}",
+                "accent": "loss",
                 "enter_beat": "B11"
               },
               {
                 "label": "STORE KEEPS",
-                "value": "{sale_profit_usd}",
-                "mutated_value": "{breakage_profit_usd}",
-                "mutated_accent": "loss",
-                "mutated_circle": true,
+                "value": "{breakage_profit_usd}",
+                "accent": "loss",
                 "highlight": true,
                 "enter_beat": "B11"
               }
             ],
-            "footer_label": "PROFIT MULTIPLIER",
-            "footer_value": "{profit_mult} HIGHER",
-            "footer_enter_beat": "B12",
+            "footer_label": "NORMAL RETAIL PROFIT",
+            "footer_value": "{sale_profit_usd}",
             "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 12 }
+          },
+          {
+            "id": "s3_climax",
+            "type": "stat_plate",
+            "slot": "primary",
+            "enter_beat": "B12",
+            "framed": true,
+            "eyebrow": "UNSPENT CARD PROFIT",
+            "value": "{profit_mult}",
+            "sublabel": "VS NORMAL RETAIL SALE",
+            "stamp": "{breakage_margin_pct} MARGIN",
+            "accent": "loss",
+            "breakdown": [
+              { "label": "SALE", "value": "{sale_profit_usd}", "accent": "brass" },
+              { "label": "UNSPENT", "value": "{breakage_profit_usd}", "accent": "loss" },
+              { "label": "U.S. FLOAT", "value": "{unspent_us_usd}", "accent": "gain" }
+            ],
+            "verbs": { "verb": "stamp_slam", "dur_f": 12 }
           }
         ]
       },
@@ -436,8 +448,7 @@
           "emphasis_words": ["Ten", "profit", "nothing"],
           "hold_ms": 300,
           "foley": "heavy_ink_stamp",
-          "action": { "op": "flip_ledger", "target": "s3_receipt" },
-          "verbs": [{ "actor": "s3_receipt", "verb": "stamp_slam", "dur_f": 12 }]
+          "action": { "op": "slam_climax", "target": "s3_climax" }
         }
       ]
     },

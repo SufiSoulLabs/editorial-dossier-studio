@@ -232,3 +232,117 @@ def test_skip_audit_true_locked_to_two_rgb_echo_calls_only() -> None:
     # Verify both remaining calls are the decorative RGB chromatic-aberration echoes
     for _, line_text in cinema_hits:
         assert "rgba(255,90,90,0.75)" in line_text or "rgba(56,223,201,0.75)" in line_text
+
+
+_CAM_HARNESS_JS = r"""
+global.window = global;
+require('./web/ae_core.js'); require('./web/layouts.js'); require('./web/verbs.js');
+const GS = require('./web/camera.js'), A = window.AECore, L = window.GrammarLayouts;
+function makeMatCtx() {
+  let m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }; const stk = [];
+  return { globalAlpha: 1, save() { stk.push({ ...m }); }, restore() { m = stk.pop() || m; },
+    translate(tx, ty) { m = { ...m, e: m.a * tx + m.c * ty + m.e, f: m.b * tx + m.d * ty + m.f }; },
+    scale(sx, sy) { m = { ...m, a: m.a * sx, b: m.b * sx, c: m.c * sy, d: m.d * sy }; },
+    rotate(r) { const cs = Math.cos(r), sn = Math.sin(r); m = { a: m.a * cs + m.c * sn, b: m.b * cs + m.d * sn, c: -m.a * sn + m.c * cs, d: -m.b * sn + m.d * cs, e: m.e, f: m.f }; },
+    beginPath() {}, rect() {}, clip() {}, getTransform() { return { ...m }; } };
+}
+function projRect(r, m) {
+  const pts = [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]];
+  const xs = pts.map(([x, y]) => m.a * x + m.c * y + m.e), ys = pts.map(([x, y]) => m.b * x + m.d * y + m.f);
+  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+}
+function stubStageEnv(fn) { A.drawDraftingPaper = A.drawSlateStudio = A.drawStudioHorizon = () => {}; window.GrammarActors = { renderActor(ctx, a, rect) { if (rect) fn(a.id, rect, ctx.getTransform()); } }; }
+"""
+
+
+def test_js_lane2_camera_cue_clamps_ep006_visible_union() -> None:
+    js = _CAM_HARNESS_JS + r"""
+    const mkS4 = (sc) => ({
+      stage_id: 'S4', start_frame: 0, end_frame: 120, camera_transition: 'paper_pull', world: 'daylight',
+      scene_graph: { layout: 'split_lr', actors: [{ id: 's4_passport', type: 'gouache_prop', slot: 'left' }, { id: 's4_plaque', type: 'pull_quote', slot: 'right' }] },
+      beats: [{ beat_id: 'B15', start_frame: 0, end_frame: 60, camera_cue: { op: 'zoom_in', target: 's4_passport', scale: sc, dur_f: 16 } }],
+    });
+    const cases = [['ep006_s4_b15_116', mkS4(1.16)], ['ep006_s4_b15_104', mkS4(1.04)], ['ep006_s2_b06_stack_tb', {
+      stage_id: 'S2', start_frame: 0, end_frame: 120, camera_transition: 'paper_pull', world: 'paper',
+      scene_graph: { layout: 'stack_tb', actors: [{ id: 's2_tag', type: 'gouache_prop', slot: 'top' }, { id: 's2_chart', type: 'chart_plot', slot: 'bottom' }] },
+      beats: [{ beat_id: 'B06', start_frame: 0, end_frame: 60, camera_cue: { op: 'zoom_in', target: 's2_chart', scale: 1.09, dur_f: 16 } }],
+    }]];
+    const out = { hasExport: typeof GS.evalLane2CameraCue === 'function', cases: {} };
+    for (const [name, st] of cases) {
+      const rendered = {}, pre = [], worst = [];
+      stubStageEnv((id, rect, mat) => { rendered[id] = projRect(rect, mat); });
+      GS.renderStage(makeMatCtx(), st, 24, { stages: [st], fps: 30 });
+      if (out.hasExport) {
+        const slots = L.solveLayout(st.scene_graph.layout, st.scene_graph.actors);
+        const rects = Object.fromEntries(st.scene_graph.actors.map((a) => [a.id, slots[a.slot]])), vis = Object.values(rects);
+        for (const f of [8, 24]) {
+          const cue = GS.evalLane2CameraCue(st, rects, f, vis);
+          const cc = makeMatCtx(); cc.translate(cue.cx, cue.cy); cc.scale(cue.scale, cue.scale); cc.translate(-cue.cx, -cue.cy);
+          for (const r of vis) pre.push(projRect(r, cc.getTransform()));
+          for (const dx of [-5.0, 5.0]) for (const dy of [-4.3, 4.3]) for (const rot of [-0.0022, 0.0022]) {
+            const cw = makeMatCtx(); A.applyCam(cw, { x: dx, y: dy, zoom: 1.0, rot }, 1.0, { cx: 476, cy: 792 });
+            cw.translate(cue.cx, cue.cy); cw.scale(cue.scale, cue.scale); cw.translate(-cue.cx, -cue.cy);
+            for (const r of vis) worst.push(projRect(r, cw.getTransform()));
+          }
+        }
+      }
+      out.cases[name] = { rendered, pre, worst };
+    }
+    console.log(JSON.stringify(out));
+    """
+    res = _run_node_json(js)
+    breaches = [
+        f"{n}/{aid}:{ {k: round(v, 2) for k, v in b.items()} }"
+        for n, d in res["cases"].items()
+        for aid, b in d["rendered"].items()
+        if b["left"] < 64.0 or b["right"] > 888.0 or b["top"] < 378.0 or b["bottom"] > 1206.0
+    ]
+    assert not breaches, f"Rendered SAFE overflow: {breaches}"
+    assert res["hasExport"] is True, "GrammarScene.evalLane2CameraCue must be exported"
+    for name, data in res["cases"].items():
+        for b in data["pre"]:
+            assert b["left"] >= 69.99 and b["right"] <= 882.01 and b["top"] >= 383.99 and b["bottom"] <= 1200.01, f"{name} pre: {b}"
+        for b in data["worst"]:
+            assert b["left"] >= 64.0 and b["right"] <= 888.0 and b["top"] >= 378.0 and b["bottom"] <= 1206.0, f"{name} worst: {b}"
+
+
+def test_js_lane2_camera_cue_preserves_compact_single_actor_zoom() -> None:
+    js = _CAM_HARNESS_JS + r"""
+    const r = { x: 276, y: 572, w: 400, h: 440, cx: 476, cy: 792 };
+    const st = { beats: [{ beat_id: 'B01', start_frame: 0, end_frame: 40, camera_cue: { op: 'zoom_in', target: 'solo', scale: 1.16, dur_f: 16 } }] };
+    const cue = GS.evalLane2CameraCue(st, { solo: r }, 20, [r]);
+    const c = makeMatCtx(); c.translate(cue.cx, cue.cy); c.scale(cue.scale, cue.scale); c.translate(-cue.cx, -cue.cy);
+    console.log(JSON.stringify({ cue, box: projRect(r, c.getTransform()) }));
+    """
+    res = _run_node_json(js)
+    assert res["cue"]["scale"] == pytest.approx(1.16, abs=1e-9)
+    b = res["box"]
+    assert 70.0 <= b["left"] and b["right"] <= 882.0 and 384.0 <= b["top"] and b["bottom"] <= 1200.0
+
+
+def test_js_apply_cam_safe_pivot_and_fg_zoom_cap() -> None:
+    js = _CAM_HARNESS_JS + r"""
+    const cDef = makeMatCtx(); A.applyCam(cDef, { x: 0, y: 0, zoom: 1.05, rot: 0 }, 1.0); const mDef = cDef.getTransform();
+    const defFixed = { x: mDef.a * 540 + mDef.c * 960 + mDef.e, y: mDef.b * 540 + mDef.d * 960 + mDef.f };
+    const cPiv = makeMatCtx(); A.applyCam(cPiv, { x: 0, y: 0, zoom: 0.93, rot: 0 }, 1.0, { cx: 476, cy: 792 }); const mPiv = cPiv.getTransform();
+    const pivFixed = { x: mPiv.a * 476 + mPiv.c * 792 + mPiv.e, y: mPiv.b * 476 + mPiv.d * 792 + mPiv.f };
+    const full = { x: 72, y: 386, w: 808, h: 812 }, lim = { left: 1e9, right: -1e9, top: 1e9, bottom: -1e9 }, stLim = { left: 1e9, right: -1e9, top: 1e9, bottom: -1e9 };
+    const acc = (t, b) => { t.left = Math.min(t.left, b.left); t.right = Math.max(t.right, b.right); t.top = Math.min(t.top, b.top); t.bottom = Math.max(t.bottom, b.bottom); };
+    for (const bz of [1.05, 1.02, 1.024, 0.93]) for (let f = 0; f <= 300; f += 5) {
+      const cam = A.computeCamera(f, { x: 0, y: 0, zoom: bz }), fg = Object.assign({}, cam, { zoom: Math.min(1.0, cam.zoom) });
+      const c = makeMatCtx(); A.applyCam(c, fg, 1.0, { cx: 476, cy: 792 }); acc(lim, projRect(full, c.getTransform()));
+    }
+    stubStageEnv((_id, rect, mat) => acc(stLim, projRect(rect, mat)));
+    for (const mode of ['zoom_detail', 'dolly']) {
+      const st = { stage_id: 'S1', start_frame: 0, end_frame: 300, camera_transition: mode, world: 'daylight',
+        scene_graph: { layout: 'solo_center', actors: [{ id: 'a1', type: 'gouache_prop', slot: 'primary' }] }, beats: [] };
+      for (let f = 0; f <= 300; f += 10) GS.renderStage(makeMatCtx(), st, f, { stages: [st], fps: 30 });
+    }
+    console.log(JSON.stringify({ defFixed, pivFixed, lim, stLim }));
+    """
+    res = _run_node_json(js)
+    assert res["defFixed"]["x"] == pytest.approx(540.0, abs=1e-6) and res["defFixed"]["y"] == pytest.approx(960.0, abs=1e-6)
+    for box in (res["stLim"], res["lim"]):
+        assert box["left"] >= 64.0 and box["right"] <= 888.0 and box["top"] >= 378.0 and box["bottom"] <= 1206.0, f"Foreground SAFE overflow: {box}"
+    assert res["pivFixed"]["x"] == pytest.approx(476.0, abs=1e-6) and res["pivFixed"]["y"] == pytest.approx(792.0, abs=1e-6)
+

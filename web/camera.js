@@ -19,28 +19,60 @@
     return [idx * 1180, 0];
   }
 
-  function _evalLane2CameraCue(stage, actorRects, frame) {
+  function _rectsUnion(rects) {
+    if (!Array.isArray(rects) || !rects.length) return null;
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    for (const r of rects) {
+      if (!r || !Number.isFinite(r.x) || !Number.isFinite(r.y) || !Number.isFinite(r.w) || !Number.isFinite(r.h) || r.w <= 0 || r.h <= 0) continue;
+      if (r.x < x1) x1 = r.x;
+      if (r.y < y1) y1 = r.y;
+      if (r.x + r.w > x2) x2 = r.x + r.w;
+      if (r.y + r.h > y2) y2 = r.y + r.h;
+    }
+    return x1 < x2 && y1 < y2 ? { x1, y1, x2, y2 } : null;
+  }
+
+  function _clampCueToUnion(scale, cx, cy, u, safe) {
+    const safeCx = safe.x + safe.w / 2, safeCy = safe.y + safe.h / 2;
+    if (!u) return { scale: 1.0, cx: safeCx, cy: safeCy };
+    const bx1 = safe.x + 6, bx2 = safe.x2 - 6, by1 = safe.y + 6, by2 = safe.y2 - 6;
+    const maxSafeScale = Math.max(
+      1.0,
+      Math.min((bx2 - bx1) / Math.max(1, u.x2 - u.x1), (by2 - by1) / Math.max(1, u.y2 - u.y1)),
+    );
+    const s = Math.min(Math.max(1.0, scale), maxSafeScale);
+    if (s <= 1.0001) return { scale: 1.0, cx: safeCx, cy: safeCy };
+    const cxMin = (s * u.x2 - bx2) / (s - 1), cxMax = (s * u.x1 - bx1) / (s - 1);
+    const cyMin = (s * u.y2 - by2) / (s - 1), cyMax = (s * u.y1 - by1) / (s - 1);
+    const clampedCx = cxMin <= cxMax ? Math.max(cxMin, Math.min(cxMax, cx)) : (cxMin + cxMax) / 2;
+    const clampedCy = cyMin <= cyMax ? Math.max(cyMin, Math.min(cyMax, cy)) : (cyMin + cyMax) / 2;
+    return { scale: s, cx: clampedCx, cy: clampedCy };
+  }
+
+  function _evalLane2CameraCue(stage, actorRects, frame, visibleRects) {
     const A = AE(), safe = GL().SAFE;
-    let curScale = 1.0, curCx = safe.x + safe.w / 2, curCy = safe.y + safe.h / 2;
+    const safeCx = safe.x + safe.w / 2, safeCy = safe.y + safe.h / 2;
+    const baseUnion = _rectsUnion(visibleRects);
+    let fallbackUnion = baseUnion;
+    let curScale = 1.0, curCx = safeCx, curCy = safeCy;
     for (const bt of (stage.beats || [])) {
       const cue = bt.camera_cue;
       if (!cue || frame < bt.start_frame) continue;
       const dur = Math.max(6, Number(cue.dur_f || 16));
       const p = A.aeEase(A.clamp01((frame - bt.start_frame) / dur));
       const targetRect = cue.target && actorRects[cue.target] ? actorRects[cue.target] : null;
+      const beatUnion = baseUnion || (targetRect ? _rectsUnion([targetRect]) : fallbackUnion);
+      if (!baseUnion && targetRect) fallbackUnion = beatUnion;
       const reqScale = Math.min(1.18, Math.max(1.0, Number(cue.scale || 1.16)));
-      const maxSafeScale = targetRect && targetRect.w > safe.w * 0.82 ? 1.03 : reqScale;
-      const goalScale = cue.op === "pull_back" ? 1.0 : Math.min(reqScale, maxSafeScale);
-      const rawCx = cue.op === "pull_back" ? safe.x + safe.w / 2 : (targetRect ? targetRect.cx : safe.x + safe.w / 2);
-      const rawCy = cue.op === "pull_back" ? safe.y + safe.h / 2 : (targetRect ? targetRect.cy + Number(cue.offset_y || 0) : safe.y + safe.h / 2);
-      const padX = (safe.w / 2) / Math.max(1, goalScale), padY = (safe.h / 2) / Math.max(1, goalScale);
-      const goalCx = Math.max(safe.x + padX, Math.min(safe.x2 - padX, rawCx));
-      const goalCy = Math.max(safe.y + padY, Math.min(safe.y2 - padY, rawCy));
-      curScale = A.lerp(curScale, goalScale, p);
-      curCx = A.lerp(curCx, goalCx, p);
-      curCy = A.lerp(curCy, goalCy, p);
+      const rawScale = cue.op === "pull_back" ? 1.0 : reqScale;
+      const rawCx = cue.op === "pull_back" ? safeCx : (targetRect ? targetRect.cx : safeCx);
+      const rawCy = cue.op === "pull_back" ? safeCy : (targetRect ? targetRect.cy + Number(cue.offset_y || 0) : safeCy);
+      const goal = _clampCueToUnion(rawScale, rawCx, rawCy, beatUnion, safe);
+      curScale = A.lerp(curScale, goal.scale, p);
+      curCx = A.lerp(curCx, goal.cx, p);
+      curCy = A.lerp(curCy, goal.cy, p);
     }
-    return { scale: curScale, cx: curCx, cy: curCy };
+    return _clampCueToUnion(curScale, curCx, curCy, baseUnion || fallbackUnion, safe);
   }
 
   function computeSplitGlideProgress(layoutName, actors, stage, frame) {
@@ -91,8 +123,17 @@
       if (m.rgbSplit > rgbSplit) rgbSplit = m.rgbSplit;
     }
 
-    // Lane-2 strictly clipped documentary camera_cue zoom (Lane 1 masthead + Lane 3 captions stay rock-steady!)
-    const cue = _evalLane2CameraCue(stage, actorRects, frame);
+    // Lane-2 strictly clipped documentary camera_cue zoom clamped to all visible actors (Lane 1 + Lane 3 stay rock-steady!)
+    const visibleRects = [];
+    for (const a of actors) {
+      if (a.type === "connector_arrow" || a.type === "kinetic_intercut") continue;
+      if (!(motions[a.id]?.alpha > 0.05)) continue;
+      const r = actorRects[a.id];
+      if (r && Number.isFinite(r.x) && Number.isFinite(r.y) && Number.isFinite(r.w) && Number.isFinite(r.h) && r.w > 0 && r.h > 0) {
+        visibleRects.push(r);
+      }
+    }
+    const cue = _evalLane2CameraCue(stage, actorRects, frame, visibleRects);
     const zoomed = cue.scale > 1.002;
     ctx.save();
     if (zoomed) {
@@ -192,8 +233,11 @@
     }
 
     // Outgoing actors ALWAYS stay clamped alive >= cut (never erased into a blank frame during silence vacuum!)
+    const safe = GL().SAFE;
+    const safePivot = { cx: safe.x + safe.w / 2, cy: safe.y + safe.h / 2 };
+    const fgCam = Object.assign({}, cam, { zoom: Math.min(1.0, cam.zoom) });
     ctx.save();
-    A.applyCam(ctx, cam, 1.0);
+    A.applyCam(ctx, fgCam, 1.0, safePivot);
     if (isContinuous && prevStage) {
       window.__AUDIT_SKIP_CANVAS_TEXT__ = true;
       ctx.save();
@@ -273,7 +317,7 @@
     A.applyPrintCraftPass(ctx, 0, cam, isSlate);
   }
 
-  const api = { computeSplitGlideProgress, renderStage, renderCover };
+  const api = { computeSplitGlideProgress, evalLane2CameraCue: _evalLane2CameraCue, renderStage, renderCover };
   if (typeof window !== "undefined") window.GrammarScene = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

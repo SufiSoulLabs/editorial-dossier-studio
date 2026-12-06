@@ -1,0 +1,554 @@
+{
+  "$schema": "reel-maker/script-v1.json",
+  "episode_id": "ep007_gift_card_breakage",
+  "pacing_version": "v5.4",
+  "title": "The $27B Drawer: Why Retailers Love Unspent Gift Cards",
+  "target_duration_s": 44.5,
+  "art_seed": 7019,
+  "computed_formulas": {
+    "card_val": { "expr": "100", "expected": "100" },
+    "goods_cost": { "expr": "70", "expected": "70" },
+    "overhead_cost": { "expr": "20", "expected": "20" },
+    "sale_profit": { "expr": "card_val - goods_cost - overhead_cost", "expected": "10" },
+    "sale_margin": { "expr": "(sale_profit / card_val) * 100", "expected": "10" },
+    "breakage_profit": { "expr": "card_val - 0", "expected": "100" },
+    "breakage_margin": { "expr": "(breakage_profit / card_val) * 100", "expected": "100" },
+    "profit_mult": { "expr": "breakage_profit / sale_profit", "expected": "10" },
+    "unspent_us": { "expr": "27", "expected": "27" },
+    "loan_apr": { "expr": "0", "expected": "0" }
+  },
+  "computed_values": {
+    "card_usd": "$100",
+    "goods_neg_usd": "-$70",
+    "overhead_neg_usd": "-$20",
+    "sale_profit_usd": "$10",
+    "sale_margin_pct": "10%",
+    "zero_usd": "$0",
+    "breakage_profit_usd": "$100",
+    "breakage_margin_pct": "100%",
+    "profit_mult": "10X",
+    "unspent_us_usd": "$27B",
+    "loan_apr_pct": "0%"
+  },
+  "voice": {
+    "engine": "qwen3_custom",
+    "speaker": "ryan",
+    "base_persona": "Intimate, deadpan American editorial narrator. Close-mic studio authority, crisp consonants, unhurried dry wit, zero hype.",
+    "target_wpm": 152
+  },
+  "audio_mood": {
+    "key": "Cm",
+    "bpm": 66,
+    "arc": "noir_investigative"
+  },
+  "loop_bridge": {
+    "enabled": true,
+    "full_sentence": "Which is why stores love plastic cards, they hope you never spend it.",
+    "split_after_word": "cards"
+  },
+  "social_metadata": {
+    "youtube_title": "The $27B Drawer: Why Stores Love Unspent Gift Cards",
+    "instagram_caption": "A $100 retail sale leaves ~$10 profit. An unspent $100 gift card leaves $100 — 10X the profit for shipping zero goods. Retailers legally book it as breakage, and Americans hold $27B in forgotten cards.",
+    "hashtags": ["#exhibitb", "#consumereconomics", "#hiddenmath", "#retail", "#personalfinance"],
+    "send_persona": "Friend with a stack of unspent birthday gift cards in their kitchen drawer — 'Wait till you hear what stores call these.'",
+    "pinned_comment": "How many unspent gift cards are sitting in your kitchen drawer right now?"
+  },
+  "props": [
+    {
+      "key": "gift_sleeve",
+      "subject": "single isolated flat matte terracotta and cream heavy archival paper gift card folder sleeve slightly open with a blank cream card tucked inside and bold dark charcoal ink outlines, zero lettering",
+      "seed": 711
+    },
+    {
+      "key": "junk_drawer",
+      "subject": "single isolated flat matte ochre and dark slate archival paper shallow desk drawer box viewed from slightly above holding neat folded cream paper slips and a small twine roll, bold dark charcoal ink outlines, zero lettering",
+      "seed": 712
+    },
+    {
+      "key": "paper_bag",
+      "subject": "single isolated flat matte cream kraft archival paper retail shopping bag with twisted ochre paper handles and clean vertical fold creases, bold dark charcoal ink outlines, zero lettering",
+      "seed": 713
+    },
+    {
+      "key": "safe_dial",
+      "subject": "single isolated flat matte dark slate and warm ochre circular mechanical vault combination dial wheel with crisp radial tick marks and bold dark charcoal ink outlines, zero numbers or lettering",
+      "seed": 714
+    },
+    {
+      "key": "coffee_sleeve",
+      "subject": "single isolated flat matte cream paper takeaway coffee cup wrapped in a corrugated terracotta and ochre cardboard sleeve with a dark slate paper lid and bold dark charcoal ink outlines, zero lettering",
+      "seed": 715
+    }
+  ],
+  "cover": {
+    "eyebrow": "EXHIBIT B // THE PHANTOM FLOAT",
+    "headline": "The Unspent Drawer",
+    "hero_stat": "{breakage_margin_pct} MARGIN · {unspent_us_usd}",
+    "world": "daylight",
+    "scene_graph": {
+      "actors": [
+        {
+          "id": "cov_sleeve",
+          "type": "gouache_prop",
+          "slot": "primary",
+          "prop_key": "gift_sleeve",
+          "xray_split": 0.45,
+          "shadow": true,
+          "max_height": 380
+        }
+      ]
+    }
+  },
+  "stages": [
+    {
+      "stage_id": "S1",
+      "world": "daylight",
+      "archetype": "grammar_scene",
+      "camera_transition": "cold_open",
+      "world_pos": [0, 0],
+      "eyebrow": "EXHIBIT B // THE PHANTOM FLOAT",
+      "wit_label": "THE CARD SITTING IN YOUR DRAWER",
+      "payload": { "arc_label": "01 DRAWER", "act_label": "01 DRAWER" },
+      "scene_graph": {
+        "layout": "solo_center",
+        "actors": [
+          {
+            "id": "s1_masthead",
+            "type": "stat_plate",
+            "slot": "header",
+            "display_style": "editorial_masthead",
+            "headline_serif": "UNSPENT",
+            "ribbon": "THE GIFT CARD FLOAT",
+            "ribbon_enter_beat": "B02",
+            "accent": "loss"
+          },
+          {
+            "id": "s1_sleeve",
+            "type": "gouache_prop",
+            "slot": "primary",
+            "prop_key": "gift_sleeve",
+            "width_pct": 0.65,
+            "max_height": 410,
+            "bob": true,
+            "shadow": true,
+            "exit_beat": "B03",
+            "verbs": { "verb": "drop_settle", "distance_px": 88, "dur_f": 16 }
+          },
+          {
+            "id": "s1_drawer",
+            "type": "gouache_prop",
+            "slot": "primary",
+            "prop_key": "junk_drawer",
+            "width_pct": 0.65,
+            "max_height": 410,
+            "bob": true,
+            "shadow": true,
+            "enter_beat": "B03",
+            "verbs": { "verb": "drop_settle", "distance_px": 76, "dur_f": 15 }
+          },
+          {
+            "id": "s1_stat_us",
+            "type": "stat_plate",
+            "slot": "footer",
+            "eyebrow": "UNSPENT IN U.S. DRAWERS",
+            "value": "{unspent_us_usd}",
+            "accent": "loss",
+            "enter_beat": "B04",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 10 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B01",
+          "text": "They hope you never spend it.",
+          "loop_role": "opening_tail",
+          "acting": "Intimate, deadpan arrival; crisp downward cadence on 'spend it.'",
+          "emphasis_words": ["never", "spend"],
+          "hold_ms": 420,
+          "foley": "ink_stamp_soft",
+          "action": { "op": "stage_enter", "target": "s1_sleeve" }
+        },
+        {
+          "beat_id": "B02",
+          "text": "A hundred dollar gift card feels like generous cash.",
+          "acting": "Calm journalistic poise on 'generous cash.'",
+          "emphasis_words": ["hundred", "gift", "cash"],
+          "hold_ms": 180,
+          "foley": "paper_tick",
+          "action": { "op": "xray_sleeve", "target": "s1_sleeve" },
+          "verbs": [{ "actor": "s1_sleeve", "verb": "xray_laser_scan", "dur_f": 26 }]
+        },
+        {
+          "beat_id": "B03",
+          "text": "Then it disappears.",
+          "acting": "Dry, clipped three-word drop.",
+          "emphasis_words": ["disappears"],
+          "hold_ms": 260,
+          "foley": "mechanical_click",
+          "action": { "op": "swap_drawer", "target": "s1_drawer" }
+        },
+        {
+          "beat_id": "B04",
+          "text": "Americans hold twenty-seven billion dollars in forgotten plastic.",
+          "acting": "Measured documentary weight on 'twenty-seven billion dollars.'",
+          "emphasis_words": ["twenty-seven", "billion", "forgotten"],
+          "hold_ms": 280,
+          "foley": "box_thud",
+          "action": { "op": "reveal_us_stat", "target": "s1_stat_us" },
+          "verbs": [{ "actor": "s1_drawer", "verb": "xray_laser_scan", "dur_f": 24 }]
+        }
+      ]
+    },
+    {
+      "stage_id": "S2",
+      "world": "paper",
+      "archetype": "grammar_scene",
+      "camera_transition": "paper_pull",
+      "world_pos": [1180, 0],
+      "eyebrow": "EXHIBIT B // THE REAL MARGIN",
+      "wit_label": "SELLING GOODS VS SELLING NOTHING",
+      "payload": { "arc_label": "02 MARGIN", "act_label": "02 MARGIN" },
+      "scene_graph": {
+        "layout": "asymmetric_2_1",
+        "actors": [
+          {
+            "id": "s2_bag",
+            "type": "gouache_prop",
+            "slot": "aside",
+            "prop_key": "paper_bag",
+            "bob": true,
+            "shadow": true,
+            "max_height": 360,
+            "exit_beat": "B07",
+            "verbs": { "verb": "drop_settle", "distance_px": 70, "dur_f": 14 }
+          },
+          {
+            "id": "s2_coffee",
+            "type": "gouache_prop",
+            "slot": "aside",
+            "prop_key": "coffee_sleeve",
+            "bob": true,
+            "shadow": true,
+            "max_height": 360,
+            "enter_beat": "B07",
+            "verbs": { "verb": "drop_settle", "distance_px": 70, "dur_f": 14 }
+          },
+          {
+            "id": "s2_chart",
+            "type": "chart_plot",
+            "kind": "waterfall",
+            "slot": "main",
+            "title": "PROFIT ON A {card_usd} RETAIL SALE",
+            "accent": "brass",
+            "steps": [
+              {
+                "type": "start",
+                "label": "SALE",
+                "value": 100,
+                "display": "{card_usd}",
+                "accent": "ink",
+                "enter_beat": "B05"
+              },
+              {
+                "type": "delta",
+                "label": "GOODS",
+                "value": -70,
+                "display": "{goods_neg_usd}",
+                "accent": "loss",
+                "enter_beat": "B06"
+              },
+              {
+                "type": "delta",
+                "label": "OVERHEAD",
+                "value": -20,
+                "display": "{overhead_neg_usd}",
+                "accent": "loss",
+                "enter_beat": "B07"
+              },
+              {
+                "type": "total",
+                "label": "PROFIT",
+                "value": 10,
+                "display": "{sale_profit_usd}",
+                "accent": "gain",
+                "highlight": true,
+                "enter_beat": "B08"
+              }
+            ],
+            "verbs": { "verb": "draw_trace", "dur_f": 22 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B05",
+          "text": "Normally, a hundred dollar sale barely moves the needle.",
+          "acting": "Clean, understated editorial pivot.",
+          "emphasis_words": ["hundred", "barely"],
+          "hold_ms": 160,
+          "foley": "pencil_notch",
+          "action": { "op": "start_waterfall", "target": "s2_chart" }
+        },
+        {
+          "beat_id": "B06",
+          "text": "Inventory and store staff eat seventy dollars.",
+          "acting": "Crisp accounting precision on 'seventy dollars.'",
+          "emphasis_words": ["Inventory", "seventy", "dollars"],
+          "hold_ms": 160,
+          "foley": "detent_click",
+          "action": { "op": "step_goods", "target": "s2_chart" },
+          "camera_cue": { "op": "zoom_in", "target": "s2_chart", "scale": 1.08, "dur_f": 16 }
+        },
+        {
+          "beat_id": "B07",
+          "text": "Rent and lights claim twenty more.",
+          "acting": "Unhurried documentary authority.",
+          "emphasis_words": ["Rent", "twenty"],
+          "hold_ms": 180,
+          "foley": "paper_flip_crisp",
+          "action": { "op": "step_overhead", "target": "s2_chart" }
+        },
+        {
+          "beat_id": "B08",
+          "text": "The store keeps just ten dollars.",
+          "acting": "Cool, surgical deadpan on 'just ten dollars.'",
+          "emphasis_words": ["keeps", "ten", "dollars"],
+          "hold_ms": 260,
+          "foley": "pen_underline",
+          "action": { "op": "step_profit", "target": "s2_chart" },
+          "camera_cue": { "op": "pull_back", "dur_f": 14 }
+        }
+      ]
+    },
+    {
+      "stage_id": "S3",
+      "world": "slate",
+      "archetype": "grammar_scene",
+      "camera_transition": "hard_ink_cut",
+      "world_pos": [1180, 0],
+      "is_twist_stage": true,
+      "eyebrow": "EXHIBIT B // BREAKAGE PROFIT",
+      "wit_label": "PURE PROFIT FOR DELIVERING NOTHING",
+      "payload": { "arc_label": "03 VAULT", "act_label": "03 VAULT" },
+      "scene_graph": {
+        "layout": "solo_center",
+        "vacuum_label": "",
+        "actors": [
+          {
+            "id": "s3_vault",
+            "type": "gouache_prop",
+            "slot": "primary",
+            "prop_key": "safe_dial",
+            "width_pct": 0.64,
+            "xray_only": false,
+            "bob": true,
+            "shadow": false,
+            "exit_beat": "B10",
+            "verbs": { "verb": "xray_laser_scan", "dur_f": 44 }
+          },
+          {
+            "id": "s3_cut",
+            "type": "kinetic_intercut",
+            "slot": "full",
+            "enter_beat": "B10",
+            "exit_beat": "B11",
+            "kicker": "ACCOUNTING TERM: BREAKAGE",
+            "headline": "Zero Goods.\nPure Profit.",
+            "stamp": "{breakage_margin_pct} MARGIN",
+            "watermark_prop": "safe_dial",
+            "watermark_spin": 0.015
+          },
+          {
+            "id": "s3_receipt",
+            "type": "receipt_card",
+            "slot": "primary",
+            "enter_beat": "B11",
+            "mutate_beat": "B12",
+            "xray": true,
+            "merchant": "RETAIL BREAKAGE LEDGER",
+            "subtitle": "PER {card_usd} CARD SOLD",
+            "mutated_banner": { "old": "RETAIL SALE", "next": "UNSPENT CARD" },
+            "rows": [
+              {
+                "label": "MERCHANDISE COST",
+                "value": "{goods_neg_usd}",
+                "mutated_value": "{zero_usd}",
+                "enter_beat": "B11"
+              },
+              {
+                "label": "PROFIT MARGIN",
+                "value": "{sale_margin_pct}",
+                "mutated_value": "{breakage_margin_pct}",
+                "mutated_accent": "loss",
+                "enter_beat": "B11"
+              },
+              {
+                "label": "STORE KEEPS",
+                "value": "{sale_profit_usd}",
+                "mutated_value": "{breakage_profit_usd}",
+                "mutated_accent": "loss",
+                "mutated_circle": true,
+                "highlight": true,
+                "enter_beat": "B11"
+              }
+            ],
+            "footer_label": "PROFIT MULTIPLIER",
+            "footer_value": "{profit_mult} HIGHER",
+            "footer_enter_beat": "B12",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 12 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B09",
+          "text": "Now leave that card inside your drawer.",
+          "acting": "Lower, intimate tightening as the room darkens.",
+          "emphasis_words": ["leave", "drawer"],
+          "hold_ms": 0,
+          "foley": "dossier_slide",
+          "action": { "op": "xray_vault", "target": "s3_vault" }
+        },
+        {
+          "beat_id": "B10",
+          "text": "Retailers legally book that as breakage.",
+          "pre_silence_ms": 260,
+          "acting": "Quiet, surgical clarity right out of silence on 'breakage.'",
+          "emphasis_words": ["legally", "breakage"],
+          "hold_ms": 420,
+          "foley": "sub_boom",
+          "action": { "op": "noir_intercut", "target": "s3_cut" }
+        },
+        {
+          "beat_id": "B11",
+          "text": "Zero product shipped.",
+          "acting": "Stark, clipped deadpan.",
+          "emphasis_words": ["Zero", "shipped"],
+          "hold_ms": 340,
+          "foley": "mechanical_click",
+          "action": { "op": "show_ledger", "target": "s3_receipt" }
+        },
+        {
+          "beat_id": "B12",
+          "text": "Ten times the profit for delivering nothing.",
+          "acting": "Measured finality on 'delivering nothing.'",
+          "emphasis_words": ["Ten", "profit", "nothing"],
+          "hold_ms": 300,
+          "foley": "heavy_ink_stamp",
+          "action": { "op": "flip_ledger", "target": "s3_receipt" },
+          "verbs": [{ "actor": "s3_receipt", "verb": "stamp_slam", "dur_f": 12 }]
+        }
+      ]
+    },
+    {
+      "stage_id": "S4",
+      "world": "daylight",
+      "archetype": "grammar_scene",
+      "camera_transition": "paper_pull",
+      "world_pos": [2360, 0],
+      "eyebrow": "EXHIBIT B // ZERO-INTEREST BANK",
+      "wit_label": "EVERY UNSPENT CARD IS A FREE LOAN",
+      "payload": { "arc_label": "04 LOAN", "act_label": "04 LOAN" },
+      "scene_graph": {
+        "layout": "stack_tb",
+        "actors": [
+          {
+            "id": "s4_sleeve",
+            "type": "gouache_prop",
+            "slot": "top",
+            "prop_key": "gift_sleeve",
+            "bob": true,
+            "shadow": true,
+            "max_height": 330,
+            "verbs": { "verb": "drop_settle", "distance_px": 84, "dur_f": 16 }
+          },
+          {
+            "id": "s4_plaque",
+            "type": "pull_quote",
+            "slot": "bottom",
+            "display_style": "thesis_plaque",
+            "font_size": 56,
+            "eyebrow": "EXHIBIT B",
+            "quote": "NOT A GIFT > A FREE LOAN",
+            "citation": "{loan_apr_pct} INTEREST · {unspent_us_usd} FLOAT",
+            "toggle_left": "SPENT",
+            "toggle_right": "UNSPENT",
+            "accent": "loss",
+            "enter_beat": "B14",
+            "verbs": {
+              "mode": "sequence",
+              "items": [
+                { "verb": "ink_wipe", "dir": "ltr", "dur_f": 14 },
+                { "verb": "draw_trace", "dur_f": 14 }
+              ]
+            }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B13",
+          "text": "Even before you lose it, they win.",
+          "acting": "Reflective, calm editorial pivot.",
+          "emphasis_words": ["before", "win"],
+          "hold_ms": 180,
+          "foley": "highlighter_swipe",
+          "action": { "op": "drop_sleeve", "target": "s4_sleeve" }
+        },
+        {
+          "beat_id": "B14",
+          "text": "Your balance funds a zero percent corporate loan.",
+          "acting": "Crisp, quiet conviction on 'zero percent corporate loan.'",
+          "emphasis_words": ["zero", "percent", "loan"],
+          "hold_ms": 220,
+          "foley": "pen_underline",
+          "action": { "op": "reveal_plaque", "target": "s4_plaque" }
+        },
+        {
+          "beat_id": "B15",
+          "text": "Cash up front.",
+          "acting": "Calm, lingering documentary coda.",
+          "emphasis_words": ["Cash", "front"],
+          "hold_ms": 180,
+          "foley": "paper_flip_soft",
+          "action": { "op": "focus_sleeve", "target": "s4_sleeve" },
+          "camera_cue": { "op": "zoom_in", "target": "s4_sleeve", "scale": 1.05, "dur_f": 14 }
+        },
+        {
+          "beat_id": "B16",
+          "text": "Which is why stores love plastic cards...",
+          "loop_role": "closing_lead",
+          "acting": "Smooth editorial cadence leaning directly into Beat 01.",
+          "emphasis_words": ["stores", "plastic", "cards"],
+          "hold_ms": 0,
+          "foley": "paper_flip_soft",
+          "action": { "op": "hold_loop", "target": "s4_plaque" },
+          "camera_cue": { "op": "pull_back", "dur_f": 12 }
+        }
+      ]
+    }
+  ],
+  "carousel": {
+    "enabled": true,
+    "slides": [
+      { "kind": "cover", "ref": "cover", "num": "01 / 06" },
+      { "kind": "stage", "ref": "S1", "num": "02 / 06", "caption": "Americans hold $27B in unspent gift cards tucked inside drawers and wallets." },
+      { "kind": "stage", "ref": "S2", "num": "03 / 06", "caption": "A normal $100 retail sale leaves just $10 profit after $70 in goods and $20 in overhead." },
+      { "kind": "stage", "ref": "S3", "num": "04 / 06", "caption": "An unspent $100 card is legally booked as breakage — 100% margin, 10X higher profit." },
+      { "kind": "stage", "ref": "S4", "num": "05 / 06", "caption": "Even before a card is forgotten, your balance acts as a 0% interest loan to the store." },
+      {
+        "kind": "dossier_stamp",
+        "num": "06 / 06",
+        "eyebrow": "EXHIBIT B // GIFT CARD FLOAT AUDIT",
+        "headline": "The Unspent Drawer",
+        "bullets": [
+          "Typical retail sales earn ~10% margin ($10 per $100) after inventory, staff, rent, and overhead.",
+          "Unspent gift cards booked as breakage deliver 100% margin ($100 per $100) — 10X the profit.",
+          "Americans currently hold ~$27B in unused cards, funding 0% interest corporate float up front."
+        ],
+        "footer": "EXHIBIT B · HIDDEN MONEY & CONSUMER MATH"
+      }
+    ]
+  }
+}

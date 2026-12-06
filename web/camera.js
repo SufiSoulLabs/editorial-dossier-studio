@@ -237,11 +237,13 @@
     });
     const bgCam = Object.assign({}, cam, { x: -(camWorldX % 1080) * 0.25, y: -(camWorldY % 1920) * 0.25 });
 
-    if (isSlate) {
+    const holdPrevChrome = Boolean(isContinuous && prevStage && tp < 0.5);
+    const bgWorld = holdPrevChrome ? (prevStage.world || world) : world;
+    if (bgWorld === "slate") {
       A.drawSlateStudio(ctx, frame, bgCam, inVacuum ? 1 : 0);
     } else {
-      A.drawDraftingPaper(ctx, frame, bgCam, world);
-      if (sg.horizon_y) A.drawStudioHorizon(ctx, sg.horizon_y, bgCam, world);
+      A.drawDraftingPaper(ctx, frame, bgCam, bgWorld);
+      if (sg.horizon_y) A.drawStudioHorizon(ctx, sg.horizon_y, bgCam, bgWorld);
     }
 
     // Outgoing actors ALWAYS stay clamped alive >= cut (never erased into a blank frame during silence vacuum!)
@@ -285,9 +287,8 @@
     }
 
     // Sync folio header swap cleanly to the pan midpoint (tp >= 0.5) so headers never flash 8f early
-    const holdPrevChrome = Boolean(isContinuous && prevStage && tp < 0.5);
     return {
-      worldOverride: holdPrevChrome ? (prevStage.world || world) : world,
+      worldOverride: bgWorld,
       cam,
       overlayHtml,
       chromeStage: holdPrevChrome ? prevStage : stage,

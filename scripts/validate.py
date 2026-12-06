@@ -272,9 +272,9 @@ def validate_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HIST
         if not full_sent or not split_word:
             errors.append("loop_bridge.enabled=true requires non-empty full_sentence and split_after_word")
         else:
-            sent_words = {re.sub(r"[^a-z0-9']+", "", w.lower()) for w in full_sent.split()}
-            if re.sub(r"[^a-z0-9']+", "", split_word.lower()) not in sent_words:
-                errors.append(f"loop_bridge.split_after_word '{split_word}' not found as whole word in full_sentence")
+            sent_words = [re.sub(r"[^a-z0-9']+", "", w.lower()) for w in full_sent.split()]
+            if re.sub(r"[^a-z0-9']+", "", split_word.lower()) not in sent_words[:-1]:
+                errors.append(f"loop_bridge.split_after_word '{split_word}' not found as whole word before end of full_sentence")
 
     ep_id = str(script.get("episode_id", ""))
     ep_num_m = re.match(r"^ep(\d+)", ep_id, flags=re.IGNORECASE)

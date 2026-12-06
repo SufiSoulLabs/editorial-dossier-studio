@@ -88,8 +88,9 @@ def build_house_prompt(subject: str, style: str = DEFAULT_STYLE) -> str:
     return f"{STYLE_MODIFIERS[style]}{clean}{HOUSE_STYLE_SUFFIX}"
 
 
-def prompt_sha256(prompt: str, seed: int) -> str:
-    return hashlib.sha256(f"{GENERATOR_MODEL}|{prompt}|seed={seed}".encode("utf-8")).hexdigest()[:16]
+def prompt_sha256(prompt: str, seed: int, max_side: int = 768) -> str:
+    tag = f"{GENERATOR_MODEL}|{prompt}|seed={seed}" + ("" if max_side == 768 else f"|max_side={max_side}")
+    return hashlib.sha256(tag.encode("utf-8")).hexdigest()[:16]
 
 
 def _clean_alpha_and_check_coverage(rgba: Any, *, prop_key: str = "") -> Any:
@@ -306,8 +307,9 @@ def main(
     for sp in prop_specs:
         key = sp["key"]
         seed = int(sp.get("seed", 42))
+        max_side = int(sp.get("max_side", 768))
         prompt = build_house_prompt(sp["subject"], style=active_style)
-        p_hash = prompt_sha256(prompt, seed)
+        p_hash = prompt_sha256(prompt, seed, max_side=max_side)
         cached = manifest["items"].get(key, {})
         if (
             not force
@@ -317,7 +319,7 @@ def main(
         ):
             print(f"[prop-gen] Cache HIT for '{key}' ({p_hash}); $0.00.")
             continue
-        to_run.append({"key": key, "prompt": prompt, "seed": seed, "max_side": int(sp.get("max_side", 768)), "prompt_hash": p_hash})
+        to_run.append({"key": key, "prompt": prompt, "seed": seed, "max_side": max_side, "prompt_hash": p_hash})
 
     if not to_run:
         return

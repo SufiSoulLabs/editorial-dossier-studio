@@ -19,15 +19,19 @@ _DIGIT_WORDS = ("ZERO", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "
 
 
 def _ctc_word_letters(raw: str) -> str:
-    """Convert any word (including digit tokens like '$400,000' or '7%') into CTC A-Z' letters."""
+    """Convert any word (including digit/mixed tokens like '$400,000', '30-year', '7%') into CTC A-Z' letters."""
     s = str(raw or "").upper()
-    if any("A" <= ch <= "Z" for ch in s):
-        return re.sub(r"[^A-Z']", "", s) or "A"
-    parts = [_DIGIT_WORDS[int(ch)] for ch in s if ch.isdigit()]
-    if "%" in s:
-        parts.append("PERCENT")
-    if "$" in s:
-        parts.append("DOLLARS")
+    parts: list[str] = []
+    for ch in s:
+        if "A" <= ch <= "Z" or ch == "'":
+            parts.append(ch)
+        elif ch.isdigit():
+            parts.append(_DIGIT_WORDS[int(ch)])
+    if not any("A" <= ch <= "Z" for ch in s):
+        if "%" in s:
+            parts.append("PERCENT")
+        if "$" in s:
+            parts.append("DOLLARS")
     return "".join(parts) or "A"
 
 

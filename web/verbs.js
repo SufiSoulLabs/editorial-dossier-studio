@@ -83,9 +83,11 @@
       state.alpha *= clamp01(f / 3);
       state.countProg = easeOutExpo(clamp01(f / Math.max(12, dur)));
       state.stampProg = clamp01((f - 6) / 6);
-      state.shakeAmp = Math.max(state.shakeAmp, Number(spec.shake_amp || 10));
-      state.shakeRel = Math.min(state.shakeRel, f);
-      state.rgbSplit = Math.max(state.rgbSplit, Number(spec.rgb_split || 7));
+      if (f < 14) {
+        state.shakeAmp = Math.max(state.shakeAmp, Number(spec.shake_amp || 10));
+        state.shakeRel = Math.min(state.shakeRel, f);
+        state.rgbSplit = Math.max(state.rgbSplit, Number(spec.rgb_split || 7));
+      }
     } else if (v === "xray_laser_scan") {
       const scanDur = Math.max(12, Number(spec.dur_f || 32));
       const sp = clamp01(f / scanDur);

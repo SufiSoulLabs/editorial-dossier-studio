@@ -223,6 +223,7 @@ def run_all_5_gates(
             "width": v_st.get("width"), "height": v_st.get("height"),
             "r_frame_rate": v_st.get("r_frame_rate"), "avg_frame_rate": v_st.get("avg_frame_rate"),
             "pix_fmt": v_st.get("pix_fmt"), "color_space": v_st.get("color_space"),
+            "color_primaries": v_st.get("color_primaries"), "color_transfer": v_st.get("color_transfer"),
             "beat_interval_stdev_s": stdev_s, **hold_aud,
         }
 

@@ -266,7 +266,7 @@ def mix_and_master_episode(
     score_norm = score / (float(np.sqrt(np.mean(score**2))) + 1e-9)
     vo_rms = float(np.sqrt(np.mean(vo_mono**2))) + 1e-9
     bed_scaled = score_norm * (vo_rms * 0.24)  # ~-12.4 dB below dry VO, preserves LRA 4.0-7.5 LU
-    mix = vo_stereo + bed_scaled + foley_bus
+    mix = vo_stereo + bed_scaled + foley_bus * (vo_rms / 0.18)  # track VO level so Foley/sub_boom never blast quiet TTS
 
     # Enforce sample-exact pre-twist hard silence window across ALL stems
     if silence_win:

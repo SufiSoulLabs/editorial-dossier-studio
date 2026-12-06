@@ -151,9 +151,20 @@ def test_mix_and_master_passes_broadcast_gates_across_arcs(tmp_path: Path) -> No
         assert m["twist_silence_dbfs"] <= -48.0, f"{arc}: sil={m['twist_silence_dbfs']}"
         assert m["loop_seam_delta_db"] < -36.0, f"{arc}: seam={m['loop_seam_delta_db']}"
 
-    # Regression: unit-L2 IR keeps Foley room glue subtle (never +18 dB reverb wash drowning gaps)
+    # Regression: unit-L2 IR keeps Foley room glue subtle & VO-relative Foley never blasts quiet TTS (~0.045 RMS)
     mix_arr, _ = sf.read(tmp_path / "2_audio_ledger_tension.wav", dtype="float32")
     speech_rms = float(np.sqrt(np.mean(mix_arr[int(3.2 * SR) : int(5.0 * SR)] ** 2)))
     gap_rms = float(np.sqrt(np.mean(mix_arr[int(2.55 * SR) : int(2.90 * SR)] ** 2)))
     assert gap_rms < speech_rms * 0.45, f"Reverb tail swamped inter-beat gap ({gap_rms:.4f} vs speech {speech_rms:.4f})"
+
+    quiet_vo = tmp_path / "2_vo_quiet.wav"
+    sf.write(quiet_vo, vo * env * 0.28, SR, subtype="PCM_24")
+    sc_q = copy.deepcopy(base)
+    sc_q["audio_mood"] = {"key": "Cm", "bpm": 74, "arc": "daylight_investigative"}
+    q_out = tmp_path / "2_audio_quiet_vo.wav"
+    mix_and_master_episode(quiet_vo, words_doc, sc_q, q_out)
+    q_arr, _ = sf.read(q_out, dtype="float32")
+    q_sp = float(np.sqrt(np.mean(q_arr[int(3.2 * SR) : int(5.0 * SR)] ** 2)))
+    q_hit = float(np.sqrt(np.mean(q_arr[int(8.0 * SR) : int(8.5 * SR)] ** 2)))
+    assert q_hit < q_sp * 1.8, f"Foley/sub_boom blasted over quiet VO ({q_hit:.4f} vs speech {q_sp:.4f})"
 

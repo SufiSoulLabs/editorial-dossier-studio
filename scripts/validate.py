@@ -108,7 +108,8 @@ def _validate_anti_spoiler(script: dict[str, Any]) -> list[str]:
                 ent_i = b_idx_map.get(ent, 0)
                 if ent_i >= ti:
                     continue
-                for fk in ("quote", "ribbon", "headline_serif", "eyebrow", "value", "sublabel"):
+                rib_ready = not a.get("ribbon_enter_beat") or b_idx_map.get(str(a["ribbon_enter_beat"]), 0) < ti
+                for fk in ("quote", "headline_serif", "eyebrow", "value", "sublabel", *(["ribbon"] if rib_ready else [])):
                     val = a.get(fk)
                     if isinstance(val, str) and val.strip():
                         prior_screen_words.update(_content_words(str(interpolate_computed_values(val, computed))))

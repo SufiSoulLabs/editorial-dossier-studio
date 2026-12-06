@@ -78,16 +78,18 @@
   function computeSplitGlideProgress(layoutName, actors, stage, frame) {
     const companionSlot = layoutName === "split_lr" ? "right" : layoutName === "asymmetric_2_1" ? "aside" : null;
     if (!companionSlot) return 1;
-    const comp = (actors || []).find((a) => a.slot === companionSlot && a.enter_beat);
-    if (!comp) return 1;
-    const cb = (stage?.beats || []).find((b) => b.beat_id === comp.enter_beat);
-    if (!cb) return 1;
+    const comps = (actors || []).filter((a) => a.slot === companionSlot);
+    if (!comps.length || comps.some((a) => !a.enter_beat)) return 1;
     const stStart = stage?.start_frame || 0;
-    if (cb.start_frame <= stStart) return 1;
-    const glideStart = Math.max(stStart, cb.start_frame - 12);
-    const glideDur = Math.max(1, cb.start_frame - glideStart);
+    const beats = stage?.beats || [];
+    const starts = comps.map((a) => beats.find((b) => b.beat_id === a.enter_beat)?.start_frame).filter((f) => typeof f === "number");
+    if (!starts.length) return 1;
+    const firstCompF = Math.min(...starts);
+    if (firstCompF <= stStart) return 1;
+    const glideStart = Math.max(stStart, firstCompF - 12);
+    const glideDur = Math.max(1, firstCompF - glideStart);
     if (frame < glideStart) return 0;
-    if (frame >= cb.start_frame) return 1;
+    if (frame >= firstCompF) return 1;
     const A = AE();
     return A.aeEase(A.clamp01((frame - glideStart) / glideDur));
   }
@@ -110,7 +112,7 @@
     for (const a of actors) {
       if (a.type !== "connector_arrow") {
         let r = slots[a.slot || "primary"] || slots.primary;
-        if (primarySlot && a.slot === primarySlot && glideP < 0.999) {
+        if (primarySlot && (!a.slot || a.slot === primarySlot || a.slot === "primary") && glideP < 0.999) {
           const centerX = Math.round(safe.x + (safe.w - r.w) / 2);
           const x = Math.round(A.lerp(centerX, r.x, glideP));
           r = Object.assign({}, r, { x, cx: Math.round(x + r.w / 2) });

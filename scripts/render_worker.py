@@ -57,15 +57,14 @@ def write_series_lut(out_path: Path, *, noir: bool, size: int = 17) -> Path:
 
 def build_grade_filter(direction: dict[str, Any], day_lut: Path, noir_lut: Path) -> str:
     """Build FFmpeg filter_complex applying day/noir 3D LUTs across slate stages + BT.709 TV-range output."""
-    fps = float(direction.get("fps") or 30.0)
     stages = direction.get("stages") or []
     total_f = int(direction.get("total_frames") or 0)
-    windows: list[tuple[float, float]] = []
+    windows: list[tuple[int, int]] = []
     for idx, st in enumerate(stages):
         vis_s = 0 if idx == 0 else int(st.get("start_frame") or 0)
         vis_e = int(stages[idx + 1]["start_frame"]) if idx + 1 < len(stages) else max(total_f, int(st.get("end_frame") or 0))
         if st.get("world") == "slate" and vis_e > vis_s:
-            windows.append((vis_s / fps, vis_e / fps))
+            windows.append((vis_s, vis_e))
             continue
         beats = {str(b.get("beat_id")): b for b in (st.get("beats") or [])}
         for a in (st.get("scene_graph") or {}).get("actors") or []:
@@ -75,12 +74,12 @@ def build_grade_filter(direction: dict[str, Any], day_lut: Path, noir_lut: Path)
                 a_s = int(ent["start_frame"]) if ent else vis_s
                 a_e = int(ex["start_frame"]) if ex else vis_e
                 if a_e > a_s:
-                    windows.append((a_s / fps, a_e / fps))
+                    windows.append((a_s, a_e))
     d_p, n_p = day_lut.as_posix().replace(":", r"\:"), noir_lut.as_posix().replace(":", r"\:")
     tail = "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p"
     if not windows:
         return f"[0:v]lut3d=file='{d_p}':interp=tetrahedral,{tail}[v]"
-    expr = "+".join(f"gte(t,{a:.3f})*lt(t,{b:.3f})" for a, b in windows)
+    expr = "+".join(f"gte(n,{a})*lt(n,{b})" for a, b in windows)
     return (
         f"[0:v]split[ga][gb];[ga]lut3d=file='{d_p}':interp=tetrahedral[gd];"
         f"[gb]lut3d=file='{n_p}':interp=tetrahedral[gn];"

@@ -163,12 +163,10 @@ def align_wav2vec2_and_snap(
         emissions = torch.log_softmax(logits, dim=-1).cpu()
 
     # Build character target sequence separated by '|' word delimiter
-    norm_words: list[str] = []
     target_ids: list[int] = []
     word_char_slices: list[tuple[int, int]] = []
     for entry in word_entries:
         clean = _ctc_word_letters(str(entry["text"]))
-        norm_words.append(clean)
         s0 = len(target_ids)
         for ch in clean:
             if ch in vocab:

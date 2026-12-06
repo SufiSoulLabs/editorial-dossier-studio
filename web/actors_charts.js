@@ -49,6 +49,14 @@
     ctx.setLineDash([]);
 
     const trace = motion.traceProg ?? 1;
+    const firstBid = stage?.beats?.[0]?.beat_id;
+    const itemProg = (it, i, n, spread, win) => {
+      const bStart = _beatStart(stage, it.enter_beat);
+      const lead = it.enter_beat && it.enter_beat === firstBid ? 6 : 0;
+      return bStart >= 0
+        ? (frame < bStart ? 0 : A.clamp01((frame - bStart + lead - Number(it.delay_f || 0)) / 14))
+        : A.clamp01((trace * n - i * spread) / win);
+    };
 
     if (kind === "waterfall") {
       const steps = actor.steps || [];
@@ -75,10 +83,7 @@
       let prevEndY = toY(0);
 
       steps.forEach((st, i) => {
-        const bStart = _beatStart(stage, st.enter_beat);
-        let segP = bStart >= 0
-          ? (frame < bStart ? 0 : A.clamp01((frame - bStart - Number(st.delay_f || 0)) / 14))
-          : A.clamp01((trace * n - i * 0.72) / 0.95);
+        const segP = itemProg(st, i, n, 0.72, 0.95);
         const cx = x0 + colW * (i + 0.5);
         const val = Number(st.value || 0);
         let topV = 0, botV = 0;
@@ -134,7 +139,7 @@
       const n = Math.max(1, bars.length);
       const colW = plotW / n, barW = Math.min(82, colW * 0.62);
       bars.forEach((b, i) => {
-        const segP = A.clamp01((trace * n - i * 0.65) / 0.9);
+        const segP = itemProg(b, i, n, 0.65, 0.9);
         const cx = x0 + colW * (i + 0.5);
         const bh = Math.max(4, ((Math.abs(Number(b.value || 0)) / maxVal) * (plotH - 36)) * A.easeOutExpo(segP));
         if (segP > 0.02) {
@@ -146,7 +151,7 @@
           });
         }
         text(ctx, b.label || "", cx, y0 + plotH + 26, colW - 4, {
-          font: '700 15px "IBM Plex Mono", monospace', color: pal.muted, align: "center",
+          font: '700 15px "IBM Plex Mono", monospace', color: segP > 0.02 ? pal.muted : "rgba(74,86,107,0.34)", align: "center",
         });
       });
     } else {
@@ -241,12 +246,13 @@
         + (stRel > 58 ? Math.sin((stRel - 58) * 0.14) * 0.012 : 0))
       : targetTilt * trace;
     const cx = rect.cx, baseY = rect.y + rect.h - 32, pivotY = rect.y + Math.round(rect.h * 0.30);
-    // Safe-margin arm clamp guarantees saucer pans + labels stay strictly inside rect (fixes 0:39 left clip)
-    const arm = Math.min(220, Math.max(116, Math.floor(rect.w / 2 - 118)));
+    // Safe-margin arm & pan clamp guarantees saucer pans + labels stay strictly inside rect across all layouts
+    const arm = Math.min(220, Math.max(58, Math.floor(rect.w / 2 - 118)));
+    const panHalf = Math.min(74, Math.max(40, Math.floor(arm * 0.78)));
 
     ctx.save();
     ctx.fillStyle = isSlate ? "rgba(0,0,0,0.34)" : "rgba(22,31,48,0.14)";
-    ctx.beginPath(); ctx.ellipse(cx, baseY + 6, 134, 14, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx, baseY + 6, Math.min(134, Math.floor(rect.w * 0.42)), 14, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#B48323"; ctx.strokeStyle = "#161F30"; ctx.lineWidth = 2.2;
     ctx.fillRect(cx - 86, baseY - 18, 172, 18); ctx.strokeRect(cx - 86, baseY - 18, 172, 18);
     ctx.fillRect(cx - 52, baseY - 32, 104, 14); ctx.strokeRect(cx - 52, baseY - 32, 104, 14);
@@ -265,8 +271,10 @@
       { px: rx, py: ry, drop: rightDrop, lbl: actor.right_label || "RIGHT", val: actor.right_value || "", icon: actor.right_icon, col: actor.right_accent === "loss" ? pal.loss : pal.gain },
     ].forEach((side) => {
       const panY = side.py + 96;
+      const chainDx = Math.max(28, panHalf - 12);
+      const sideW = Math.max(72, Math.floor(2 * Math.min(side.px - rect.x, rect.x + rect.w - side.px) - 8));
       ctx.strokeStyle = pal.muted; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.moveTo(side.px, side.py); ctx.lineTo(side.px - 62, panY); ctx.moveTo(side.px, side.py); ctx.lineTo(side.px + 62, panY); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(side.px, side.py); ctx.lineTo(side.px - chainDx, panY); ctx.moveTo(side.px, side.py); ctx.lineTo(side.px + chainDx, panY); ctx.stroke();
       if (side.icon) {
         if (side.drop > 0.02) {
           const dropOff = (1 - A.easeOutExpo(side.drop)) * 90;
@@ -275,14 +283,14 @@
           ctx.restore();
         }
         ctx.fillStyle = "#D4A33A"; ctx.strokeStyle = "#161F30"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(side.px - 74, panY); ctx.quadraticCurveTo(side.px, panY + 18, side.px + 74, panY); ctx.closePath(); ctx.fill(); ctx.stroke();
-        const lblW = Math.min(210, Math.max(120, Math.round(arm * 1.1)));
+        ctx.beginPath(); ctx.moveTo(side.px - panHalf, panY); ctx.quadraticCurveTo(side.px, panY + 18, side.px + panHalf, panY); ctx.closePath(); ctx.fill(); ctx.stroke();
+        const lblW = Math.min(210, sideW, Math.max(120, Math.round(arm * 1.1)));
         text(ctx, side.val, side.px, panY + 48, lblW, { font: '700 30px "IBM Plex Mono", monospace', color: side.col, align: "center" });
-        text(ctx, side.lbl, side.px, panY + 76, lblW + 12, { font: '700 22px "IBM Plex Mono", monospace', color: pal.muted, align: "center" });
+        text(ctx, side.lbl, side.px, panY + 76, Math.min(lblW + 12, sideW), { font: '700 22px "IBM Plex Mono", monospace', color: pal.muted, align: "center" });
       } else {
-        ctx.fillStyle = side.col; ctx.fillRect(side.px - 74, panY, 148, 10);
-        text(ctx, side.val, side.px, panY - 14, 196, { font: '700 30px "IBM Plex Mono", monospace', color: side.col, align: "center" });
-        text(ctx, side.lbl, side.px, panY + 38, 224, { font: '700 22px "IBM Plex Mono", monospace', color: pal.muted, align: "center" });
+        ctx.fillStyle = side.col; ctx.fillRect(side.px - panHalf, panY, panHalf * 2, 10);
+        text(ctx, side.val, side.px, panY - 14, Math.min(196, sideW), { font: '700 30px "IBM Plex Mono", monospace', color: side.col, align: "center" });
+        text(ctx, side.lbl, side.px, panY + 38, Math.min(224, sideW), { font: '700 22px "IBM Plex Mono", monospace', color: pal.muted, align: "center" });
       }
     });
     ctx.restore();

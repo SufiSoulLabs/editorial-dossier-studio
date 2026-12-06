@@ -17,37 +17,14 @@ DEFAULT_HISTORY_PATH = ROOT / "references/history.jsonl"
 
 ALLOWED_LAYOUTS = {"cold_open", "solo_center", "split_lr", "stack_tb", "asymmetric_2_1", "timeline_rail"}
 ALLOWED_ACTORS = {
-    "gouache_prop",
-    "stat_plate",
-    "receipt_card",
-    "chart_plot",
-    "scale_rig",
-    "pull_quote",
-    "hanging_tag",
-    "connector_arrow",
-    "stacked_units",
-    "strip_sequence",
-    "kinetic_intercut",
+    "gouache_prop", "stat_plate", "receipt_card", "chart_plot", "scale_rig", "pull_quote",
+    "hanging_tag", "connector_arrow", "stacked_units", "strip_sequence", "kinetic_intercut",
 }
 ALLOWED_VERBS = {
-    "drop_settle",
-    "ink_wipe",
-    "stamp_slam",
-    "xray_laser_scan",
-    "draw_trace",
-    "dim_spotlight",
-    "ink_annotate",
+    "drop_settle", "ink_wipe", "stamp_slam", "xray_laser_scan", "draw_trace", "dim_spotlight", "ink_annotate",
 }
 ALLOWED_CAMERA_CUES = {"zoom_in", "pull_back"}
-ALLOWED_CAMERA_TRANSITIONS = {
-    "cold_open",
-    "pan",
-    "dolly",
-    "zoom_detail",
-    "crimson_slash",
-    "paper_pull",
-    "hard_ink_cut",
-}
+ALLOWED_CAMERA_TRANSITIONS = {"cold_open", "pan", "dolly", "zoom_detail", "crimson_slash", "paper_pull", "hard_ink_cut"}
 BOUND_DISPLAY_FIELDS = {"value", "display", "delta", "footer_value", "left_value", "right_value", "badge"}
 PLACEHOLDER_RE = re.compile(r"\{([a-zA-Z0-9_]+)\}")
 RAW_METRIC_RE = re.compile(r"(\$[0-9]|[-+]?[0-9]+(?:\.[0-9]+)?%)")
@@ -239,11 +216,43 @@ def check_anti_repeat(script: dict[str, Any], history_path: Path = DEFAULT_HISTO
     return errors
 
 
+def _validate_actors(
+    actors: list[Any], prop_keys: set[str], computed: dict[str, Any], ctx: str, errors: list[str]
+) -> set[str]:
+    actor_ids = {str(a.get("id")).strip() for a in actors if isinstance(a, dict) and str(a.get("id") or "").strip()}
+    seen: set[str] = set()
+    for a in actors:
+        aid = str(a.get("id") or "").strip() if isinstance(a, dict) else ""
+        if not aid:
+            errors.append(f"{ctx}: actor missing non-empty 'id'")
+            continue
+        if aid in seen:
+            errors.append(f"{ctx}: duplicate actor id '{aid}'")
+        seen.add(aid)
+        atype = a.get("type")
+        if atype not in ALLOWED_ACTORS:
+            errors.append(f"{ctx}.{aid}: invalid actor type '{atype}'; allowed={sorted(ALLOWED_ACTORS)}")
+        if atype == "gouache_prop" and a.get("prop_key") not in prop_keys:
+            errors.append(f"{ctx}.{aid}: gouache_prop key '{a.get('prop_key')}' not declared in script.props")
+        if atype == "kinetic_intercut" and a.get("watermark_prop") and a["watermark_prop"] not in prop_keys:
+            errors.append(f"{ctx}.{aid}: kinetic_intercut watermark_prop '{a['watermark_prop']}' not in script.props")
+        if a.get("display_style") == "cold_open" or a.get("slot") == "cold_headline":
+            raw_hl = str(a.get("headline_serif") or a.get("quote") or a.get("value") or "")
+            hl_words = str(interpolate_computed_values(raw_hl, computed)).split()
+            if len(hl_words) > 4:
+                errors.append(f"{ctx}.{aid}: cold_open headline exceeds 4-word limit ({len(hl_words)} words)")
+        if atype == "connector_arrow" and (a.get("from") not in actor_ids or a.get("to") not in actor_ids):
+            errors.append(f"{ctx}.{aid}: connector_arrow from/to must reference actor ids in {ctx}")
+        _validate_verb_node(a.get("verbs"), f"{ctx}.{aid}", errors)
+    return actor_ids
+
+
 def validate_scene_graph(script: dict[str, Any], *, history_path: Path = DEFAULT_HISTORY_PATH) -> list[str]:
     """Validate v5.1 declarative scene_graph stages, computed_values bindings & anti-repeat rules."""
     errors: list[str] = []
     stages = script.get("stages", [])
-    if not any(st.get("scene_graph") for st in stages):
+    cov_sg = (script.get("cover") or {}).get("scene_graph")
+    if not any(st.get("scene_graph") or st.get("archetype") == "grammar_scene" for st in stages) and not isinstance(cov_sg, dict):
         return errors
 
     computed = script.get("computed_values")
@@ -254,6 +263,8 @@ def validate_scene_graph(script: dict[str, Any], *, history_path: Path = DEFAULT
     prop_keys = {str(p.get("key")) for p in (script.get("props") or []) if isinstance(p, dict)}
     _check_computed_bindings(script.get("cover", {}), computed, "cover", errors)
     _check_computed_bindings(script.get("carousel", {}), computed, "carousel", errors)
+    if isinstance(cov_sg, dict) and isinstance(cov_sg.get("actors"), list):
+        _validate_actors(cov_sg["actors"], prop_keys, computed, "cover", errors)
 
     for st in stages:
         sid = st.get("stage_id", "?")
@@ -272,32 +283,7 @@ def validate_scene_graph(script: dict[str, Any], *, history_path: Path = DEFAULT
         if not isinstance(actors, list) or not actors:
             errors.append(f"{sid}: scene_graph.actors must be a non-empty list")
             continue
-        actor_ids = {str(a.get("id")).strip() for a in actors if isinstance(a, dict) and str(a.get("id") or "").strip()}
-        seen_actor_ids: set[str] = set()
-        for a in actors:
-            aid = str(a.get("id") or "").strip() if isinstance(a, dict) else ""
-            if not aid:
-                errors.append(f"{sid}: actor missing non-empty 'id'")
-                continue
-            if aid in seen_actor_ids:
-                errors.append(f"{sid}: duplicate actor id '{aid}'")
-            seen_actor_ids.add(aid)
-            atype = a.get("type")
-            if atype not in ALLOWED_ACTORS:
-                errors.append(f"{sid}.{aid}: invalid actor type '{atype}'; allowed={sorted(ALLOWED_ACTORS)}")
-            if atype == "gouache_prop" and a.get("prop_key") not in prop_keys:
-                errors.append(f"{sid}.{aid}: gouache_prop key '{a.get('prop_key')}' not declared in script.props")
-            if atype == "kinetic_intercut" and a.get("watermark_prop") and a["watermark_prop"] not in prop_keys:
-                errors.append(f"{sid}.{aid}: kinetic_intercut watermark_prop '{a['watermark_prop']}' not in script.props")
-            if a.get("display_style") == "cold_open" or a.get("slot") == "cold_headline":
-                raw_hl = str(a.get("headline_serif") or a.get("quote") or a.get("value") or "")
-                hl_words = str(interpolate_computed_values(raw_hl, computed)).split()
-                if len(hl_words) > 4:
-                    errors.append(f"{sid}.{aid}: cold_open headline exceeds 4-word limit ({len(hl_words)} words)")
-            if atype == "connector_arrow":
-                if a.get("from") not in actor_ids or a.get("to") not in actor_ids:
-                    errors.append(f"{sid}.{aid}: connector_arrow from/to must reference actor ids in {sid}")
-            _validate_verb_node(a.get("verbs"), f"{sid}.{aid}", errors)
+        actor_ids = _validate_actors(actors, prop_keys, computed, sid, errors)
         _check_computed_bindings(sg, computed, f"{sid}.scene_graph", errors)
 
         beats = st.get("beats", [])

@@ -152,8 +152,9 @@
 
     ctx.save();
     ctx.globalAlpha *= A.clamp01(rel / 5);
-    const topY = rect.y + Math.round(rect.h * 0.22) + (1 - qP) * 20;
     const fSize = Math.min(90, Math.max(58, Number(actor.font_size || 78)));
+    const minTopY = rect.y + Math.round(fSize * 0.9) + (actor.eyebrow ? 34 : 12);
+    const topY = Math.max(minTopY, rect.y + Math.round(rect.h * 0.22)) + (1 - qP) * 20;
     const parts = String(actor.quote || "").split(/\n|\\n|>/).map((s) => s.trim()).filter(Boolean);
     const l1 = parts[0] || "";
     const l2 = parts[1] || "";

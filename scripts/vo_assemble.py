@@ -17,6 +17,11 @@ def _norm_word(word: str) -> str:
     return re.sub(r"[^a-z0-9']+", "", word.lower())
 
 
+def tokenize_spoken_words(text: str) -> list[str]:
+    cleaned = str(text or "").replace("...", " ").replace("\u2014", " ").replace("\u2013", " ")
+    return [clean for tok in cleaned.split() if (clean := tok.strip(".,?!'\""))]
+
+
 def to_48k_mono(wav: np.ndarray, sr: int, sr_target: int = 48000) -> np.ndarray:
     arr = np.asarray(wav, dtype=np.float32)
     if arr.ndim == 2:
@@ -180,12 +185,10 @@ def assemble_vo_stem(
                 cursor += len(wav)
 
             emph = {e.lower() for e in beat.get("emphasis_words", [])}
-            for tok in text.replace("...", "").replace("—", " ").split():
-                clean = tok.strip(".,?!'\"")
-                if clean:
-                    word_entries.append(
-                        {"beat_id": bid, "text": clean, "emphasis": any(e in clean.lower() for e in emph)}
-                    )
+            for clean in tokenize_spoken_words(text):
+                word_entries.append(
+                    {"beat_id": bid, "text": clean, "emphasis": any(e in clean.lower() for e in emph)}
+                )
 
             if hold_ms > 0:
                 h_wav = np.zeros(int(round(sr_target * hold_ms / 1000.0)), dtype=np.float32)

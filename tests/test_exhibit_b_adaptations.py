@@ -35,7 +35,7 @@ def test_series_luts_and_ffmpeg_grade_filter_execute_cleanly(tmp_path: Path) -> 
         ],
     }
     fc = build_grade_filter(direction, day, noir)
-    assert "lut3d=" in fc and "overlay=enable='gte(t,1.000)*lt(t,2.000)'" in fc
+    assert "lut3d=" in fc and "overlay=enable='gte(n,30)*lt(n,60)'" in fc
     out_mp4 = tmp_path / "graded.mp4"
     subprocess.run(
         [

@@ -181,7 +181,9 @@ def test_run_all_5_gates_end_to_end_pass_and_fail(tmp_path: Path, monkeypatch: p
     mix_and_master_episode(vo_p, words_doc, script, aud_p)
     subprocess.run([
         "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=1080x1920:rate=30:duration=2",
-        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", str(vid_p),
+        "-vf", "scale=out_color_matrix=bt709,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709",
+        "-c:v", "libx264", "-preset", "ultrafast", "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709",
+        "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-movflags", "+write_colr", str(vid_p),
     ], check=True)
     subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(vid_p), "-frames:v", "1", str(cov_p)], check=True)
 

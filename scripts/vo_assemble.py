@@ -62,6 +62,14 @@ def split_loop_utterance(
     return closing_wav, opening_wav, seam_db
 
 
+def apply_pronounce(text: str, overrides: dict[str, Any] | None) -> str:
+    """Apply whole-word phonetic overrides for TTS only without mutating displayed captions."""
+    out = str(text)
+    for k, v in (overrides or {}).items():
+        out = re.sub(rf"\b{re.escape(str(k))}\b", str(v), out)
+    return out
+
+
 def _synth_with_repeat_guard(
     synth_utterance: Callable[..., tuple[np.ndarray, int]],
     text: str,
@@ -69,7 +77,7 @@ def _synth_with_repeat_guard(
     sr_target: int,
     max_retries: int = 2,
 ) -> np.ndarray:
-    """Retry synthesis if duration exceeds realistic speech upper bound (catches TTS clause repeat)."""
+    """Retry synthesis on non-finite fp16 output or anomalous duration (catches TTS clause repeat)."""
     n_words = max(1, len(text.split()))
     max_dur_s = max(2.8, n_words * 0.68)
     best_wav: np.ndarray | None = None
@@ -81,6 +89,9 @@ def _synth_with_repeat_guard(
         except TypeError:
             raw, sr = synth_utterance(text, acting)
         wav = to_48k_mono(raw, sr, sr_target)
+        if not np.isfinite(wav).all():
+            print(f"[vo_assemble] Non-finite TTS output retry {attempt + 1}/{max_retries} for {text[:40]!r}", flush=True)
+            continue
         dur_s = len(wav) / float(sr_target)
         if dur_s < best_dur:
             best_dur = dur_s
@@ -92,7 +103,8 @@ def _synth_with_repeat_guard(
             f"(dur={dur_s:.2f}s > {max_dur_s:.2f}s for {n_words}w: {text[:40]!r})",
             flush=True,
         )
-    assert best_wav is not None
+    if best_wav is None:
+        raise RuntimeError(f"TTS produced non-finite audio on all {max_retries + 1} attempts for {text[:40]!r}")
     return best_wav
 
 
@@ -104,6 +116,7 @@ def assemble_vo_stem(
 ) -> tuple[bytes, list[dict[str, Any]], dict[str, float] | None, float]:
     """Synthesize continuous speech + CTC-exact single-utterance loop split -> 48kHz/24-bit dry WAV."""
     loop_cfg = script.get("loop_bridge", {})
+    pronounce = (script.get("voice") or {}).get("pronounce") or {}
     loop_opening = np.zeros(0, dtype=np.float32)
     loop_closing = np.zeros(0, dtype=np.float32)
     loop_seam_db = -90.0
@@ -117,7 +130,7 @@ def assemble_vo_stem(
         full_sent = str(loop_cfg["full_sentence"])
         split_word = str(loop_cfg["split_after_word"])
         loop_48k = _synth_with_repeat_guard(
-            synth_utterance, full_sent, "Smooth crisp editorial loop cadence, no pauses or repeats.", sr_target
+            synth_utterance, apply_pronounce(full_sent, pronounce), "Smooth crisp editorial loop cadence, no pauses or repeats.", sr_target
         )
         split_ms = find_split_ms(loop_48k, sr_target, full_sent, split_word) if find_split_ms else None
         loop_closing, loop_opening, loop_seam_db = split_loop_utterance(
@@ -155,7 +168,7 @@ def assemble_vo_stem(
             elif role == "closing_bridge" and len(loop_closing):
                 wav = np.zeros(0, dtype=np.float32)
             elif text:
-                wav = _synth_with_repeat_guard(synth_utterance, text, beat.get("acting", ""), sr_target)
+                wav = _synth_with_repeat_guard(synth_utterance, apply_pronounce(text, pronounce), beat.get("acting", ""), sr_target)
             else:
                 wav = np.zeros(0, dtype=np.float32)
 

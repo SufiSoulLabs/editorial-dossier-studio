@@ -252,3 +252,30 @@ def audit_max_static_hold(
         "samples_checked": n_frames,
     }
 
+
+def audit_motion_energy(vid_path: Path, *, fps: int = 30, w: int = 108, h: int = 192) -> dict[str, Any]:
+    """Measure hard cuts, still-frame share, and mean frame-difference energy (exhibit-b benchmark metric)."""
+    import numpy as np
+
+    proc = subprocess.run(
+        [
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(vid_path),
+            "-vf", f"fps={fps},scale={w}:{h},format=gray", "-f", "rawvideo", "pipe:1",
+        ],
+        capture_output=True,
+        check=True,
+    )
+    f_bytes = w * h
+    n_frames = len(proc.stdout) // f_bytes
+    if n_frames < 2:
+        return {"frames": n_frames, "hard_cuts": 0, "still_pct": 100.0, "median_diff": 0.0, "mean_energy": 0.0}
+    frames = np.frombuffer(proc.stdout[: n_frames * f_bytes], dtype=np.uint8).reshape(n_frames, h, w).astype(np.float32)
+    diff = np.abs(np.diff(frames, axis=0)).mean(axis=(1, 2))
+    return {
+        "frames": n_frames,
+        "hard_cuts": int((diff > 18.0).sum()),
+        "still_pct": round(float((diff < 0.25).mean() * 100.0), 1),
+        "median_diff": round(float(np.median(diff)), 2),
+        "mean_energy": round(float(diff.mean()), 2),
+    }
+

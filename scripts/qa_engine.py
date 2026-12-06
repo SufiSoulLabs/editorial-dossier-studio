@@ -25,6 +25,7 @@ from scipy.fftpack import dct
 from scripts.ffmpeg_metrics import (
     audit_cut_and_tail_frames,
     audit_max_static_hold,
+    audit_motion_energy,
     hold_policy_for_script,
     load_thresholds,
     measure_ebur128_ffmpeg,
@@ -215,6 +216,7 @@ def run_all_5_gates(
         stdev_s = float(direction["pacing_stats"]["beat_interval_stdev_s"])
         hold_limit_s, enforce_hold = hold_policy_for_script(script)
         hold_aud = audit_max_static_hold(vid_p, tmp, max_hold_s=hold_limit_s)
+        energy_aud = audit_motion_energy(vid_p)
         gate3 = {
             "pass": bool(
                 is_cfr_30 and is_bt709 and v_st.get("width") == 1080 and v_st.get("height") == 1920
@@ -224,7 +226,7 @@ def run_all_5_gates(
             "r_frame_rate": v_st.get("r_frame_rate"), "avg_frame_rate": v_st.get("avg_frame_rate"),
             "pix_fmt": v_st.get("pix_fmt"), "color_space": v_st.get("color_space"),
             "color_primaries": v_st.get("color_primaries"), "color_transfer": v_st.get("color_transfer"),
-            "beat_interval_stdev_s": stdev_s, **hold_aud,
+            "beat_interval_stdev_s": stdev_s, **hold_aud, "motion_energy": energy_aud,
         }
 
         # ---- GATE 4: Hostile 3.2 Mbps Meta Compression Survival (libvmaf + RapidOCR) ----

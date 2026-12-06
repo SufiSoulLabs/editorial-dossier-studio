@@ -93,18 +93,22 @@
     }
     const liftY = opts.liftY || 0;
 
-    // 1. Grounded two-layer tabletop contact + soft directional studio cast shadow
+    // 1. Grounded two-layer tabletop contact + directional cast shadow (warm umber on paper, deep navy on slate)
     if (opts.shadow !== false) {
-      const shScale = Math.max(0.45, 1.0 - Math.max(0, liftY) / 360);
+      const liftH = Math.min(1.0, Math.max(0, liftY) / 260);
+      const shScale = Math.max(0.45, 1.0 - liftH * 0.45);
       const baseY = cy + drawH / 2 + liftY - 4;
+      const tint = opts.isSlate ? "10,18,32" : "72,46,24";
+      const castDx = 14 + liftH * 20;
+      const castDy = 5 + liftH * 12;
       ctx.save();
-      ctx.fillStyle = `rgba(22,31,48,${(0.16 * shScale).toFixed(3)})`;
+      ctx.fillStyle = `rgba(${tint},${(0.20 * shScale).toFixed(3)})`;
       ctx.beginPath();
-      ctx.ellipse(cx + 4, baseY, drawW * 0.44 * shScale, Math.max(8, drawH * 0.055 * shScale), 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 3, baseY, drawW * 0.42 * shScale, Math.max(8, drawH * 0.052 * shScale), 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = `rgba(22,31,48,${(0.08 * shScale).toFixed(3)})`;
+      ctx.fillStyle = `rgba(${tint},${(0.10 * shScale).toFixed(3)})`;
       ctx.beginPath();
-      ctx.ellipse(cx + 26, baseY + 5, drawW * 0.56 * shScale, Math.max(11, drawH * 0.08 * shScale), -0.03, 0, Math.PI * 2);
+      ctx.ellipse(cx + castDx, baseY + castDy, drawW * (0.54 + liftH * 0.12) * shScale, Math.max(11, drawH * (0.075 + liftH * 0.03) * shScale), -0.03, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }

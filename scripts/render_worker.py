@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import http.server
+import math
 import subprocess
 import tempfile
 import threading
@@ -17,6 +18,71 @@ from pathlib import Path
 from typing import Any
 
 from scripts.ffmpeg_metrics import load_thresholds
+
+
+def write_series_lut(out_path: Path, *, noir: bool, size: int = 17) -> Path:
+    """Write a pure-stdlib 3D .cube LUT (day: warm paper shoulder; noir: deep navy + warm gold mids)."""
+    k, top = 0.86, 0.975
+    denom = 1.0 - math.exp(-(1.0 - k) / (top - k))
+    inv_gamma = 1.0 / 0.97
+    step = 1.0 / (size - 1)
+    lines = [f'TITLE "exhibit-b {"noir" if noir else "day"}"', f"LUT_3D_SIZE {size}"]
+    for bi in range(size):
+        b0 = bi * step
+        for gi in range(size):
+            g0 = gi * step
+            for ri in range(size):
+                r0 = ri * step
+                rgb = [max(0.0, min(1.0, (c - 0.5) * 1.06 + 0.5)) ** inv_gamma for c in (r0, g0, b0)]
+                lum = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+                rgb = [lum + (c - lum) * 0.95 for c in rgb]
+                lift = 0.02 if noir else 0.03
+                rgb = [lift + (1.0 - lift) * c for c in rgb]
+                s, m, hi = (1.0 - lum) ** 2, 4.0 * lum * (1.0 - lum), lum * lum
+                if noir:
+                    delta = (s * -0.012 + m * 0.016, s * -0.004 + m * 0.008, s * 0.022 + m * -0.006)
+                else:
+                    delta = (hi * 0.012 + s * -0.004, hi * 0.004, hi * -0.010 + s * 0.010)
+                graded = []
+                for c, d in zip(rgb, delta):
+                    v = max(0.0, min(1.0, c + d))
+                    if v > k:
+                        u = (v - k) / (1.0 - k)
+                        v = k + (top - k) * (1.0 - math.exp(-u * (1.0 - k) / (top - k))) / denom
+                    graded.append(v)
+                lines.append(f"{graded[0]:.6f} {graded[1]:.6f} {graded[2]:.6f}")
+    out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return out_path
+
+
+def build_grade_filter(direction: dict[str, Any], day_lut: Path, noir_lut: Path) -> str:
+    """Build FFmpeg filter_complex applying day/noir 3D LUTs across slate stages + BT.709 TV-range output."""
+    fps = float(direction.get("fps") or 30.0)
+    windows: list[tuple[float, float]] = []
+    for st in direction.get("stages") or []:
+        s_f, e_f = int(st.get("start_frame") or 0), int(st.get("end_frame") or 0)
+        if st.get("world") == "slate" and e_f > s_f:
+            windows.append((s_f / fps, e_f / fps))
+            continue
+        beats = {str(b.get("beat_id")): b for b in (st.get("beats") or [])}
+        for a in (st.get("scene_graph") or {}).get("actors") or []:
+            if a.get("type") == "kinetic_intercut" and (a.get("world_override") or "slate") == "slate":
+                ent = beats.get(str(a.get("enter_beat") or ""))
+                ex = beats.get(str(a.get("exit_beat") or ""))
+                a_s = int(ent["start_frame"]) if ent else s_f
+                a_e = int(ex["start_frame"]) if ex else e_f
+                if a_e > a_s:
+                    windows.append((a_s / fps, a_e / fps))
+    d_p, n_p = day_lut.as_posix().replace(":", r"\:"), noir_lut.as_posix().replace(":", r"\:")
+    tail = "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p"
+    if not windows:
+        return f"[0:v]lut3d=file='{d_p}':interp=tetrahedral,{tail}[v]"
+    expr = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in windows)
+    return (
+        f"[0:v]split[ga][gb];[ga]lut3d=file='{d_p}':interp=tetrahedral[gd];"
+        f"[gb]lut3d=file='{n_p}':interp=tetrahedral[gn];"
+        f"[gd][gn]overlay=enable='{expr}',{tail}[v]"
+    )
 
 
 def select_hud_audit_frames(direction: dict[str, Any]) -> list[int]:
@@ -114,13 +180,17 @@ async def render_all_assets_async(
             ff_err_path = tmp / "ffmpeg_render.err"
             audio_path.write_bytes(audio_wav_bytes)
 
+            day_lut = write_series_lut(tmp / "day.cube", noir=False)
+            noir_lut = write_series_lut(tmp / "noir.cube", noir=True)
+            grade_fc = build_grade_filter(direction, day_lut, noir_lut)
+
             ffmpeg_cmd = [
                 "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
                 "-f", "image2pipe", "-vcodec", "mjpeg", "-framerate", str(fps), "-i", "pipe:0",
                 "-i", str(audio_path),
-                "-vf", "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p",
+                "-filter_complex", grade_fc, "-map", "[v]", "-map", "1:a",
                 "-c:v", "libx264", "-profile:v", "high", "-level", "4.1",
-                "-crf", "18", "-maxrate", "4.2M", "-bufsize", "8.4M",
+                "-crf", "18", "-tune", "film", "-maxrate", "12M", "-bufsize", "24M",
                 "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709:aq-mode=3:aq-strength=0.9",
                 "-r", str(fps), "-vsync", "cfr",
                 "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",

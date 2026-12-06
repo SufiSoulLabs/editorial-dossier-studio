@@ -202,15 +202,15 @@
       "path": "assets/foley/dossier_slide.wav",
       "category": "foley",
       "spdx": "CC0-1.0",
-      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
-      "sha256": "8165d862eaa2dbddbeb45334b76f2b77321b34bea2e5d05604d9236ca3d49de4"
+      "source": "Kenney Casino Audio card-slide-1.ogg, CC0-1.0 (https://kenney.nl/assets/casino-audio)",
+      "sha256": "22f7079dffe2f369ca9792bc9277fd29bc57d2eaaf76722181fbe66ba9ed7d8b"
     },
     {
       "path": "assets/foley/heavy_ink_stamp.wav",
       "category": "foley",
       "spdx": "CC0-1.0",
-      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
-      "sha256": "976542c4958bd00530c42a9f0e1af38d74a229f3efafef32c48bb2d14dec8dc4"
+      "source": "Kenney Impact/RPG Audio CC0-1.0 composite stamp-thud (https://kenney.nl/assets/impact-sounds)",
+      "sha256": "a24305152ec0b60e985b7146a25d323a7db05b1cac6ff3e5a2154450efa38d91"
     },
     {
       "path": "assets/foley/highlighter_swipe.wav",
@@ -230,22 +230,22 @@
       "path": "assets/foley/mechanical_click.wav",
       "category": "foley",
       "spdx": "CC0-1.0",
-      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
-      "sha256": "69a2e4c00f9325ed715a98e124ca78e6419d66fdb68c5376132058dd9d172598"
+      "source": "Kenney UI Audio click1.ogg, CC0-1.0 (https://kenney.nl/assets/ui-audio)",
+      "sha256": "2d75b279281762f51e7d29e504ea2561effa1c69c5d994e3551e554852a1de00"
     },
     {
       "path": "assets/foley/paper_flip_crisp.wav",
       "category": "foley",
       "spdx": "CC0-1.0",
-      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
-      "sha256": "9ad6a29829f42587866feed1da82d25605af42f6d0a486c628f04db256129388"
+      "source": "Kenney RPG Audio bookFlip1.ogg, CC0-1.0 (https://kenney.nl/assets/rpg-audio)",
+      "sha256": "5eddb05393ee17bb51c898f3ae846e2c807399c545a28abd1f673c0062277f32"
     },
     {
       "path": "assets/foley/paper_flip_soft.wav",
       "category": "foley",
       "spdx": "CC0-1.0",
-      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
-      "sha256": "be760374962c7fa924a5ed431e54d83a2e8befab9f9ff7a35963369a275bb930"
+      "source": "Luckius Various Paper Sound Effects Paper Sound - 2.wav, CC0-1.0 (https://opengameart.org/content/various-paper-sound-effects)",
+      "sha256": "3a9f05aa0259f61b7f2be46115e5a6def9e16e966fe6d032eb5fafb152208451"
     },
     {
       "path": "assets/foley/paper_tick.wav",
@@ -258,8 +258,8 @@
       "path": "assets/foley/pen_underline.wav",
       "category": "foley",
       "spdx": "CC0-1.0",
-      "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
-      "sha256": "24dba155e4b7406f75e19e5a6a82ef7f9301ec39736a14e1c8e9c31408e55761"
+      "source": "AntumDeluge/NachtmahrTV pencil_write.ogg, CC0-1.0 (https://opengameart.org/content/pencil-sounds)",
+      "sha256": "82eac0f917a6149970418abe4a97fefcabb23fd36cf35db2ce3e05a9bfa16f5c"
     },
     {
       "path": "assets/foley/pencil_notch.wav",

@@ -16,14 +16,13 @@ from typing import Any
 
 import modal
 
-from scripts.budget import load_budget, run_billed_modal
+from scripts.budget import run_billed_modal
 from scripts.ffmpeg_metrics import check_matte_prop_subject
 
 APP_NAME = "editorial-dossier-prop-gen"
 VOLUME_NAME = "reel-maker-model-cache"
 CACHE_MOUNT = "/cache/reel-maker"
 TORCH_CU124 = "https://download.pytorch.org/whl/cu124"
-L40S_RATE_PER_SEC = float(load_budget()["rates_per_sec_usd"]["l40s"])
 GENERATOR_MODEL = "Tongyi-MAI/Z-Image-Turbo"
 DEFAULT_STYLE = "pen_hatch"
 
@@ -266,7 +265,6 @@ def generate_props_batch_l40s(specs: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "props": results,
         "elapsed_s": elapsed_s,
-        "billed_cost_usd": round(elapsed_s * L40S_RATE_PER_SEC, 6),
     }
 
 
@@ -346,4 +344,4 @@ def main(
     manifest["generator_spdx"] = "Apache-2.0"
     manifest["style_preset"] = active_style
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"generated": [s["key"] for s in to_run], "elapsed_s": res["elapsed_s"], "billed_cost_usd": res["billed_cost_usd"], "usage": usage}, indent=2))
+    print(json.dumps({"generated": [s["key"] for s in to_run], "elapsed_s": res["elapsed_s"], "usage": usage}, indent=2))

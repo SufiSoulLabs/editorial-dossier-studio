@@ -79,9 +79,16 @@
     ctx.fillStyle = "#C62828";
     ctx.fillRect(rect.x + 8, rect.cy - barH / 2, 6, barH);
 
-    // Kicker eyebrow
-    let curY = rect.cy - 118;
+    // Giant Instrument Serif multi-line slam with brief RGB split impact
+    const rawLines = String(actor.headline || "").split(/\n|\\n/).filter(Boolean);
+    const fSize = Math.min(108, Math.max(66, Number(actor.font_size || 92)));
+    const lh = Math.round(fSize * 1.04);
+    const hlStart = rect.cy - Math.round((rawLines.length * lh) / 2) + Math.round(fSize * 0.62);
+    const rgb = rel < 8 ? (8 - rel) * 0.9 : 0;
+
+    // Kicker eyebrow positioned above line 1 so 2-line and 3-line headlines never collide
     if (actor.kicker) {
+      const curY = Math.max(rect.y + 32, hlStart - Math.round(fSize * 0.9) - 24);
       ctx.save();
       ctx.globalAlpha *= A.clamp01(rel / 5);
       text(ctx, actor.kicker, rect.cx, curY + (1 - p1) * 24, rect.w - 48, {
@@ -89,13 +96,6 @@
       });
       ctx.restore();
     }
-
-    // Giant Instrument Serif multi-line slam with brief RGB split impact
-    const rawLines = String(actor.headline || "").split(/\n|\\n/).filter(Boolean);
-    const fSize = Math.min(108, Math.max(66, Number(actor.font_size || 92)));
-    const lh = Math.round(fSize * 1.04);
-    const hlStart = rect.cy - Math.round((rawLines.length * lh) / 2) + Math.round(fSize * 0.62);
-    const rgb = rel < 8 ? (8 - rel) * 0.9 : 0;
 
     ctx.save();
     ctx.globalAlpha *= A.clamp01((rel - 3) / 4);

@@ -264,6 +264,8 @@ async def render_all_assets_async(
                                     tg.create_task(worker(pg))
                                 tg.create_task(writer())
                         except* BrokenPipeError as eg:
+                            if ff_proc.poll() is None:
+                                ff_proc.wait(timeout=5)
                             ff_stderr = ff_err_path.read_text(encoding="utf-8", errors="ignore").strip()
                             raise RuntimeError(f"FFmpeg pipe closed early: {ff_stderr}") from eg
                         ff_proc.stdin.close()
@@ -321,7 +323,10 @@ async def render_all_assets_async(
                         await browser.close()
                 finally:
                     if not ff_proc.stdin.closed:
-                        ff_proc.stdin.close()
+                        try:
+                            ff_proc.stdin.close()
+                        except OSError as exc:
+                            print(f"[render] Ignoring FFmpeg stdin close error during cleanup: {exc}", flush=True)
                     if ff_proc.poll() is None:
                         ff_proc.terminate()
                         ff_proc.wait(timeout=5)

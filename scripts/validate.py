@@ -144,7 +144,9 @@ def collect_payload_ids(obj: Any) -> set[str]:
     return found
 
 
-def validate_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HISTORY_PATH) -> dict[str, Any]:
+def validate_script(
+    script: dict[str, Any], *, history_path: Path = DEFAULT_HISTORY_PATH, check_choreography: bool = True
+) -> dict[str, Any]:
     """Validate 1_script.json against all hard invariants. Raises ValueError on violations."""
     errors: list[str] = []
     is_smoke = script.get("profile") == "smoke_10s"
@@ -243,9 +245,7 @@ def validate_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HIST
         errors.append(f"Total beats must be {min_beats}..{max_beats} (got {len(all_beats)})")
 
     if len(pre_silence_beats) != 1:
-        errors.append(
-            f"Exactly 1 beat must declare pre_silence_ms (220-280 ms); found {len(pre_silence_beats)}: {pre_silence_beats}"
-        )
+        errors.append(f"Exactly 1 beat must declare pre_silence_ms (220-280 ms); found {len(pre_silence_beats)}: {pre_silence_beats}")
 
     target_dur_s = float(script.get("target_duration_s", 40.0))
     if not is_smoke and not (35.0 <= target_dur_s <= 48.0):
@@ -261,10 +261,7 @@ def validate_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HIST
     else:
         active_wpm = round(total_words / (active_speech_s / 60.0), 2)
         if not (130.0 <= active_wpm <= 170.0):
-            errors.append(
-                f"Active WPM={active_wpm:.1f} outside 130..170 WPM guard "
-                f"(words={total_words}, active_speech_s={active_speech_s:.2f}s)"
-            )
+            errors.append(f"Active WPM={active_wpm:.1f} outside 130..170 WPM guard (words={total_words}, active_speech_s={active_speech_s:.2f}s)")
 
     loop_bridge = script.get("loop_bridge", {})
     if loop_bridge.get("enabled"):
@@ -273,21 +270,21 @@ def validate_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HIST
         if not full_sent or not split_word:
             errors.append("loop_bridge.enabled=true requires non-empty full_sentence and split_after_word")
         else:
-            sent_words = [re.sub(r"[^a-z0-9']+", "", w.lower()) for w in full_sent.split()]
+            norm_sent = full_sent.replace("...", " ").replace("\u2014", " ").replace("\u2013", " ")
+            sent_words = [w for w in (re.sub(r"[^a-z0-9']+", "", t.lower()) for t in norm_sent.split()) if w]
             if re.sub(r"[^a-z0-9']+", "", split_word.lower()) not in sent_words[:-1]:
                 errors.append(f"loop_bridge.split_after_word '{split_word}' not found as whole word before end of full_sentence")
 
     ep_id = str(script.get("episode_id", ""))
-    ep_num_m = re.match(r"^ep(\d+)", ep_id, flags=re.IGNORECASE)
-    ep_num = int(ep_num_m.group(1)) if ep_num_m else 0
+    ep_num = int(ep_num_m.group(1)) if (ep_num_m := re.match(r"^ep(\d+)", ep_id, flags=re.IGNORECASE)) else 0
     _, strict_v54 = hold_policy_for_script(script)
     if (ep_num >= 5 or strict_v54) and all_beats and not is_smoke:
         b1_txt = str(all_beats[0].get("text", "")).strip()
         if re.match(r"^(so|and|but|or|well)\b", b1_txt, flags=re.IGNORECASE):
-            errors.append(
-                f"B01: weak conjunction opener '{b1_txt}' banned for ep005+; lead with a strong concrete hook"
-            )
+            errors.append(f"B01: weak conjunction opener '{b1_txt}' banned for ep005+; lead with a strong concrete hook")
 
+    if (p_style := script.get("prop_style")) is not None and p_style not in ("pen_hatch", "flat"):
+        errors.append(f"Invalid prop_style '{p_style}'; expected 'pen_hatch' or 'flat'")
     seen_prop_keys: set[str] = set()
     for idx_p, p in enumerate(script.get("props") or []):
         pk, psub = (str(p.get("key") or "").strip(), str(p.get("subject") or "").strip()) if isinstance(p, dict) else ("", "")
@@ -314,7 +311,7 @@ def validate_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HIST
             if re.search(r"\bep\.?\s*\d+|\bepisode\s+\d+", eb, flags=re.IGNORECASE):
                 errors.append(f"{st.get('stage_id', '?')}: burned-in episode number forbidden in eyebrow '{eb}' (use EXHIBIT B // <PILLAR>)")
 
-    errors.extend(validate_scene_graph(script, history_path=history_path))
+    errors.extend(validate_scene_graph(script, history_path=history_path, check_choreography=check_choreography))
 
     if errors:
         raise ValueError("1_script.json validation failed:\n  - " + "\n  - ".join(errors))

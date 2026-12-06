@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from scripts.ffmpeg_metrics import collect_stage_shift_beats, hold_policy_for_script
+from scripts.ffmpeg_metrics import collect_stage_shift_beats, hold_policy_for_script, validate_static_choreography
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_HISTORY_PATH = ROOT / "references/history.jsonl"
@@ -247,7 +247,9 @@ def _validate_actors(
     return actor_ids
 
 
-def validate_scene_graph(script: dict[str, Any], *, history_path: Path = DEFAULT_HISTORY_PATH) -> list[str]:
+def validate_scene_graph(
+    script: dict[str, Any], *, history_path: Path = DEFAULT_HISTORY_PATH, check_choreography: bool = True
+) -> list[str]:
     """Validate v5.1 declarative scene_graph stages, computed_values bindings & anti-repeat rules."""
     errors: list[str] = []
     stages = script.get("stages", [])
@@ -331,5 +333,7 @@ def validate_scene_graph(script: dict[str, Any], *, history_path: Path = DEFAULT
         if strict_stage_cap and stage_s > hold_limit_s and not has_mid_shift:
             errors.append(f"{sid}: stage duration {stage_s:.1f}s exceeds {hold_limit_s}s without mid-stage camera/actor shift")
 
+    if check_choreography:
+        errors.extend(validate_static_choreography(script))
     errors.extend(check_anti_repeat(script, history_path=history_path))
     return errors

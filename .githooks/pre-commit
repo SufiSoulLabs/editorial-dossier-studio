@@ -51,8 +51,9 @@ if [ -z "$PASSED" ] || [ "$PASSED" -lt "$MIN_TESTS" ]; then
   exit 1
 fi
 
-# 5. Validate all episode scripts
-for script_json in episodes/*/1_script.json; do
+# 5. Validate all episode scripts (including committed Trial Reel hook variants)
+shopt -s nullglob
+for script_json in episodes/*/1_script.json episodes/*/hook_variants/*/1_script.json; do
   "$PY" -m scripts.validate "$script_json" >/dev/null
 done
 

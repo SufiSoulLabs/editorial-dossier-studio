@@ -78,7 +78,7 @@ def build_srt(
     while i < len(words):
         rem = len(words) - i
         grp = words[i : i + max_words]
-        cut = len(grp)
+        cut, paused = len(grp), False
         char_acc = 0
         for idx, w in enumerate(grp):
             tok = str(w.get("display") or w.get("text") or "").strip()
@@ -88,11 +88,11 @@ def build_srt(
                 break
             char_acc += wlen
             if idx >= 1 and (w.get("pause_after") or re.search(r"[.!?,;:]$", tok)):
-                cut = idx + 1
+                cut, paused = idx + 1, True
                 break
-        if cut == max_words and rem == max_words + 1:
+        if not paused and cut == max_words and rem == max_words + 1:
             cut = 3
-        elif cut >= 3 and i + cut < len(words):
+        elif not paused and cut >= 3 and i + cut < len(words):
             last_tok = str(grp[cut - 1].get("display") or grp[cut - 1].get("text") or "").lower().strip(".,!?")
             if last_tok in _DANGLE:
                 cut -= 1

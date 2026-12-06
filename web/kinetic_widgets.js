@@ -16,6 +16,7 @@
   const SCALE_SYM = { thousand: "K", million: "M", billion: "B", trillion: "T" };
   const HYPHEN_UNITS = new Set(["hour", "year", "day"]);
   const SUFFIX_WORDS = new Set(["dollar", "dollars", "percent", "month", "months"]);
+  const YEAR_CUES = new Set(["in", "since", "by", "from", "until", "before", "after", "during", "through", "year", "circa"]);
 
   function esc(str) {
     return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -124,25 +125,25 @@
         if (v > 0 && (current === 0 || current % 100 === 0)) { current += v; p += 1; }
         else if (current % 100 >= 20 && current % 100 <= 90 && current % 10 === 0 && t in UNITS && UNITS[t] > 0) { current += UNITS[t]; p += 1; }
         else if (total === 0 && !paired && current >= 1 && current <= 99) {
-          const allowYear = current === 19 || current === 20;
+          const allowYear = (current === 19 || current === 20) && startW > 0 && YEAR_CUES.has(toks[startW - 1].low);
           const tail = _parsePairTail(flat, p, allowYear);
           if (!tail) break;
           const sameWord = flat[tail.next - 1].wIdx === startW;
           const nextScale = tail.next < flat.length && flat[tail.next].tok in SCALES;
-          if ((!sameWord || current > 20) && !nextScale && !(allowYear && flat[tail.next - 1].isLast)) break;
+          if (!nextScale && !(allowYear && flat[tail.next - 1].isLast) && (!sameWord || current >= 19)) break;
           if (allowYear && !nextScale) isYear = true;
           current = current * 100 + tail.val; paired = true; p = tail.next;
         } else break;
       } else break;
     }
 
-    let isDollar = false, unitSuffix = "";
+    let isDollar = false, keepArticle = false, unitSuffix = "";
     if (p < flat.length) {
       const u = flat[p];
-      if (u.tok === "dollar" || u.tok === "dollars") { isDollar = true; p += 1; }
+      if (u.tok === "dollar" || u.tok === "dollars") { isDollar = true; keepArticle = t0 === "a" && u.tok === "dollar"; p += 1; }
       else if (u.tok === "percent") { unitSuffix = "%"; p += 1; }
       else if (u.tok === "months") { unitSuffix = " mos"; p += 1; }
-      else if (u.tok === "month") { unitSuffix = "-mo"; p += 1; }
+      else if (u.tok === "month" && (u.hyphenInWord || total + current > 1)) { unitSuffix = "-mo"; p += 1; }
       else if (HYPHEN_UNITS.has(u.tok) && u.hyphenInWord && u.isLast) { unitSuffix = `-${u.tok}`; p += 1; }
     }
 
@@ -162,7 +163,8 @@
     else if (val >= 1000) numStr = val % 100 === 0 ? _fmtScale(val / 1000, "K") : val.toLocaleString("en-US");
     else numStr = String(val);
 
-    return { endW, display: `${toks[startW].lead}${isDollar ? "$" : ""}${numStr}${unitSuffix}${toks[endW].trail}` };
+    const art = keepArticle ? `${toks[startW].raw.display.slice(toks[startW].lead.length)} ` : "";
+    return { endW, display: `${toks[startW].lead}${art}${isDollar ? "$" : ""}${numStr}${unitSuffix}${toks[endW].trail}` };
   }
 
   function formatDisplayWords(rawWords) {
@@ -248,12 +250,12 @@
     const chunks = [];
     for (let i = 0; i < words.length; ) {
       const rem = words.length - i;
-      let cut = Math.min(maxWords, rem);
+      let cut = Math.min(maxWords, rem), paused = false;
       for (let k = 1; k < cut; k++) {
-        if (words[i + k].pause_after || /[.!?,;:]$/.test(String(words[i + k].display || ""))) { cut = k + 1; break; }
+        if (words[i + k].pause_after || /[.!?,;:]$/.test(String(words[i + k].display || ""))) { cut = k + 1; paused = true; break; }
       }
-      if (cut === maxWords && rem === maxWords + 1) cut = 3; // balance 5 -> 3 + 2 (no 1-word orphan)
-      else if (cut >= 3 && i + cut < words.length) {
+      if (!paused && cut === maxWords && rem === maxWords + 1) cut = 3; // balance 5 -> 3 + 2 (no 1-word orphan)
+      else if (!paused && cut >= 3 && i + cut < words.length) {
         const lastW = String(words[i + cut - 1].display || "").toLowerCase().replace(/[^a-z0-9]/g, "");
         if (DANGLE.has(lastW)) cut -= 1;
       }

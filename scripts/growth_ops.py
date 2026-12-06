@@ -153,7 +153,7 @@ def _sync_calendar_on_log(workspace: Path, row: dict[str, Any]) -> int:
                 ep["topic"] = row["hook"][:80]
             break
     sequels = 0
-    if row["tier"] == "BREAKOUT_WINNER":
+    if row["tier"] == "BREAKOUT_WINNER" and not any(f"to {row['episode']} (" in str(ep.get("topic", "")) for ep in sprint):
         for ep in sprint:
             if ep.get("status") == "planned" and ep.get("priority") != "HIGH_SEQUEL":
                 sequels += 1
@@ -279,8 +279,9 @@ def cmd_diagnose(workspace: Path) -> dict[str, Any]:
     rem_f = max(0, 100_000 - all_agg["follows"])
     breakouts = max(0, math.ceil((rem_f / max(all_agg["follow_conv_pct"] / 100.0, 0.004)) / 1_500_000)) if rem_f else 0
     n_eps = max(1, len({r.get("episode") for r in rows}))
-    ms = next((m for m in MILESTONES_60D if n_eps <= m["day"]), MILESTONES_60D[-1])
-    pace = "AHEAD_OF_100K_PACE" if all_agg["follows"] >= int(ms["target_followers"] * min(1.0, n_eps / ms["day"])) else "BEHIND_PACE"
+    mi = next((i for i, m in enumerate(MILESTONES_60D) if n_eps <= m["day"]), len(MILESTONES_60D) - 1)
+    pd, pf = (MILESTONES_60D[mi - 1]["day"], MILESTONES_60D[mi - 1]["target_followers"]) if mi else (0, 0)
+    pace = "AHEAD_OF_100K_PACE" if all_agg["follows"] >= int(pf + (MILESTONES_60D[mi]["target_followers"] - pf) * min(1.0, (n_eps - pd) / max(1, MILESTONES_60D[mi]["day"] - pd))) else "BEHIND_PACE"
     top_leak = max(((k, v) for k, v in tiers.items() if k.endswith("_LEAK")), key=lambda kv: kv[1], default=("NONE", 0))[0]
     report = {
         "episodes_logged": len(rows), "sprint_pace_status": pace, "primary_bottleneck": top_leak,

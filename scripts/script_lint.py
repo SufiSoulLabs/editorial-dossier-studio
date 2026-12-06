@@ -16,10 +16,9 @@ import json
 import operator
 from pathlib import Path
 import re
+import statistics
 import sys
 from typing import Any
-
-import numpy as np
 
 from scripts.scene_grammar import DEFAULT_HISTORY_PATH, interpolate_computed_values, load_history
 
@@ -83,8 +82,8 @@ def _eval_decimal_expr(expr: str, env: dict[str, Decimal]) -> Decimal:
             return _UNARY_OPS[type(node.op)](_go(node.operand))
         if isinstance(node, ast.BinOp) and type(node.op) in _BIN_OPS:
             left, right = _go(node.left), _go(node.right)
-            if isinstance(node.op, ast.Pow) and abs(right) > Decimal("20"):
-                raise ValueError(f"Exponent {right} exceeds safe bound (20)")
+            if isinstance(node.op, ast.Pow) and abs(right) > Decimal("1000"):
+                raise ValueError(f"Exponent {right} exceeds safe bound (1000)")
             return _BIN_OPS[type(node.op)](left, right)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("round", "abs"):
             args = [_go(a) for a in node.args]
@@ -92,8 +91,7 @@ def _eval_decimal_expr(expr: str, env: dict[str, Decimal]) -> Decimal:
                 return abs(args[0])
             if node.func.id == "round" and len(args) in (1, 2):
                 digits = int(args[1]) if len(args) == 2 else 0
-                q = Decimal("1") if digits <= 0 else Decimal("1").scaleb(-digits)
-                return args[0].quantize(q, rounding=ROUND_HALF_UP)
+                return args[0].quantize(Decimal("1").scaleb(-digits), rounding=ROUND_HALF_UP)
         raise ValueError(f"Unsupported math node: {type(node).__name__}")
     return _go(ast.parse(expr, mode="eval").body)
 
@@ -189,7 +187,7 @@ def lint_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HISTORY_
         avg_sw = sum(sent_lens) / len(sent_lens)
         if avg_sw > 19.0:
             deduct("pacing", 5, f"average sentence length is {avg_sw:.1f} words (tighten to 9-15)")
-        if len(sent_lens) >= 5 and float(np.std(sent_lens)) < 1.8:
+        if len(sent_lens) >= 5 and statistics.pstdev(sent_lens) < 1.8:
             deduct("voice_clarity", 3, "flat uniform sentence rhythm (alternate 12-16w setups with 3-6w hammers)")
 
     # 3. Pacing & Craft (80/20 polarity + history anti-template)

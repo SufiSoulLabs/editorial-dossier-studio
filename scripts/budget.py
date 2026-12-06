@@ -135,3 +135,23 @@ def run_billed_modal(
     billed_s = extract_billed_s(res) if extract_billed_s else max(1.0, time.monotonic() - t0) + 2.0
     usage = record_modal_usage(stage, tier, billed_s, episode_id, path=path, month=month)
     return res, usage
+
+
+def count_cache_files(mount: str | Path) -> int:
+    root = Path(mount)
+    return sum(1 for _ in root.rglob("*")) if root.exists() else 0
+
+
+def reload_modal_volume(volume: Any, tag: str = "reel-maker") -> None:
+    try:
+        volume.reload()
+    except Exception as exc:
+        print(f"[{tag}] Skipping Volume reload on warm container ({exc})", flush=True)
+
+
+def commit_volume_if_changed(volume: Any, mount: str | Path, before: int) -> int:
+    cur = count_cache_files(mount)
+    if cur != before:
+        volume.commit()
+    return cur
+

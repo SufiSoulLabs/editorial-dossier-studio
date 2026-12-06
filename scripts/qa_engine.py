@@ -22,11 +22,11 @@ import numpy as np
 import soundfile as sf
 from scipy.fftpack import dct
 
+from scripts.choreography import hold_policy_for_script
 from scripts.ffmpeg_metrics import (
     audit_cut_and_tail_frames,
     audit_max_static_hold,
     audit_motion_energy,
-    hold_policy_for_script,
     load_thresholds,
     measure_ebur128_ffmpeg,
     measure_loop_seam_db,

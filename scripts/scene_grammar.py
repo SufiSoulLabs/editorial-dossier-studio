@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from scripts.ffmpeg_metrics import collect_stage_shift_beats, hold_policy_for_script, validate_static_choreography
+from scripts.choreography import collect_stage_shift_beats, hold_policy_for_script, validate_static_choreography
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_HISTORY_PATH = ROOT / "references/history.jsonl"
@@ -310,12 +310,15 @@ def validate_scene_graph(
 
             cue = bt.get("camera_cue")
             if cue is not None:
+                raw_scale = cue.get("scale", 1.16) if isinstance(cue, dict) else None
                 if not isinstance(cue, dict) or cue.get("op") not in ALLOWED_CAMERA_CUES:
                     errors.append(f"{bid}: invalid camera_cue op '{cue}'; allowed={sorted(ALLOWED_CAMERA_CUES)}")
                 elif cue.get("target") and cue["target"] not in actor_ids:
                     errors.append(f"{bid}: camera_cue target '{cue['target']}' not in {sid} actors")
-                elif float(cue.get("scale", 1.16)) > 1.20:
-                    errors.append(f"{bid}: camera_cue scale {cue.get('scale')} exceeds 1.20 safe Lane-2 limit")
+                elif isinstance(raw_scale, bool) or not isinstance(raw_scale, (int, float)) or float(raw_scale) < 1.0:
+                    errors.append(f"{bid}: camera_cue scale {raw_scale!r} must be a number >= 1.0")
+                elif float(raw_scale) > 1.20:
+                    errors.append(f"{bid}: camera_cue scale {raw_scale} exceeds 1.20 safe Lane-2 limit")
 
             is_shift = b_idx > 0 and bid in shift_beats
             if is_shift:

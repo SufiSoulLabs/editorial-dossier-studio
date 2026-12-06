@@ -32,7 +32,7 @@
     };
   }
 
-  function applyOneVerb(state, spec, relFrame) {
+  function applyOneVerb(state, spec, relFrame, isBeatOverlay = false) {
     if (!spec || !spec.verb) return;
     const delay = Number(spec.delay_f || 0);
     const dur = Math.max(4, Number(spec.dur_f || 18));
@@ -43,8 +43,10 @@
     if (v === "drop_settle") {
       const dist = Number(spec.distance_px || 260);
       if (f < 0) {
-        state.alpha = 0;
-        state.dy -= dist;
+        if (!isBeatOverlay) {
+          state.alpha = 0;
+          state.dy -= dist;
+        }
         return;
       }
       const fallF = Math.max(6, Math.round(dur * 0.55));
@@ -52,7 +54,7 @@
         const ft = clamp01(f / fallF);
         state.dy += -dist * (1 - ft * ft);
         state.vy += (dist / fallF) * 2 * ft * 0.5;
-        state.alpha *= clamp01(f / 3);
+        if (!isBeatOverlay) state.alpha *= clamp01((f + 1) / 3);
       } else {
         const landF = f - fallF;
         state.squash += landF < 12 ? Math.sin(landF * 0.85) * Math.exp(-landF * 0.32) : 0;
@@ -60,18 +62,26 @@
       }
     } else if (v === "ink_wipe") {
       state.clipDir = spec.dir || "ltr";
-      state.clipProg = f <= 0 ? 0 : easeOutExpo(p);
-      state.alpha *= f <= 0 ? 0 : 1;
+      if (f < 0) {
+        if (!isBeatOverlay) {
+          state.clipProg = 0;
+          state.alpha = 0;
+        }
+        return;
+      }
+      state.clipProg = easeOutExpo(clamp01((f + 1) / dur));
     } else if (v === "stamp_slam") {
       if (f < 0) {
-        state.alpha = 0;
-        state.stampProg = 0;
+        if (!isBeatOverlay) {
+          state.alpha = 0;
+          state.stampProg = 0;
+        }
         return;
       }
       const sp = dampedSpring(f, Math.min(14, dur), 0.52);
       state.scale *= 1.52 - 0.52 * sp;
-      state.alpha *= clamp01(f / 3);
-      state.countProg = easeOutExpo(clamp01(f / Math.max(12, dur)));
+      if (!isBeatOverlay) state.alpha *= clamp01((f + 1) / 3);
+      state.countProg = easeOutExpo(clamp01((f + 1) / Math.max(12, dur)));
       state.stampProg = clamp01((f - 6) / 6);
       if (f < 14) {
         state.shakeAmp = Math.max(state.shakeAmp, Number(spec.shake_amp || 10));
@@ -105,26 +115,26 @@
     return out;
   }
 
-  function evalVerbNode(state, node, relFrame) {
+  function evalVerbNode(state, node, relFrame, isBeatOverlay = false) {
     if (!node) return;
     if (Array.isArray(node)) {
-      node.forEach((item) => evalVerbNode(state, item, relFrame));
+      node.forEach((item) => evalVerbNode(state, item, relFrame, isBeatOverlay));
       return;
     }
     if (node.mode === "parallel" && Array.isArray(node.items)) {
       const d0 = Number(node.delay_f || 0);
-      node.items.forEach((item) => evalVerbNode(state, item, relFrame - d0));
+      node.items.forEach((item) => evalVerbNode(state, item, relFrame - d0, isBeatOverlay));
       return;
     }
     if (node.mode === "sequence" && Array.isArray(node.items)) {
       let offset = Number(node.delay_f || 0);
       for (const item of node.items) {
-        evalVerbNode(state, item, relFrame - offset);
+        evalVerbNode(state, item, relFrame - offset, isBeatOverlay);
         offset += Math.max(4, Number(item.dur_f || 14)) + Number(item.delay_f || 0);
       }
       return;
     }
-    applyOneVerb(state, node, relFrame);
+    applyOneVerb(state, node, relFrame, isBeatOverlay);
   }
 
   function evalActorVerbs(actor, stage, frame) {
@@ -151,7 +161,7 @@
     }
 
     const baseRel = isOpenerActor ? frame + 10 : (enterIdx === 0 ? (frame - enterStart) + 6 : frame - enterStart);
-    if (actor.verbs) evalVerbNode(state, actor.verbs, baseRel);
+    if (actor.verbs) evalVerbNode(state, actor.verbs, baseRel, false);
     const enterBid = actor.enter_beat || beats[0]?.beat_id;
     const enterVerbs = _collectVerbNames(actor.verbs);
 
@@ -163,7 +173,7 @@
       for (const bv of bVerbs) {
         if (bv.actor === actor.id || bv.actor === "*") {
           if (enterBid && bt.beat_id === enterBid && bv.verb && enterVerbs.has(bv.verb)) continue;
-          evalVerbNode(state, bv, frame - bt.start_frame);
+          evalVerbNode(state, bv, frame - bt.start_frame, true);
         }
       }
     }

@@ -17,7 +17,7 @@ from typing import Any
 import modal
 
 from scripts.budget import run_billed_modal
-from scripts.ffmpeg_metrics import check_matte_prop_subject
+from scripts.choreography import check_matte_prop_subject
 
 APP_NAME = "editorial-dossier-prop-gen"
 VOLUME_NAME = "reel-maker-model-cache"

@@ -15,13 +15,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from scripts.ffmpeg_metrics import (
-    collect_stage_shift_beats,
-    hold_policy_for_script,
-    load_thresholds,
-    sha256_file,
-    validate_static_choreography,
-)
+from scripts.choreography import collect_stage_shift_beats, hold_policy_for_script, validate_static_choreography
+from scripts.ffmpeg_metrics import load_thresholds, sha256_file
 from scripts.scene_grammar import DEFAULT_HISTORY_PATH, interpolate_computed_values
 from scripts.validate import validate_script
 

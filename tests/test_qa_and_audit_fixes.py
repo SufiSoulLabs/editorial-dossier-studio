@@ -14,7 +14,8 @@ import soundfile as sf
 
 from scripts.align_onset import _ctc_word_letters
 from scripts.build_cc0_assets import build_license_manifest
-from scripts.ffmpeg_metrics import audit_cut_and_tail_frames, hold_policy_for_script, measure_loop_seam_db
+from scripts.choreography import hold_policy_for_script
+from scripts.ffmpeg_metrics import audit_cut_and_tail_frames, measure_loop_seam_db
 from scripts.num_norm import normalize_tokens
 from scripts.qa_engine import _mfcc_and_f0_stability
 from scripts.scene_grammar import check_anti_repeat

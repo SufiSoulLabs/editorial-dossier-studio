@@ -168,7 +168,7 @@
       const m = _parseSpokenSpan(toks, i);
       if (m) {
         const first = rawWords[i], last = rawWords[m.endW];
-        out.push({ display: m.display, start_ms: first.start_ms, end_ms: last.end_ms || first.end_ms });
+        out.push({ display: m.display, start_ms: first.start_ms, ...(first.onset_ms !== undefined ? { onset_ms: first.onset_ms } : {}), end_ms: last.end_ms || first.end_ms });
         i = m.endW;
       } else out.push(rawWords[i]);
     }
@@ -265,18 +265,19 @@
     if (!raw.length) return "";
     const words = formatDisplayWords(raw);
     const ms = (frameIdx / Math.max(1, fps || 30)) * 1000.0;
+    const wStart = (w) => w?.onset_ms ?? w?.start_ms ?? 0;
     let cur = 0;
-    for (let i = 0; i < words.length; i++) if (ms >= words[i].start_ms - 33) cur = i;
+    for (let i = 0; i < words.length; i++) if (ms >= wStart(words[i]) - 33) cur = i;
 
     const chunks = chunkCaptionWords(words, 4);
     const [s0, s1] = chunks.find(([a, b]) => cur >= a && cur < b) || chunks[chunks.length - 1];
     const slice = words.slice(s0, s1);
-    const chunkStartMs = (slice[0]?.start_ms || 0) - 33;
+    const chunkStartMs = wStart(slice[0]) - 33;
     const chunkRelF = Math.max(0, ((ms - chunkStartMs) / 1000.0) * 30.0);
     const slideY = (1 - easeOutCubic(chunkRelF / 5)) * 20;
 
     const activeW = words[cur] || slice[0];
-    const popRel = Math.max(0, ((ms - (activeW.start_ms - 33)) / 1000.0) * 30.0);
+    const popRel = Math.max(0, ((ms - (wStart(activeW) - 33)) / 1000.0) * 30.0);
     const popScale = 1.0 + 0.08 * (1 - clamp01(popRel / 5));
 
     const STOP = new Set(["the", "a", "an", "in", "of", "to", "on", "is", "it", "and", "for", "that", "you", "your", "why", "so"]);

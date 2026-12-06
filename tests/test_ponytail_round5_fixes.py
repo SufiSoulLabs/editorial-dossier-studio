@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.ffmpeg_metrics import collect_stage_shift_beats
+from scripts.choreography import collect_stage_shift_beats
 from scripts.render_worker import build_grade_filter
 from scripts.validate import validate_script
 from scripts.vo_assemble import tokenize_spoken_words

@@ -99,7 +99,7 @@
         const yTop = toY(topV);
         const yBot = toY(botV);
         const curH = Math.max(4, (yBot - yTop) * A.easeOutExpo(segP));
-        const drawY = st.type === "delta" && val < 0 ? yTop : yBot - curH;
+        const drawY = val < 0 ? yTop : yBot - curH;
 
         if (i > 0 && segP > 0.05) {
           ctx.strokeStyle = pal.muted; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]);
@@ -131,7 +131,7 @@
         text(ctx, st.label || "", cx, y0 + plotH + 26, colW - 4, {
           font: '700 14px "IBM Plex Mono", monospace', color: segP > 0.02 ? pal.muted : "rgba(74,86,107,0.34)", align: "center",
         });
-        prevEndY = st.type === "delta" && val < 0 ? yBot : yTop;
+        prevEndY = val < 0 ? yBot : yTop;
       });
     } else if (kind === "bar") {
       const bars = actor.bars || actor.steps || [];

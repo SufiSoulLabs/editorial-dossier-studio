@@ -121,8 +121,8 @@
     }
 
     if (motion.shakeRel >= 0 && motion.shakeRel < 24 && rect.h >= 240) Pr.drawShockwaveAndSplatter(ctx, rect.cx, rect.cy, motion.shakeRel);
-    const isClimax = rect.h >= 280;
-    const hasBreak = isClimax && Array.isArray(actor.breakdown) && actor.breakdown.length > 0;
+    const hasBreak = rect.h >= 280 && Array.isArray(actor.breakdown) && actor.breakdown.length > 0;
+    const isClimax = rect.h >= 360 || hasBreak;
     const plateH = isClimax ? Math.min(rect.h, hasBreak ? 560 : 390) : rect.h;
     const compactBreak = hasBreak && plateH < 520;
     const py = isClimax ? rect.cy - Math.round(plateH / 2) : rect.y;

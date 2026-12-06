@@ -145,6 +145,7 @@ def test_non_focal_shifts_fail_both_validate_and_direct(mode: str, tmp_path: Pat
             s1["scene_graph"]["actors"].append({"id": "s1_hl2", "type": "stat_plate", "slot": "cold_headline", "display_style": "cold_open", "headline_serif": "BANK RULES", "enter_beat": "B02"})
             if shorten:
                 s1["beats"][0]["text"], s1["beats"][0]["hold_ms"] = "Banks with wings.", 100
+                sc["loop_bridge"]["full_sentence"] = "Which is why airlines fly jets, banks with wings."
                 s1["beats"][1]["text"], s1["beats"][1]["hold_ms"] = "Five percent margin.", 100
         sid, ov = "S1", {"B01": 3000.0, "B02": 3000.0}
     else:
@@ -164,6 +165,7 @@ def test_thesis_plaque_three_beat_closer_passes_without_false_positive() -> None
     s4["beats"][2]["text"], s4["beats"][2]["hold_ms"] = "Passes market cards.", 80
     s4["beats"][2].pop("camera_cue", None)
     s4["beats"][3]["text"] = "Airlines fly jets..."
+    sc["loop_bridge"]["full_sentence"] = "Airlines fly jets, they are really banks with wings."
     s4["beats"][3].pop("camera_cue", None)
     # 3 beats x 3.2s = 9.6s total across B14, B15, B16 -> must pass via thesis_plaque phase shifts
     words = _make_words_doc(sc, overrides_ms={"B14": 3200.0, "B15": 3200.0, "B16": 3200.0})

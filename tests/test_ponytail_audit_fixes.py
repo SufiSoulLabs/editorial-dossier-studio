@@ -115,8 +115,8 @@ def test_build_grade_filter_covers_frame0_slate_and_stage_gaps(tmp_path: Path) -
         ],
     }
     fc = build_grade_filter(direction, day, noir)
-    assert "between(t,0.000,2.000)" in fc
-    assert "between(t,3.333,5.000)" in fc
+    assert "gte(t,0.000)*lt(t,2.000)" in fc
+    assert "gte(t,3.333)*lt(t,5.000)" in fc
 
 
 def test_validator_and_direct_hardening_spoiler_loop_speaker_optional_fields_carousel(tmp_path: Path) -> None:

@@ -287,20 +287,26 @@ def validate_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HIST
                 f"B01: weak conjunction opener '{b1_txt}' banned for ep005+; lead with a strong concrete hook"
             )
 
+    seen_prop_keys: set[str] = set()
+    for idx_p, p in enumerate(script.get("props") or []):
+        pk, psub = (str(p.get("key") or "").strip(), str(p.get("subject") or "").strip()) if isinstance(p, dict) else ("", "")
+        if not pk or not psub:
+            errors.append(f"props[{idx_p}]: must be an object with non-empty 'key' and 'subject'")
+        elif pk in seen_prop_keys:
+            errors.append(f"props[{idx_p}]: duplicate prop key '{pk}'")
+        seen_prop_keys.add(pk) if pk else None
+
     if strict_v54:
         th = load_thresholds()
         errors.extend(_validate_anti_spoiler(script))
-        if loop_bridge.get("enabled") and not is_smoke:
-            roles = {b.get("loop_role") for b in all_beats}
-            if not {"opening_tail", "closing_lead"}.issubset(roles):
-                errors.append("loop_bridge.enabled=true requires both 'opening_tail' and 'closing_lead' beat loop_roles")
+        if loop_bridge.get("enabled") and not is_smoke and not {"opening_tail", "closing_lead"}.issubset({b.get("loop_role") for b in all_beats}):
+            errors.append("loop_bridge.enabled=true requires both 'opening_tail' and 'closing_lead' beat loop_roles")
         props = [p for p in (script.get("props") or []) if isinstance(p, dict)]
         p_cfg = th.get("props_per_episode") or {"min": 4, "max": 6}
         if not is_smoke and not (int(p_cfg["min"]) <= len(props) <= int(p_cfg["max"])):
             errors.append(f"props count={len(props)} outside {p_cfg['min']}..{p_cfg['max']} bespoke matte prop range (ep006+)")
         for p in props:
-            bad = check_matte_prop_subject(f"{p.get('key', '')} {p.get('subject', '')}")
-            if bad:
+            if bad := check_matte_prop_subject(f"{p.get('key', '')} {p.get('subject', '')}"):
                 errors.append(f"props.{p.get('key', '?')}: banned gloss/3D trigger word(s) {bad} (flat matte gouache only)")
         for st in stages:
             eb = str(st.get("eyebrow", ""))

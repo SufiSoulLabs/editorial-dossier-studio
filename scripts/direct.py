@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import random
 import statistics
 import sys
 from pathlib import Path
@@ -156,7 +155,6 @@ def compile_direction(
     """Deterministically compile 3_direction.json from validated script + Audio-Master 2_words.json."""
     validate_script(script, history_path=history_path)
     computed = script.get("computed_values") or {}
-    rng = random.Random(int(script.get("art_seed", 1)))
     total_ms = float(words_doc["duration_ms"])
     total_frames = max(1, int(round((total_ms / 1000.0) * FPS)))
 
@@ -167,15 +165,14 @@ def compile_direction(
 
     directed_stages: list[dict[str, Any]] = []
     beat_intervals_s: list[float] = []
-    foley_cues: list[dict[str, Any]] = []
     cursor_ms = 0.0
 
-    for s_idx, stage in enumerate(script["stages"]):
+    for stage in script["stages"]:
         stage_beats_out: list[dict[str, Any]] = []
         stage_start_frame: int | None = None
         stage_end_frame = 0
 
-        for b_idx, beat in enumerate(stage["beats"]):
+        for beat in stage["beats"]:
             bid = beat["beat_id"]
             b_words = by_beat.get(bid, [])
             pre_sil = float(beat.get("pre_silence_ms", 0))
@@ -199,43 +196,18 @@ def compile_direction(
                 stage_start_frame = start_frame
             stage_end_frame = max(stage_end_frame, end_frame)
 
-            dur_s = (end_frame - start_frame) / float(FPS)
-            beat_intervals_s.append(dur_s)
-
-            # Subtle art_seed-driven deterministic camera motion (zero motion on stillness/twist silence)
-            if not b_words or pre_sil > 0:
-                cam = {"zoom_from": 1.0, "zoom_to": 1.0, "pan_y_px": 0}
-            else:
-                z_delta = round(rng.choice([0.015, 0.02, 0.025, -0.015]), 3)
-                cam = {
-                    "zoom_from": 1.0,
-                    "zoom_to": round(1.0 + z_delta, 3),
-                    "pan_y_px": rng.choice([-8, 0, 8]),
-                }
-
-            foley_name = beat.get("foley", "none")
-            if foley_name and foley_name != "none":
-                foley_cues.append(
-                    {
-                        "beat_id": bid,
-                        "foley": foley_name,
-                        "trigger_frame": start_frame,
-                        "trigger_ms": round(max(0.0, onset_ms - 33.333), 2),
-                    }
-                )
+            beat_intervals_s.append((end_frame - start_frame) / float(FPS))
 
             b_out: dict[str, Any] = {
                 "beat_id": bid,
                 "start_frame": start_frame,
                 "end_frame": end_frame,
                 "onset_ms": round(onset_ms, 2),
-                "anticipation_frames": -1 if start_frame > 0 else 0,
                 "pre_silence_ms": int(pre_sil),
                 "hold_ms": int(hold_ms),
                 "text": beat.get("text", ""),
                 "emphasis_words": beat.get("emphasis_words", []),
                 "action": beat["action"],
-                "camera": cam,
                 "words": b_words,
             }
             if "verbs" in beat:
@@ -250,10 +222,8 @@ def compile_direction(
             "archetype": stage["archetype"],
             "eyebrow": interpolate_computed_values(stage.get("eyebrow", "EXHIBIT B"), computed),
             "wit_label": interpolate_computed_values(stage.get("wit_label", ""), computed),
-            "frame0_staged_pct": 80 if s_idx == 0 else 0,
             "start_frame": stage_start_frame or 0,
             "end_frame": stage_end_frame,
-            "transition_in": "cold_frame0" if s_idx == 0 else rng.choice(["folio_wipe", "hard_obsidian_cut", "slide_up"]),
             "payload": interpolate_computed_values(stage.get("payload", {}), computed),
             "beats": stage_beats_out,
         }
@@ -290,7 +260,6 @@ def compile_direction(
         "twist_silence_window_ms": words_doc.get("twist_silence_window_ms"),
         "cover": interpolate_computed_values(script["cover"], computed),
         "stages": directed_stages,
-        "foley_cues": foley_cues,
     }
     if "carousel" in script:
         out_doc["carousel"] = interpolate_computed_values(script["carousel"], computed)

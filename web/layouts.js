@@ -26,7 +26,7 @@
     let botY = SAFE.y2 - PAD;        // 1198px
     const slots = {};
 
-    if (used.has("header")) {
+    if (used.has("header") && layoutName !== "cold_open") {
       const hasMasthead = (actors || []).some((a) => a.slot === "header" && a.display_style === "editorial_masthead");
       const hh = hasMasthead ? 172 : 144;
       slots.header = clampRect({ x: innerX, y: topY, w: innerW, h: hh });

@@ -166,11 +166,14 @@ def align_wav2vec2_and_snap(
     target_ids: list[int] = []
     word_char_slices: list[tuple[int, int]] = []
     for entry in word_entries:
-        clean = _ctc_word_letters(str(entry["text"]))
+        spoken_parts = str(entry.get("align_text") or entry["text"]).split() or [str(entry["text"])]
         s0 = len(target_ids)
-        for ch in clean:
-            if ch in vocab:
-                target_ids.append(int(vocab[ch]))
+        for p_idx, part in enumerate(spoken_parts):
+            if p_idx > 0:
+                target_ids.append(delim_id)
+            for ch in _ctc_word_letters(part):
+                if ch in vocab:
+                    target_ids.append(int(vocab[ch]))
         s1 = len(target_ids)
         if s1 == s0:
             target_ids.append(int(vocab["A"]))

@@ -45,7 +45,7 @@ def split_loop_utterance(
         approx_idx = int(round((split_ms_override / 1000.0) * sr))
         approx_idx = max(margin, min(max(margin, len(loop_48k) - margin), approx_idx))
     else:
-        words = full_sentence.split()
+        words = tokenize_spoken_words(full_sentence)
         target = _norm_word(split_after_word)
         split_pos = next((i + 1 for i, w in enumerate(words) if _norm_word(w) == target), len(words) // 2)
         frac = max(0.25, min(0.85, split_pos / float(max(1, len(words)))))
@@ -186,9 +186,11 @@ def assemble_vo_stem(
 
             emph = {e.lower() for e in beat.get("emphasis_words", [])}
             for clean in tokenize_spoken_words(text):
-                word_entries.append(
-                    {"beat_id": bid, "text": clean, "emphasis": any(e in clean.lower() for e in emph)}
-                )
+                entry: dict[str, Any] = {"beat_id": bid, "text": clean, "emphasis": any(e in clean.lower() for e in emph)}
+                spoken = apply_pronounce(clean, pronounce)
+                if spoken != clean:
+                    entry["align_text"] = spoken
+                word_entries.append(entry)
 
             if hold_ms > 0:
                 h_wav = np.zeros(int(round(sr_target * hold_ms / 1000.0)), dtype=np.float32)

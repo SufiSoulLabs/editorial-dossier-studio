@@ -21,15 +21,17 @@ VOLUME_NAME = "reel-maker-model-cache"
 CACHE_MOUNT = "/cache/reel-maker"
 TORCH_CU124 = "https://download.pytorch.org/whl/cu124"
 STATIC_FFMPEG_URL = (
-    "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/"
-    "ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz"
+    "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/"
+    "ffmpeg-n8.1.3-1018-g945159fc5b-linux64-gpl-8.1.tar.xz"
 )
+STATIC_FFMPEG_SHA256 = "3bd3f0fbc19de29dc1ab395ca8539cd4f202d6a95be6a7ff7a8e2ddb966f92da"
 
 app = modal.App(APP_NAME)
 model_cache = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True)
 
 _STATIC_FFMPEG_CMD = (
     f"curl -sSL '{STATIC_FFMPEG_URL}' -o /tmp/ffmpeg.tar.xz && "
+    f"echo '{STATIC_FFMPEG_SHA256}  /tmp/ffmpeg.tar.xz' | sha256sum -c - && "
     "tar -xJf /tmp/ffmpeg.tar.xz -C /tmp && "
     "install -m 0755 /tmp/ffmpeg-*/bin/ffmpeg /usr/local/bin/ffmpeg && "
     "install -m 0755 /tmp/ffmpeg-*/bin/ffprobe /usr/local/bin/ffprobe && "
@@ -107,7 +109,7 @@ def _run_qwen3_core(script: dict[str, Any], speakers: list[str]) -> dict[str, An
     import torch
     from qwen_tts import Qwen3TTSModel
     from scripts.align_onset import align_wav2vec2_and_snap
-    from scripts.vo_assemble import assemble_vo_stem, tokenize_spoken_words
+    from scripts.vo_assemble import apply_pronounce, assemble_vo_stem, tokenize_spoken_words
 
     t0 = time.perf_counter()
     _safe_volume_reload()
@@ -126,6 +128,7 @@ def _run_qwen3_core(script: dict[str, Any], speakers: list[str]) -> dict[str, An
     t_load = round(time.perf_counter() - t0, 3)
 
     persona = script.get("voice", {}).get("base_persona", "Dry American editorial narrator.")
+    pronounce = (script.get("voice") or {}).get("pronounce") or {}
     results: dict[str, Any] = {}
     for spk in speakers:
         ts = time.perf_counter()
@@ -146,7 +149,7 @@ def _run_qwen3_core(script: dict[str, Any], speakers: list[str]) -> dict[str, An
         def find_split_ms(loop_48k: np.ndarray, sr: int, full_sent: str, split_word: str) -> float | None:
             import re
 
-            entries = [{"beat_id": "LOOP", "text": w} for w in tokenize_spoken_words(full_sent)]
+            entries = [{"beat_id": "LOOP", "text": w, "align_text": apply_pronounce(w, pronounce)} for w in tokenize_spoken_words(full_sent)]
             aligned, _ = align_wav2vec2_and_snap(loop_48k, sr, entries, device=device, cache_dir=f"{CACHE_MOUNT}/hf")
             target = re.sub(r"[^a-z0-9']+", "", split_word.lower())
             for i, w in enumerate(aligned[:-1]):

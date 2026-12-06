@@ -44,9 +44,10 @@
   ],
   "external_cli_binaries": [
     {
-      "name": "ffmpeg-n8.1-latest-linux64-gpl-8.1",
+      "name": "ffmpeg-n8.1.3-1018-g945159fc5b-linux64-gpl-8.1",
       "role": "External un-vendored server CLI (ebur128, BT.709 H.264 mux, libvmaf QA)",
-      "source": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz",
+      "source": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-linux64-gpl-8.1.tar.xz",
+      "sha256": "3bd3f0fbc19de29dc1ab395ca8539cd4f202d6a95be6a7ff7a8e2ddb966f92da",
       "license_note": "External CLI process only (zero Python/C linking); MP4/WAV output is commercially clean."
     }
   ],

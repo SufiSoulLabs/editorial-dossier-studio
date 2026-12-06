@@ -251,10 +251,12 @@
     ctx.restore();
   }
 
-  window.AECore = {
+  const api = {
     clamp01, lerp, hash, easeOutExpo, aeEase, dampedSpring,
     computeCamera, applyCam, withMotionTrail, drawDraftingPaper, drawStudioHorizon, drawSlateStudio,
     drawHighlighter, drawMarkerCircle, drawCurvedArrow, drawDiagonalWipe,
     drawIrisWipe, applyPrintCraftPass,
   };
+  if (typeof window !== "undefined") window.AECore = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

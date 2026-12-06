@@ -5,15 +5,8 @@
 (function () {
   "use strict";
 
-  const clamp01 = (v) => Math.max(0, Math.min(1, v));
-  const easeOutExpo = (t) => { const x = clamp01(t); return x >= 1 ? 1 : 1 - Math.pow(2, -10 * x); };
-  const aeEase = (t) => { const x = clamp01(t); return x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2; };
-  const dampedSpring = (rel, dur = 16, zeta = 0.58, wn = 13.5) => {
-    const p = clamp01(rel / Math.max(1, dur));
-    if (p >= 1) return 1;
-    const wd = wn * Math.sqrt(Math.max(0.01, 1 - zeta * zeta));
-    return 1 - Math.exp(-zeta * wn * p) * (Math.cos(wd * p) + (zeta / Math.sqrt(1 - zeta * zeta)) * Math.sin(wd * p));
-  };
+  const { clamp01, easeOutExpo, aeEase, dampedSpring } =
+    (typeof window !== "undefined" && window.AECore) || require("./ae_core.js");
 
   function defaultState() {
     return {

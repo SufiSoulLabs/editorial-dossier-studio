@@ -138,21 +138,21 @@
 
     const compactStamp = Boolean(actor.stamp) && plateH < 160;
     const framelessHdr = actor.framed === false && plateH < 170;
-    const eyY = py + (compactBreak ? 34 : isClimax ? 52 : framelessHdr ? 28 : compactStamp ? 26 : Math.min(36, Math.round(plateH * 0.24)));
+    const eyY = py + (compactBreak ? 34 : isClimax ? 52 : framelessHdr ? 28 : compactStamp ? 24 : Math.min(36, Math.round(plateH * 0.24)));
     if (actor.eyebrow) {
       drawMeasuredText(ctx, actor.eyebrow, rect.cx, eyY, rect.w - 28, {
         font: `700 ${isClimax || framelessHdr ? 22 : 18}px "IBM Plex Mono", monospace`, color: isSlate ? pal.brass : pal.muted,
       });
     }
     const liveVal = mut.active && actor.mutated_value ? actor.mutated_value : _liveCountValue(actor, motion);
-    const valSize = compactBreak ? 76 : isClimax ? 116 : framelessHdr ? 62 : compactStamp ? 44 : actor.framed === false ? 78 : plateH < 155 ? 54 : rect.w < 340 ? 60 : 84;
-    const valY = compactBreak ? py + 122 : isClimax ? py + 186 : framelessHdr ? py + 108 : compactStamp ? py + 74 : py + Math.round(plateH / 2) + Math.round(valSize * 0.30);
+    const valSize = compactBreak ? 76 : isClimax ? 116 : framelessHdr ? 62 : compactStamp ? (actor.sublabel ? 40 : 44) : actor.framed === false ? 78 : plateH < 155 ? 54 : rect.w < 340 ? 60 : 84;
+    const valY = compactBreak ? py + 122 : isClimax ? py + 186 : framelessHdr ? py + 108 : compactStamp ? (actor.sublabel ? py + 64 : py + 74) : py + Math.round(plateH / 2) + Math.round(valSize * 0.30);
     const valColor = th.statPlateValueColor(isClimax, effAccent, isSlate);
     drawMeasuredText(ctx, liveVal, rect.cx, valY, rect.w - 32, { font: `700 ${valSize}px "IBM Plex Mono", monospace`, color: valColor });
     if (actor.sublabel) {
-      const subY = compactBreak ? py + (actor.stamp ? 236 : 184) : py + (hasBreak ? 356 : plateH - (isClimax ? 34 : 18));
+      const subY = compactBreak ? py + (actor.stamp ? 236 : 184) : hasBreak ? py + 356 : !isClimax && actor.stamp ? (compactStamp ? py + 94 : py + plateH - 58) : py + plateH - (isClimax ? 34 : 18);
       drawMeasuredText(ctx, actor.sublabel, rect.cx, subY, rect.w - 28, {
-        font: `700 ${isClimax ? 22 : 18}px "IBM Plex Mono", monospace`, color: pal.sublabel,
+        font: `700 ${isClimax ? 22 : compactStamp ? 16 : 18}px "IBM Plex Mono", monospace`, color: pal.sublabel,
       });
     }
     if (actor.stamp && (motion.stampProg ?? 1) > 0.05) {
@@ -264,25 +264,22 @@
     } else if (actor.left_rule) {
       ctx.fillStyle = accent; ctx.fillRect(rect.x + 8, rect.y + 24, 5, rect.h - 48);
     }
-    const maxW = rect.w - 36;
-    const fSize = actor.font_size || (actor.framed === false ? (rect.w > 500 ? (rect.h >= 450 ? 92 : 74) : 48) : (rect.w < 320 ? 36 : rect.h < 180 ? 52 : 64));
-    const font = `400 ${fSize}px "Instrument Serif", Georgia, serif`;
-    const lines = _wrapLines(ctx, actor.quote || "", maxW, font);
-    const lh = Math.round(fSize * 1.04), blockH = lines.length * lh;
-    let startY = rect.cy - Math.round(blockH / 2) + Math.round(fSize * 0.76);
-    if (actor.eyebrow) {
-      startY += 12;
-      drawMeasuredText(ctx, actor.eyebrow, rect.cx, Math.max(rect.y + 34, startY - fSize - 24), maxW, { font: '700 22px "IBM Plex Mono", monospace', color: accent });
+    const maxW = rect.w - 36, topPad = actor.eyebrow ? 52 : 16, botPad = actor.citation ? 62 : 28;
+    const availH = Math.max(80, rect.h - topPad - botPad);
+    let fSize = actor.font_size || (actor.framed === false ? (rect.w > 500 ? (rect.h >= 450 ? 92 : 74) : 48) : (rect.w < 320 ? 36 : rect.h < 180 ? 52 : 64));
+    let font = `400 ${fSize}px "Instrument Serif", Georgia, serif`, lines = _wrapLines(ctx, actor.quote || "", maxW, font), lh = Math.round(fSize * 1.04);
+    while (lines.length * lh > availH && fSize > 28) {
+      fSize = Math.max(28, fSize - 4); font = `400 ${fSize}px "Instrument Serif", Georgia, serif`;
+      lines = _wrapLines(ctx, actor.quote || "", maxW, font); lh = Math.round(fSize * 1.04);
     }
+    const blockH = lines.length * lh, bodyCy = rect.y + topPad + availH / 2;
+    const startY = Math.max(rect.y + topPad + Math.round(fSize * 0.85), Math.round(bodyCy - blockH / 2 + fSize * 0.76));
+    if (actor.eyebrow) drawMeasuredText(ctx, actor.eyebrow, rect.cx, Math.max(rect.y + 30, startY - fSize - 18), maxW, { font: '700 22px "IBM Plex Mono", monospace', color: accent });
     lines.forEach((ln, i) => drawMeasuredText(ctx, ln, rect.cx, startY + i * lh, maxW, { font, color: ink }));
     const ruleW = Math.min(maxW * 0.62, 300) * (motion.traceProg ?? 1);
-    const ruleY = Math.min(rect.y + rect.h - 52, startY + (lines.length - 1) * lh + 26);
+    const ruleY = Math.min(rect.y + rect.h - (actor.citation ? 48 : 16), startY + (lines.length - 1) * lh + 22);
     ctx.fillStyle = accent; ctx.fillRect(rect.cx - ruleW / 2, ruleY, ruleW, 3.5);
-    if (actor.citation) {
-      drawMeasuredText(ctx, actor.citation, rect.cx, Math.min(rect.y + rect.h - 14, ruleY + 38), maxW, {
-        font: '700 22px "IBM Plex Mono", monospace', color: pal.muted,
-      });
-    }
+    if (actor.citation) drawMeasuredText(ctx, actor.citation, rect.cx, Math.min(rect.y + rect.h - 14, ruleY + 34), maxW, { font: '700 22px "IBM Plex Mono", monospace', color: pal.muted });
     ctx.restore();
   }
 

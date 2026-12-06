@@ -51,6 +51,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "artifact_slug=${EPISODE_ID//\//-}" >> "$GITHUB_OUTPUT"
+          echo "props_ep=${EPISODE_ID%%/hook_variants/*}" >> "$GITHUB_OUTPUT"
           pytest tests/ -v
           python3 -m scripts.validate "episodes/${EPISODE_ID}/1_script.json"
           python3 -m scripts.script_lint "episodes/${EPISODE_ID}/1_script.json"
@@ -69,10 +70,10 @@ jobs:
         id: props_cache
         uses: actions/cache/restore@v4
         with:
-          path: episodes/${{ inputs.episode_id }}/props
-          key: reel-maker-props-${{ inputs.episode_id }}-${{ hashFiles(format('episodes/{0}/1_script.json', inputs.episode_id), 'scripts/prop_gen.py') }}
+          path: episodes/${{ steps.ep_meta.outputs.props_ep }}/props
+          key: reel-maker-props-${{ steps.ep_meta.outputs.props_ep }}-${{ hashFiles(format('episodes/{0}/1_script.json', steps.ep_meta.outputs.props_ep), 'scripts/prop_gen.py') }}
           restore-keys: |
-            reel-maker-props-${{ inputs.episode_id }}-
+            reel-maker-props-${{ steps.ep_meta.outputs.props_ep }}-
 
       - name: Stage 0.5 Generate Hybrid Gouache Props + Gold Blueprint X-Ray (Modal L40S, skipped if no props)
         env:
@@ -88,16 +89,17 @@ jobs:
           fi
 
       - name: Save Stage 0.5 hybrid props cache (persists even if later QA fails)
-        if: steps.props_cache.outputs.cache-hit != 'true' && hashFiles(format('episodes/{0}/props/*.png', inputs.episode_id)) != ''
+        if: steps.props_cache.outputs.cache-hit != 'true' && hashFiles(format('episodes/{0}/props/*.png', steps.ep_meta.outputs.props_ep)) != ''
         uses: actions/cache/save@v4
         with:
-          path: episodes/${{ inputs.episode_id }}/props
-          key: reel-maker-props-${{ inputs.episode_id }}-${{ hashFiles(format('episodes/{0}/1_script.json', inputs.episode_id), 'scripts/prop_gen.py') }}
+          path: episodes/${{ steps.ep_meta.outputs.props_ep }}/props
+          key: reel-maker-props-${{ steps.ep_meta.outputs.props_ep }}-${{ hashFiles(format('episodes/{0}/1_script.json', steps.ep_meta.outputs.props_ep), 'scripts/prop_gen.py') }}
 
       - name: Stage 1A/1B Audio (Modal T4 Qwen3 Ryan + local $0 score_engine) & Stage 2 Direct
         env:
           GH_TOKEN: ${{ github.token }}
           EPISODE_ID: ${{ inputs.episode_id }}
+          ARTIFACT_SLUG: ${{ steps.ep_meta.outputs.artifact_slug }}
           RUN_ID: ${{ inputs.reuse_audition_run_id }}
           MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
           MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
@@ -107,8 +109,8 @@ jobs:
           if [ -n "$RUN_ID" ]; then
             mkdir -p /tmp/aud_reuse
             gh run download "$RUN_ID" -D /tmp/aud_reuse
-            cp "/tmp/aud_reuse/episode-render-${EPISODE_ID}/episodes/${EPISODE_ID}/2_vo_dry.wav" "${EP_DIR}/2_vo_dry.wav"
-            cp "/tmp/aud_reuse/episode-render-${EPISODE_ID}/episodes/${EPISODE_ID}/2_words.json" "${EP_DIR}/2_words.json"
+            cp "/tmp/aud_reuse/episode-render-${ARTIFACT_SLUG}/episodes/${EPISODE_ID}/2_vo_dry.wav" "${EP_DIR}/2_vo_dry.wav"
+            cp "/tmp/aud_reuse/episode-render-${ARTIFACT_SLUG}/episodes/${EPISODE_ID}/2_words.json" "${EP_DIR}/2_words.json"
           else
             python3 -m scripts.audio "${EP_DIR}/1_script.json"
           fi
@@ -159,8 +161,8 @@ jobs:
         with:
           name: episode-render-${{ steps.ep_meta.outputs.artifact_slug }}
           path: |
-            episodes/${{ inputs.episode_id }}/props/*.png
-            episodes/${{ inputs.episode_id }}/props/props_manifest.json
+            episodes/${{ steps.ep_meta.outputs.props_ep }}/props/*.png
+            episodes/${{ steps.ep_meta.outputs.props_ep }}/props/props_manifest.json
             episodes/${{ inputs.episode_id }}/2_vo_dry.wav
             episodes/${{ inputs.episode_id }}/2_audio.wav
             episodes/${{ inputs.episode_id }}/2_words.json

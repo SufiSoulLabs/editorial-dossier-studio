@@ -22,7 +22,8 @@ permissions:
   actions: read
 
 concurrency:
-  group: reel-maker-render-${{ inputs.episode_id }}
+  # Serializes concurrent manual dispatches so budget.json cache saves never race
+  group: reel-maker-render
   cancel-in-progress: false
 
 jobs:
@@ -51,6 +52,7 @@ jobs:
           pytest tests/ -v
           python3 -m scripts.validate "episodes/${EPISODE_ID}/1_script.json"
 
+      # shortcut: GitHub Actions cache evicts entries unused for 7 days; move budget.json to a git branch or Modal API if render gaps exceed 7 days
       - name: Restore cumulative monthly Modal budget ledger (budget.json)
         uses: actions/cache/restore@v4
         with:
@@ -59,8 +61,9 @@ jobs:
           restore-keys: |
             reel-maker-budget-
 
-      - name: Cache Stage 0.5 hybrid props across runs (SHA-256 manifest hits cost $0.00)
-        uses: actions/cache@v4
+      - name: Restore Stage 0.5 hybrid props cache
+        id: props_cache
+        uses: actions/cache/restore@v4
         with:
           path: episodes/${{ inputs.episode_id }}/props
           key: reel-maker-props-${{ inputs.episode_id }}-${{ hashFiles(format('episodes/{0}/1_script.json', inputs.episode_id)) }}
@@ -79,6 +82,13 @@ jobs:
           else
             echo "[prop-gen] No 'props' declared in episodes/${EPISODE_ID}/1_script.json; skipped ($0.00)."
           fi
+
+      - name: Save Stage 0.5 hybrid props cache (persists even if later QA fails)
+        if: always() && steps.props_cache.outputs.cache-hit != 'true' && hashFiles(format('episodes/{0}/props/*.png', inputs.episode_id)) != ''
+        uses: actions/cache/save@v4
+        with:
+          path: episodes/${{ inputs.episode_id }}/props
+          key: reel-maker-props-${{ inputs.episode_id }}-${{ hashFiles(format('episodes/{0}/1_script.json', inputs.episode_id)) }}
 
       - name: Stage 1A/1B Audio (Modal T4 Qwen3 Ryan + local $0 score_engine) & Stage 2 Direct
         env:

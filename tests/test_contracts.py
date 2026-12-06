@@ -1,7 +1,6 @@
 """Offline contract, WCAG, AST import-fence & discipline tests for reel-maker ($0 Modal credits)."""
 from __future__ import annotations
 
-import ast
 import copy
 import hashlib
 import json
@@ -242,35 +241,17 @@ def test_ctc_exact_loop_split_and_repeat_guard() -> None:
 
 
 def test_ast_stage_import_fence_and_file_discipline() -> None:
-    # AST import fence: the 5 pipeline stages must NEVER cross-import one another
-    fenced = {"audio", "score_engine", "direct", "render", "qa"}
-    for mod in fenced:
-        src_path = ROOT / "scripts" / f"{mod}.py"
-        tree = ast.parse(src_path.read_text(encoding="utf-8"), filename=str(src_path))
-        others = fenced - {mod}
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    parts = set(alias.name.split("."))
-                    assert not (parts & others), f"AST fence violation: {mod}.py imports {alias.name}"
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                parts = set(node.module.split("."))
-                assert not (parts & others), f"AST fence violation: {mod}.py imports from {node.module}"
-
-    # One In, One Out + SCARS.md Modal guardrails
+    # One In, One Out + SCARS.md Modal guardrails (AST fence & <=350L caps enforced in test_hygiene_locks.py)
     modal_src = (ROOT / "modal_app.py").read_text(encoding="utf-8")
     assert "dollar-mechanics-v2-studio" not in modal_src and "dm-v2-model-cache" not in modal_src
     assert "kokoro" not in modal_src.lower() and "snap=True" not in modal_src
     for req in ("HF_HUB_DISABLE_XET", "_safe_volume_reload", "libatomic1", "retries=0", "scaledown_window=2", "ffmpeg-n8.1"):
         assert req in modal_src
 
-    # Zero Three.js in web/ + <= 350 lines per .py/.js file
+    # Zero Three.js in web/
     for web_file in (ROOT / "web").glob("*"):
         txt = web_file.read_text(encoding="utf-8").lower()
         assert "three.js" not in txt and "from 'three'" not in txt
-    for p in list((ROOT / "scripts").glob("*.py")) + list((ROOT / "web").glob("*.js")) + [ROOT / "modal_app.py"]:
-        n_lines = len(p.read_text(encoding="utf-8").splitlines())
-        assert n_lines <= 350, f"{p.name} has {n_lines} lines (> 350 limit)"
 
 
 def test_multi_hit_stereo_foley_timeline() -> None:

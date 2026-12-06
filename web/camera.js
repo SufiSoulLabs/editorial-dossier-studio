@@ -119,8 +119,10 @@
       }
       const m = GV().evalActorVerbs(a, stage, frame);
       motions[a.id] = m;
-      if (m.shakeAmp > shakeAmp) { shakeAmp = m.shakeAmp; shakeRel = m.shakeRel; }
-      if (m.rgbSplit > rgbSplit) rgbSplit = m.rgbSplit;
+      if (m.shakeRel < 14 && (m.shakeAmp > shakeAmp || (m.shakeAmp === shakeAmp && m.shakeRel < shakeRel))) {
+        shakeAmp = m.shakeAmp; shakeRel = m.shakeRel;
+      }
+      if (m.shakeRel < 6 && m.rgbSplit > rgbSplit) rgbSplit = m.rgbSplit;
     }
     return { actorRects, motions, shakeAmp, shakeRel, rgbSplit };
   }

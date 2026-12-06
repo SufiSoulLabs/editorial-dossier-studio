@@ -21,7 +21,6 @@ ALLOWED_ARCHETYPES = {
     "scale_comparison",
     "dossier_stamp",
     "ledger_diff",
-    "timeline_notch",
     "grammar_scene",
 }
 ALLOWED_VOICE_ENGINES = {"qwen3_custom"}
@@ -274,20 +273,22 @@ def validate_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HIST
         split_word = str(loop_bridge.get("split_after_word", "")).strip()
         if not full_sent or not split_word:
             errors.append("loop_bridge.enabled=true requires non-empty full_sentence and split_after_word")
-        elif split_word.lower() not in full_sent.lower():
-            errors.append(f"loop_bridge.split_after_word '{split_word}' not found in full_sentence")
+        else:
+            sent_words = {re.sub(r"[^a-z0-9']+", "", w.lower()) for w in full_sent.split()}
+            if re.sub(r"[^a-z0-9']+", "", split_word.lower()) not in sent_words:
+                errors.append(f"loop_bridge.split_after_word '{split_word}' not found as whole word in full_sentence")
 
     ep_id = str(script.get("episode_id", ""))
     ep_num_m = re.match(r"^ep(\d+)", ep_id, flags=re.IGNORECASE)
     ep_num = int(ep_num_m.group(1)) if ep_num_m else 0
-    if ep_num >= 5 and all_beats:
+    _, strict_v54 = hold_policy_for_script(script)
+    if (ep_num >= 5 or strict_v54) and all_beats and not is_smoke:
         b1_txt = str(all_beats[0].get("text", "")).strip()
         if re.match(r"^(so|and|but|or|well)\b", b1_txt, flags=re.IGNORECASE):
             errors.append(
                 f"B01: weak conjunction opener '{b1_txt}' banned for ep005+; lead with a strong concrete hook"
             )
 
-    _, strict_v54 = hold_policy_for_script(script)
     if strict_v54:
         th = load_thresholds()
         errors.extend(_validate_anti_spoiler(script))

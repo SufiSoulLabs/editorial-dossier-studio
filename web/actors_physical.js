@@ -8,19 +8,9 @@
   const AE = () => window.AECore;
   const P = () => window.AEProps;
   const MT = () => window.GrammarActors.drawMeasuredText;
-
-  function _beatStart(stage, beatId) {
-    if (!beatId || !stage?.beats) return -1;
-    const b = stage.beats.find((x) => x.beat_id === beatId);
-    return b ? b.start_frame : -1;
-  }
-
-  function _toneCol(tone, isSlate) {
-    if (tone === "loss") return isSlate ? "#FF6B57" : "#C62828";
-    if (tone === "gain") return isSlate ? "#3AD2BE" : "#0B7A6E";
-    if (tone === "warn" || tone === "brass") return isSlate ? "#F2C56B" : "#9E6D12";
-    return isSlate ? "#E8EEF8" : "#161F30";
-  }
+  const T = () => window.GrammarTheme || (typeof require === "function" ? require("./theme.js") : null);
+  const _beatStart = (stage, beatId) => (window.GrammarCinemaActors ? window.GrammarCinemaActors.beatStart(stage, beatId) : -1);
+  const _toneCol = (tone, isSlate) => T().accentColor(tone === "warn" ? "brass" : tone, isSlate, true);
 
   function _drawBillUnit(ctx, cx, y, w, h, col) {
     const d = Math.round(h * 0.42);
@@ -159,12 +149,13 @@
     if (actor.show_trendline && tops.length >= 2) {
       const activeTops = tops.filter((t) => t[2] > 0.65);
       if (activeTops.length >= 2) {
-        ctx.strokeStyle = isSlate ? "#F2C56B" : "#9E6D12"; ctx.lineWidth = 4.5; ctx.lineCap = "round";
+        const trendCol = T().accentColor("brass", isSlate);
+        ctx.strokeStyle = trendCol; ctx.lineWidth = 4.5; ctx.lineCap = "round";
         ctx.beginPath();
         activeTops.forEach(([x, y], i) => { const ty = y - 82; if (i === 0) ctx.moveTo(x, ty); else ctx.lineTo(x, ty); });
         ctx.stroke();
         const last = activeTops[activeTops.length - 1];
-        ctx.fillStyle = isSlate ? "#F2C56B" : "#9E6D12";
+        ctx.fillStyle = trendCol;
         ctx.beginPath(); ctx.arc(last[0], last[1] - 82, 7, 0, Math.PI * 2); ctx.fill();
       }
     }

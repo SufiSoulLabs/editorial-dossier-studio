@@ -146,13 +146,9 @@
     const ph = computeThesisPlaquePhases(actor, stage, frame);
     const rel = ph.quoteRel;
     const qP = A.dampedSpring(Math.max(0, rel - 1), 13, 0.62);
-    const pal = th ? th.getSurfacePalette(isSlate) : null;
+    const pal = th.getSurfacePalette(isSlate);
     const effAcc = actor.accent || "loss";
-    const ink = pal ? pal.ink : (isSlate ? "#F8F5EE" : "#161F30");
-    const muted = pal ? pal.muted : (isSlate ? "#B8C4D8" : "#4A566B");
-    const accent = th ? th.accentColor(effAcc, isSlate)
-      : (effAcc === "gain" ? (isSlate ? "#3AD2BE" : "#0B7A6E")
-        : effAcc === "brass" ? (isSlate ? "#F2C56B" : "#8C5E08") : (isSlate ? "#FF6B57" : "#C62828"));
+    const ink = pal.ink, muted = pal.muted, accent = th.accentColor(effAcc, isSlate);
 
     ctx.save();
     ctx.globalAlpha *= A.clamp01(rel / 5);
@@ -192,8 +188,7 @@
       const halfW = Math.min(340, Math.floor((rect.w - 48) / 2)) * barP;
       const by = Math.min(rect.y + rect.h - 110, subY + 54), bh = 62;
       const locked = ph.lockProg > 0.02;
-      const lockFill = th ? th.accentColor(effAcc, false)
-        : (effAcc === "gain" ? "#0B7A6E" : effAcc === "brass" ? "#8C5E08" : "#C62828");
+      const lockFill = th.accentColor(effAcc, false);
       ctx.fillStyle = "#162135"; ctx.fillRect(rect.cx - halfW, by, halfW, bh);
       ctx.fillStyle = "#FFFDF8"; ctx.fillRect(rect.cx, by, halfW, bh);
       ctx.strokeStyle = "rgba(22,31,48,0.26)"; ctx.lineWidth = 1.4;
@@ -253,10 +248,9 @@
 
   function drawColdOpenHeadline(ctx, actor, rect, isSlate) {
     // Frame-0 scroll-stopper: opacity=1.0 at t=0.0s, zero fade-in from blank, <=4 bold frameless serif words
-    const text = MT();
-    const ink = isSlate ? "#FAF7F0" : "#161F30";
-    const accent = actor.accent === "gain" ? (isSlate ? "#3AD2BE" : "#0B7A6E")
-      : actor.accent === "brass" ? (isSlate ? "#F2C56B" : "#8C5E08") : (isSlate ? "#FF6B57" : "#C62828");
+    const text = MT(), th = T(), pal = th.getSurfacePalette(isSlate);
+    const ink = isSlate ? "#FAF7F0" : pal.ink;
+    const accent = th.accentColor(actor.accent || "loss", isSlate);
     const raw = String(actor.headline_serif || actor.quote || actor.value || "").trim();
     const words = raw.split(/\s+/).filter(Boolean).slice(0, 4);
     const label = words.join(" ");

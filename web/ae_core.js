@@ -9,13 +9,7 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   const easeOutExpo = (t) => { const x = clamp01(t); return x >= 1 ? 1 : 1 - Math.pow(2, -10 * x); };
-  const easeInExpo = (t) => { const x = clamp01(t); return x <= 0 ? 0 : Math.pow(2, 10 * (x - 1)); };
   const aeEase = (t) => { const x = clamp01(t); return x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2; };
-  const overshoot = (t, s = 1.75) => { const x = clamp01(t) - 1; return 1 + (s + 1) * x * x * x + s * x * x; };
-  const anticipate = (t, pull = 1.6) => {
-    const x = clamp01(t);
-    return x < 0.25 ? -0.12 * Math.sin((x / 0.25) * Math.PI) * pull : easeOutExpo((x - 0.2) / 0.8);
-  };
   const dampedSpring = (rel, dur = 16, zeta = 0.58, wn = 13.5) => {
     const p = clamp01(rel / Math.max(1, dur));
     if (p >= 1) return 1;
@@ -218,16 +212,6 @@
     ctx.closePath(); ctx.fill(); ctx.restore();
   }
 
-  // AE Top-Down Slate Curtain Wipe with glowing brass leading edge (hides bar cleanly at completion)
-  function drawSlateCurtain(ctx, p) {
-    const t = aeEase(p);
-    if (t <= 0.005) return;
-    const h = 1920 * t;
-    ctx.save(); ctx.fillStyle = "#141F33"; ctx.fillRect(0, 0, 1080, h);
-    if (t < 0.995) { ctx.fillStyle = "#F2C56B"; ctx.fillRect(0, h - 6, 1080, 6); }
-    ctx.restore();
-  }
-
   // AE Expanding Golden-Ring Iris Wipe (S3 -> S4 reveal)
   function drawIrisWipe(ctx, p, outerColor = "#172236") {
     if (p <= 0.001 || p >= 0.999) return;
@@ -268,9 +252,9 @@
   }
 
   window.AECore = {
-    clamp01, lerp, hash, easeOutExpo, easeInExpo, aeEase, overshoot, anticipate, dampedSpring,
+    clamp01, lerp, hash, easeOutExpo, aeEase, dampedSpring,
     computeCamera, applyCam, withMotionTrail, drawDraftingPaper, drawStudioHorizon, drawSlateStudio,
-    drawHighlighter, drawMarkerCircle, drawCurvedArrow, drawDiagonalWipe, drawSlateCurtain,
+    drawHighlighter, drawMarkerCircle, drawCurvedArrow, drawDiagonalWipe,
     drawIrisWipe, applyPrintCraftPass,
   };
 })();

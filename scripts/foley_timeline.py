@@ -156,13 +156,6 @@ def _emit_scene_graph_actor_foley(
             fb = str(actor.get("footer_enter_beat") or "")
             if fb and fb in beat_span:
                 add(beat_span[fb][0] + 45.0, "mechanical_click", gain=0.22, pan=0.24)
-        elif atype == "chart_plot":
-            for mk in actor.get("markers") or []:
-                mb = str(mk.get("enter_beat") or "")
-                m_span = beat_span.get(mb) if mb else None
-                if m_span:
-                    pan = (float(mk.get("x_frac", 0.5)) - 0.5) * 0.72
-                    add(m_span[0] + 25.0, "detent_click", gain=0.25, pan=pan)
         elif atype == "kinetic_intercut":
             add(onset_ms - 20.0, "sub_boom", gain=0.36 if not is_tw else 0.44, pan=0.0)
             add(onset_ms + 210.0, "heavy_ink_stamp", gain=0.30, pan=0.08)

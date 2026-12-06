@@ -92,9 +92,9 @@
     return A.aeEase(A.clamp01((frame - glideStart) / glideDur));
   }
 
-  function _renderSceneGraphActors(ctx, stage, frame, isSlate) {
-    const sg = stage.scene_graph;
-    if (!sg) return { shakeAmp: 0, shakeRel: 99, rgbSplit: 0 };
+  function _evalStageActors(stage, frame) {
+    const sg = stage?.scene_graph;
+    if (!sg) return { actorRects: {}, motions: {}, shakeAmp: 0, shakeRel: 99, rgbSplit: 0 };
     const A = AE(), safe = GL().SAFE;
     const actors = sg.actors || [];
     const layoutName = sg.layout || "solo_center";
@@ -122,6 +122,15 @@
       if (m.shakeAmp > shakeAmp) { shakeAmp = m.shakeAmp; shakeRel = m.shakeRel; }
       if (m.rgbSplit > rgbSplit) rgbSplit = m.rgbSplit;
     }
+    return { actorRects, motions, shakeAmp, shakeRel, rgbSplit };
+  }
+
+  function _renderSceneGraphActors(ctx, stage, frame, isSlate, preEval) {
+    const sg = stage.scene_graph;
+    if (!sg) return;
+    const safe = GL().SAFE;
+    const actors = sg.actors || [];
+    const { actorRects, motions } = preEval || _evalStageActors(stage, frame);
 
     // Lane-2 strictly clipped documentary camera_cue zoom clamped to all visible actors (Lane 1 + Lane 3 stay rock-steady!)
     const visibleRects = [];
@@ -149,7 +158,7 @@
     if (activeIntercut) {
       GA().renderActor(ctx, activeIntercut, actorRects[activeIntercut.id], actorRects, motions[activeIntercut.id], frame, true, stage);
       ctx.restore();
-      return { shakeAmp, shakeRel, rgbSplit };
+      return;
     }
 
     for (const a of actors) {
@@ -163,15 +172,13 @@
       }
     }
     ctx.restore();
-    return { shakeAmp, shakeRel, rgbSplit };
   }
 
-  function _activeIntercutWorld(stage, frame) {
+  function _activeIntercutWorld(stage, motions) {
     const actors = stage?.scene_graph?.actors || [];
     for (const a of actors) {
       if (a.type !== "kinetic_intercut") continue;
-      const m = GV().evalActorVerbs(a, stage, frame);
-      if (m && m.alpha > 0.05) return a.world_override || "slate";
+      if (motions[a.id]?.alpha > 0.05) return a.world_override || "slate";
     }
     return null;
   }
@@ -204,7 +211,8 @@
     const ms = (frame / (dir?.fps || 30)) * 1000.0;
     const inVacuum = Boolean(tw && ms >= tw.start_ms && ms <= tw.end_ms);
 
-    const intercutWorld = _activeIntercutWorld(stage, frame);
+    const curEval = _evalStageActors(stage, frame);
+    const intercutWorld = _activeIntercutWorld(stage, curEval.motions);
     const world = intercutWorld || stage.world || "daylight";
     const isSlate = world === "slate";
     const [curWx, curWy] = _worldPos(stage, stIdx);
@@ -222,7 +230,10 @@
       ? A.lerp(0.93, 1.05, A.easeOutExpo(stRel / 22))
       : 1.0 + 0.024 * A.clamp01(stRel / Math.max(30, stDur));
 
-    const cam = A.computeCamera(frame, { x: 0, y: 0, zoom: baseZoom });
+    const cam = A.computeCamera(frame, {
+      x: 0, y: 0, zoom: baseZoom,
+      shakeAmp: curEval.shakeAmp, shakeRel: curEval.shakeRel, rgbSplit: curEval.rgbSplit,
+    });
     const bgCam = Object.assign({}, cam, { x: -(camWorldX % 1080) * 0.25, y: -(camWorldY % 1920) * 0.25 });
 
     if (isSlate) {
@@ -250,7 +261,7 @@
     ctx.translate(curWx - camWorldX, curWy - camWorldY);
     if (isContinuous) window.__AUDIT_SKIP_CANVAS_TEXT__ = true;
     if (inVacuum) ctx.globalAlpha *= 0.88;
-    _renderSceneGraphActors(ctx, stage, frame, isSlate);
+    _renderSceneGraphActors(ctx, stage, frame, isSlate, curEval);
     window.__AUDIT_SKIP_CANVAS_TEXT__ = false;
     ctx.restore();
     ctx.restore();

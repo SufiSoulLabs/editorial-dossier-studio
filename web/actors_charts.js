@@ -5,31 +5,16 @@
   const AE = () => window.AECore;
   const P = () => window.AEProps;
   const MT = () => window.GrammarActors.drawMeasuredText;
-
-  function _palette(isSlate) {
-    return isSlate
-      ? {
-          card: "rgba(18,28,44,0.92)", border: "rgba(242,197,107,0.28)", ink: "#F8F5EE",
-          muted: "#B8C4D8", gold: "#F2C56B", loss: "#FF6B57", gain: "#3AD2BE", grid: "rgba(255,255,255,0.09)",
-        }
-      : {
-          card: "#FFFDF8", border: "rgba(22,31,48,0.18)", ink: "#161F30",
-          muted: "#4A566B", gold: "#8C5E08", loss: "#C62828", gain: "#0B7A6E", grid: "rgba(22,31,48,0.10)",
-        };
-  }
-
-  function _barColor(accent, pal) {
-    if (accent === "loss") return pal.loss;
-    if (accent === "gain") return pal.gain;
-    if (accent === "brass" || accent === "gold") return pal.gold;
-    return pal.ink;
-  }
-
-  function _beatStart(stage, beatId) {
-    if (!beatId || !stage?.beats) return -1;
-    const b = stage.beats.find((x) => x.beat_id === beatId);
-    return b ? b.start_frame : -1;
-  }
+  const T = () => window.GrammarTheme || (typeof require === "function" ? require("./theme.js") : null);
+  const _beatStart = (stage, beatId) => (window.GrammarCinemaActors ? window.GrammarCinemaActors.beatStart(stage, beatId) : -1);
+  const _palette = (isSlate) => {
+    const p = T().getSurfacePalette(isSlate);
+    return {
+      card: isSlate ? p.cardRgba : p.card, border: p.border, ink: p.ink, muted: p.muted,
+      gold: p.brass, loss: p.loss, gain: p.gain, grid: isSlate ? "rgba(255,255,255,0.09)" : "rgba(22,31,48,0.10)",
+    };
+  };
+  const _barColor = (accent, isSlate) => T().accentColor(accent, isSlate, true);
 
   function drawChartPlot(ctx, actor, rect, motion, isSlate, stage, frame) {
     const A = AE(), Pr = P(), text = MT(), pal = _palette(isSlate);
@@ -102,7 +87,7 @@
           ctx.setLineDash([]);
         }
         if (segP > 0.02) {
-          ctx.fillStyle = _barColor(st.accent, pal);
+          ctx.fillStyle = _barColor(st.accent, isSlate);
           Pr.roundRect(ctx, cx - barW / 2, drawY, barW, curH, 3);
           ctx.fill();
           if (st.highlight) {
@@ -138,7 +123,7 @@
         const cx = x0 + colW * (i + 0.5);
         const bh = Math.max(4, ((Number(b.value || 0) / maxVal) * (plotH - 36)) * A.easeOutExpo(segP));
         if (segP > 0.02) {
-          ctx.fillStyle = _barColor(b.accent, pal);
+          ctx.fillStyle = _barColor(b.accent, isSlate);
           Pr.roundRect(ctx, cx - barW / 2, y0 + plotH - bh, barW, bh, 3);
           ctx.fill();
           text(ctx, b.display || String(b.value), cx, y0 + plotH - bh - 10, colW + 6, {
@@ -166,18 +151,19 @@
         const idx = Math.min(segs - 1, Math.floor(pos)), frac = pos - idx;
         const ex = A.lerp(coords[idx][0], coords[idx + 1][0], frac);
         const ey = A.lerp(coords[idx][1], coords[idx + 1][1], frac);
-        ctx.strokeStyle = _barColor(s.accent, pal);
+        const sCol = _barColor(s.accent, isSlate);
+        ctx.strokeStyle = sCol;
         ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.lineJoin = "round";
         ctx.beginPath(); ctx.moveTo(coords[0][0], coords[0][1]);
         for (let i = 1; i <= idx; i++) ctx.lineTo(coords[i][0], coords[i][1]);
         ctx.lineTo(ex, ey); ctx.stroke();
-        ctx.fillStyle = _barColor(s.accent, pal);
+        ctx.fillStyle = sCol;
         ctx.beginPath(); ctx.arc(ex, ey, 7, 0, Math.PI * 2); ctx.fill();
         if (s.end_label && trace > 0.7) {
           const dy = coords[idx + 1][1] - coords[idx][1];
           const lblY = dy > 4 ? Math.min(rect.y + rect.h - 16, ey + 26) : Math.max(y0 + 18, ey - 16);
           text(ctx, s.end_label, ex - 6, lblY, 180, {
-            font: '700 17px "IBM Plex Mono", monospace', color: _barColor(s.accent, pal), align: "right",
+            font: '700 17px "IBM Plex Mono", monospace', color: sCol, align: "right",
           });
         }
       });

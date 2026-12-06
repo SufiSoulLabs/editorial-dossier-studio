@@ -53,11 +53,7 @@
     return lines;
   }
 
-  function _beatStart(stage, beatId) {
-    if (!beatId || !stage?.beats) return -1;
-    const b = stage.beats.find((x) => x.beat_id === beatId);
-    return b ? b.start_frame : -1;
-  }
+  const _beatStart = (stage, beatId) => (window.GrammarCinemaActors ? window.GrammarCinemaActors.beatStart(stage, beatId) : -1);
 
   function _liveCountValue(actor, motion) {
     if (typeof actor.count_to !== "number") return actor.value || "";
@@ -192,10 +188,8 @@
     const Pr = P(), CA = window.GrammarCinemaActors;
     const mut = CA ? CA.evalMutationState(actor, stage, frame) : { active: false, prog: 0 };
     const xray = Boolean(actor.xray || motion.xraySplit > 0.5);
-    const bg = xray || isSlate ? "rgba(18,28,44,0.95)" : "#FFFDF8";
-    const ink = xray || isSlate ? "#F8F5EE" : "#161F30";
-    const muted = xray || isSlate ? "#B8C4D8" : "#556072";
-    const loss = xray || isSlate ? "#FF6B57" : "#C62828";
+    const pal = T().getSurfacePalette(xray || isSlate);
+    const bg = xray || isSlate ? pal.cardRgba : pal.card, ink = pal.ink, muted = pal.muted, loss = pal.loss;
     const rows = actor.rows || [];
     const cardW = Math.min(rect.w, 600), cx0 = rect.cx - Math.round(cardW / 2), rowStep = 58;
     const cardH = Math.min(rect.h, Math.max(300, 126 + rows.length * rowStep + 92));
@@ -320,6 +314,9 @@
     const layout = stage?.scene_graph?.layout;
     if ((layout === "split_lr" || layout === "asymmetric_2_1") && /^(left|right|main|aside)$/.test(actor.slot || "")) { ctx.beginPath(); ctx.rect(rect.x, 378, rect.w, 828); ctx.clip(); }
     ctx.translate(motion.dx, motion.dy);
+    if (actor.type !== "gouache_prop" && typeof motion.scale === "number" && Math.abs(motion.scale - 1) > 0.001) {
+      ctx.translate(rect.cx, rect.cy); ctx.scale(motion.scale, motion.scale); ctx.translate(-rect.cx, -rect.cy);
+    }
     if (motion.clipProg < 0.995) {
       ctx.beginPath();
       if (motion.clipDir === "ttb") ctx.rect(rect.x - 16, rect.y - 16, rect.w + 32, (rect.h + 32) * motion.clipProg);

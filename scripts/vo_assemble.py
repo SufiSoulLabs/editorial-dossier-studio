@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import io
 import math
+import re
 from collections.abc import Callable
 from typing import Any
 
 import numpy as np
 import soundfile as sf
 from scipy.signal import resample_poly
+
+
+def _norm_word(word: str) -> str:
+    return re.sub(r"[^a-z0-9']+", "", word.lower())
 
 
 def to_48k_mono(wav: np.ndarray, sr: int, sr_target: int = 48000) -> np.ndarray:
@@ -35,8 +40,8 @@ def split_loop_utterance(
         approx_idx = max(int(sr * 0.15), min(len(loop_48k) - int(sr * 0.15), approx_idx))
     else:
         words = full_sentence.split()
-        target = split_after_word.lower()
-        split_pos = next((i + 1 for i, w in enumerate(words) if target in w.lower()), len(words) // 2)
+        target = _norm_word(split_after_word)
+        split_pos = next((i + 1 for i, w in enumerate(words) if _norm_word(w) == target), len(words) // 2)
         frac = max(0.25, min(0.85, split_pos / float(max(1, len(words)))))
         approx_idx = int(round(len(loop_48k) * frac))
 
@@ -46,14 +51,14 @@ def split_loop_utterance(
 
     closing_wav = loop_48k[:zc_idx].copy()
     opening_wav = loop_48k[zc_idx:].copy()
+    seam_delta = float(np.max(np.abs(opening_wav[0] - closing_wav[-1])))
+    seam_db = round(20.0 * math.log10(max(seam_delta, 1e-6)), 2)
 
     fade = min(int(sr * 0.003), len(closing_wav) // 4, len(opening_wav) // 4)
     if fade > 2:
         closing_wav[-fade:] *= np.linspace(1.0, 0.0, fade, dtype=np.float32)
         opening_wav[:fade] *= np.linspace(0.0, 1.0, fade, dtype=np.float32)
 
-    seam_delta = float(np.max(np.abs(opening_wav[0] - closing_wav[-1])))
-    seam_db = round(20.0 * math.log10(max(seam_delta, 1e-6)), 2)
     return closing_wav, opening_wav, seam_db
 
 
@@ -102,8 +107,13 @@ def assemble_vo_stem(
     loop_opening = np.zeros(0, dtype=np.float32)
     loop_closing = np.zeros(0, dtype=np.float32)
     loop_seam_db = -90.0
+    has_loop_role = any(
+        b.get("loop_role") in ("opening_tail", "closing_lead")
+        for st in script.get("stages", [])
+        for b in st.get("beats", [])
+    )
 
-    if loop_cfg.get("enabled"):
+    if loop_cfg.get("enabled") and has_loop_role:
         full_sent = str(loop_cfg["full_sentence"])
         split_word = str(loop_cfg["split_after_word"])
         loop_48k = _synth_with_repeat_guard(

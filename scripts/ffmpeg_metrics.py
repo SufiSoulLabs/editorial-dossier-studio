@@ -41,17 +41,37 @@ def check_matte_prop_subject(subject: str) -> list[str]:
 
 PERIPHERAL_SLOTS = frozenset({"header", "footer", "badge_tr", "cold_headline"})
 _LEGACY_EP_RE = re.compile(r"^ep(\d+)(?:_|$)", re.IGNORECASE)
-_ACTOR_BEAT_FIELDS = ("enter_beat", "exit_beat", "mutate_beat", "ribbon_enter_beat", "footer_enter_beat")
-_SUBITEM_BEAT_FIELDS = ("rows", "steps", "columns", "cards")
+_VER_RE = re.compile(r"v?(\d+)\.(\d+)", re.IGNORECASE)
+ACTOR_BEAT_FIELDS = ("enter_beat", "exit_beat", "mutate_beat", "ribbon_enter_beat", "footer_enter_beat")
+SUBITEM_BEAT_FIELDS = ("rows", "steps", "columns", "cards")
+
+
+def _pacing_tuple(raw: Any) -> tuple[int, int]:
+    m = _VER_RE.search(str(raw or ""))
+    return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
 
 
 def hold_policy_for_script(script: dict[str, Any]) -> tuple[float, bool]:
     """Return (max_hold_s, strict_focal) SSOT policy; exempts legacy ep001..ep005 (< v5.4)."""
     th = load_thresholds()
     m = _LEGACY_EP_RE.match(str(script.get("episode_id", "")))
-    if m and 1 <= int(m.group(1)) <= 5 and str(script.get("pacing_version", "")) < "v5.4":
+    if m and 1 <= int(m.group(1)) <= 5 and _pacing_tuple(script.get("pacing_version")) < (5, 4):
         return float(th["legacy_max_visual_hold_s"]), False
     return float(th["max_static_hold_s"]), True
+
+
+def measure_loop_seam_db(arr: Any, window: int = 4) -> float:
+    """Measure peak sample-to-sample step (dBFS) across the wrapped loop boundary."""
+    import math
+    import numpy as np
+
+    a = np.asarray(arr, dtype=np.float32)
+    if a.shape[0] < 2:
+        return -120.0
+    w = min(window, a.shape[0] // 2)
+    seam = np.concatenate([a[-w:], a[:w]], axis=0)
+    step = float(np.max(np.abs(np.diff(seam, axis=0))))
+    return round(20.0 * math.log10(max(step, 1e-6)), 2)
 
 
 def collect_stage_shift_beats(actors: list[dict[str, Any]], stage_beats: list[dict[str, Any]], *, strict_focal: bool) -> set[str]:
@@ -64,10 +84,10 @@ def collect_stage_shift_beats(actors: list[dict[str, Any]], stage_beats: list[di
             body_ids.add(str(a["id"]))
         if strict_focal and not is_body:
             continue
-        shift_beats.update(str(a[bf]) for bf in _ACTOR_BEAT_FIELDS if a.get(bf) and str(a[bf]) in beat_idx)
+        shift_beats.update(str(a[bf]) for bf in ACTOR_BEAT_FIELDS if a.get(bf) and str(a[bf]) in beat_idx)
         shift_beats.update(
             str(it["enter_beat"])
-            for lf in _SUBITEM_BEAT_FIELDS if isinstance(a.get(lf), list)
+            for lf in SUBITEM_BEAT_FIELDS if isinstance(a.get(lf), list)
             for it in a[lf] if isinstance(it, dict) and it.get("enter_beat") and str(it["enter_beat"]) in beat_idx
         )
         ent_i = beat_idx.get(str(a["enter_beat"])) if a.get("enter_beat") else 0

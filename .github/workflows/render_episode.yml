@@ -51,6 +51,22 @@ jobs:
           pytest tests/ -v
           python3 -m scripts.validate "episodes/${EPISODE_ID}/1_script.json"
 
+      - name: Restore cumulative monthly Modal budget ledger (budget.json)
+        uses: actions/cache/restore@v4
+        with:
+          path: budget.json
+          key: reel-maker-budget-${{ github.run_id }}
+          restore-keys: |
+            reel-maker-budget-
+
+      - name: Cache Stage 0.5 hybrid props across runs (SHA-256 manifest hits cost $0.00)
+        uses: actions/cache@v4
+        with:
+          path: episodes/${{ inputs.episode_id }}/props
+          key: reel-maker-props-${{ inputs.episode_id }}-${{ hashFiles(format('episodes/{0}/1_script.json', inputs.episode_id)) }}
+          restore-keys: |
+            reel-maker-props-${{ inputs.episode_id }}-
+
       - name: Stage 0.5 Generate Hybrid Gouache Props + Gold Blueprint X-Ray (Modal L40S, skipped if no props)
         env:
           EPISODE_ID: ${{ inputs.episode_id }}
@@ -58,7 +74,7 @@ jobs:
           MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
         run: |
           set -euo pipefail
-          if python3 -c "import json,sys; sys.exit(0 if json.load(open('episodes/${EPISODE_ID}/1_script.json')).get('props') else 1)"; then
+          if python3 -c "import json,os,sys; sys.exit(0 if json.load(open(f'episodes/{os.environ[\"EPISODE_ID\"]}/1_script.json')).get('props') else 1)"; then
             modal run scripts/prop_gen.py --script "episodes/${EPISODE_ID}/1_script.json"
           else
             echo "[prop-gen] No 'props' declared in episodes/${EPISODE_ID}/1_script.json; skipped ($0.00)."
@@ -108,6 +124,13 @@ jobs:
           set -euo pipefail
           python3 -m scripts.qa "episodes/${EPISODE_ID}/1_script.json"
 
+      - name: Save cumulative monthly Modal budget ledger (budget.json)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: budget.json
+          key: reel-maker-budget-${{ github.run_id }}
+
       - name: Upload Episode Artifacts (props, 2_vo_dry.wav, 2_audio.wav, 4_video.mp4, 4_cover.png, 5_qa.json)
         if: always()
         uses: actions/upload-artifact@v4
@@ -122,6 +145,7 @@ jobs:
             episodes/${{ inputs.episode_id }}/3_direction.json
             episodes/${{ inputs.episode_id }}/4_video.mp4
             episodes/${{ inputs.episode_id }}/4_cover.png
+            episodes/${{ inputs.episode_id }}/4_hud_audit.json
             episodes/${{ inputs.episode_id }}/4_carousel_*.png
             episodes/${{ inputs.episode_id }}/5_qa.json
             budget.json

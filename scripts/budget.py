@@ -26,7 +26,6 @@ def load_budget(path: Path = DEFAULT_BUDGET_PATH) -> dict[str, Any]:
                 "audio_l4": 0.00027504,
                 "l40s": 0.000542,
                 "cpu_4c_8g": 0.00007016,
-                "cpu_2c_4g": 0.00003508,
             },
             "months": {},
         }

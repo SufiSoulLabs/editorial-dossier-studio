@@ -10,6 +10,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from scripts.ffmpeg_metrics import check_matte_prop_subject, hold_policy_for_script, load_thresholds
+from scripts.num_norm import normalize_tokens
 from scripts.scene_grammar import DEFAULT_HISTORY_PATH, interpolate_computed_values, validate_scene_graph
 
 ALLOWED_WORLDS = {"daylight", "paper", "slate"}
@@ -34,6 +36,7 @@ BANNED_CTA_PATTERNS = [
     r"\bshare\s+this\s+reel\b",
 ]
 _NUM_PUNCH_RE = re.compile(r"\$[0-9][0-9,\.]*[kKmMbB]?|[0-9]+(?:\.[0-9]+)?%")
+_NUM_TOK_RE = re.compile(r"^\d+(?:\.\d+)?$")
 _STOP_WORDS = {
     "that", "this", "with", "from", "into", "your", "have", "been", "they", "them",
     "then", "than", "just", "only", "more", "most", "over", "each", "when", "what",
@@ -41,8 +44,8 @@ _STOP_WORDS = {
 }
 
 
-def _norm_num(tok: str) -> str:
-    return tok.lower().replace(",", "").strip()
+def _spoken_nums(text: str) -> set[str]:
+    return {t for t in normalize_tokens(text) if _NUM_TOK_RE.fullmatch(t)}
 
 
 def _content_words(text: str) -> set[str]:
@@ -65,13 +68,9 @@ def _validate_anti_spoiler(script: dict[str, Any]) -> list[str]:
         b0_id = str(beats[0].get("beat_id", ""))
         b_idx_map = {str(b.get("beat_id", "")): i for i, b in enumerate(beats)}
 
-        # 1. Frame-0 numeric punchline spoiler check (header/ribbon/quote leaking Beat 1+ stats at Beat 0)
-        b0_nums = {_norm_num(m.group(0)) for m in _NUM_PUNCH_RE.finditer(str(beats[0].get("text", "")))}
-        later_nums = {
-            _norm_num(m.group(0))
-            for b in beats[1:]
-            for m in _NUM_PUNCH_RE.finditer(str(b.get("text", "")))
-        } - b0_nums
+        # 1. Frame-0 numeric punchline spoiler check (catches both digit & spoken-word stats leaked at Beat 0)
+        b0_nums = _spoken_nums(str(beats[0].get("text", "")))
+        later_nums = {n for b in beats[1:] for n in _spoken_nums(str(b.get("text", "")))} - b0_nums
         if later_nums:
             for a in actors:
                 aid = str(a.get("id", "?"))
@@ -90,8 +89,7 @@ def _validate_anti_spoiler(script: dict[str, Any]) -> list[str]:
                         continue
                     resolved = str(interpolate_computed_values(val, computed))
                     for m in _NUM_PUNCH_RE.finditer(resolved):
-                        tok = _norm_num(m.group(0))
-                        if tok in later_nums:
+                        if _spoken_nums(m.group(0)) & later_nums:
                             errors.append(
                                 f"{sid}.{aid}.{fk}: Frame-0 spoiler leaks numeric punchline '{m.group(0)}' "
                                 "before it is spoken (defer with enter_beat or ribbon_enter_beat)"
@@ -289,12 +287,13 @@ def validate_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HIST
                 f"B01: weak conjunction opener '{b1_txt}' banned for ep005+; lead with a strong concrete hook"
             )
 
-    pv = str(script.get("pacing_version", ""))
-    if ep_num >= 6 or pv >= "v5.4":
-        from scripts.ffmpeg_metrics import check_matte_prop_subject, load_thresholds
-
+    _, strict_v54 = hold_policy_for_script(script)
+    if strict_v54:
         th = load_thresholds()
         errors.extend(_validate_anti_spoiler(script))
+        if loop_bridge.get("enabled") and not is_smoke:
+            if not any(b.get("loop_role") in ("opening_tail", "closing_lead") for b in all_beats):
+                errors.append("loop_bridge.enabled=true requires at least one beat with loop_role ('opening_tail'/'closing_lead')")
         props = [p for p in (script.get("props") or []) if isinstance(p, dict)]
         p_cfg = th.get("props_per_episode") or {"min": 4, "max": 6}
         if not is_smoke and not (int(p_cfg["min"]) <= len(props) <= int(p_cfg["max"])):

@@ -76,18 +76,19 @@ def test_valid_scene_graph_episodes_and_legacy_exemption_compile() -> None:
 
 
 @pytest.mark.parametrize("episode_id", ["gift_card_breakage_01", "ep006_real_audio_freeze"])
-def test_strict_4_5s_real_audio_hold_enforced_for_custom_and_ep006(episode_id: str) -> None:
+def test_strict_4_5s_real_audio_hold_enforced_for_custom_and_ep006(episode_id: str, tmp_path: Path) -> None:
     sc = _clean_ep6(episode_id)
     _prep_s2_static_pair(sc)
+    hist = tmp_path / "empty_history.jsonl"
 
     # 4.8s real-audio static span (B05=2.4s + B06=2.4s) MUST fail loudly with stage_id, beat_id, and seconds
     with pytest.raises(ValueError) as exc_info:
-        compile_direction(sc, _make_words_doc(sc, overrides_ms={"B05": 2400.0, "B06": 2400.0}), SAFE_ZONES)
+        compile_direction(sc, _make_words_doc(sc, overrides_ms={"B05": 2400.0, "B06": 2400.0}), SAFE_ZONES, history_path=hist)
     msg = str(exc_info.value)
     assert "S2" in msg and "B05" in msg and "B07" in msg and "4.80s" in msg and "4.5s" in msg
 
     # 4.4s real-audio static span (B05=2.2s + B06=2.2s) MUST pass
-    assert compile_direction(sc, _make_words_doc(sc, overrides_ms={"B05": 2200.0, "B06": 2200.0}), SAFE_ZONES)["stages"]
+    assert compile_direction(sc, _make_words_doc(sc, overrides_ms={"B05": 2200.0, "B06": 2200.0}), SAFE_ZONES, history_path=hist)["stages"]
 
 
 def _apply_s2_shift(sc: dict[str, Any], mode: str, *, shorten: bool) -> None:
@@ -122,17 +123,19 @@ def _apply_s2_shift(sc: dict[str, Any], mode: str, *, shorten: bool) -> None:
 
 
 @pytest.mark.parametrize("mode", ["rows", "mutate_beat", "verb_xray", "verb_dim_out"])
-def test_focal_body_splits_pass_validate_and_direct(mode: str) -> None:
+def test_focal_body_splits_pass_validate_and_direct(mode: str, tmp_path: Path) -> None:
     sc_wpm, sc_dir = _clean_ep6(f"custom_ok_{mode}"), _clean_ep6(f"ep006_ok_{mode}")
+    hist = tmp_path / "empty_history.jsonl"
     _apply_s2_shift(sc_wpm, mode, shorten=False)
     _apply_s2_shift(sc_dir, mode, shorten=True)
-    assert validate_script(sc_wpm)["status"] == "PASS"
-    assert compile_direction(sc_dir, _make_words_doc(sc_dir, overrides_ms={"B05": 3000.0, "B06": 3000.0}), SAFE_ZONES)["stages"][1]["stage_id"] == "S2"
+    assert validate_script(sc_wpm, history_path=hist)["status"] == "PASS"
+    assert compile_direction(sc_dir, _make_words_doc(sc_dir, overrides_ms={"B05": 3000.0, "B06": 3000.0}), SAFE_ZONES, history_path=hist)["stages"][1]["stage_id"] == "S2"
 
 
 @pytest.mark.parametrize("mode", ["camera_cue", "footer", "header", "badge_tr", "cold_headline", "peripheral_verb", "dim_focus_true"])
-def test_non_focal_shifts_fail_both_validate_and_direct(mode: str) -> None:
+def test_non_focal_shifts_fail_both_validate_and_direct(mode: str, tmp_path: Path) -> None:
     sc_wpm, sc_dir = _clean_ep6(f"custom_fail_{mode}"), _clean_ep6(f"ep006_fail_{mode}")
+    hist = tmp_path / "empty_history.jsonl"
     if mode == "cold_headline":
         for sc, shorten in ((sc_wpm, False), (sc_dir, True)):
             s1 = sc["stages"][0]
@@ -149,9 +152,9 @@ def test_non_focal_shifts_fail_both_validate_and_direct(mode: str) -> None:
         _apply_s2_shift(sc_dir, mode, shorten=True)
         sid, ov = "S2", {"B05": 3000.0, "B06": 3000.0}
     with pytest.raises(ValueError, match=f"{sid}.*static visual hold"):
-        validate_script(sc_wpm)
+        validate_script(sc_wpm, history_path=hist)
     with pytest.raises(ValueError, match=f"{sid}.*static visual hold"):
-        compile_direction(sc_dir, _make_words_doc(sc_dir, overrides_ms=ov), SAFE_ZONES)
+        compile_direction(sc_dir, _make_words_doc(sc_dir, overrides_ms=ov), SAFE_ZONES, history_path=hist)
 
 
 def test_thesis_plaque_three_beat_closer_passes_without_false_positive() -> None:

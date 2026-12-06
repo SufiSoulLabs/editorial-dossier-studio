@@ -21,7 +21,7 @@ import numpy as np
 import soundfile as sf
 from scipy.signal import fftconvolve, resample_poly
 
-from scripts.ffmpeg_metrics import measure_ebur128_ffmpeg
+from scripts.ffmpeg_metrics import measure_ebur128_ffmpeg, measure_loop_seam_db
 from scripts.foley_timeline import build_foley_events
 from scripts.voice_dsp import (
     apply_broadcast_voice_strip,
@@ -303,10 +303,8 @@ def mix_and_master_episode(
         metrics["twist_silence_dbfs"] = round(20.0 * math.log10(max(rms_sil, 1e-6)), 2)
         metrics["twist_silence_ms"] = round(silence_win[1] - silence_win[0], 1)
 
-    # Loop boundary transient check (last 150ms + first 150ms)
-    n150 = min(len(mastered) // 2, int(SR * 0.15))
-    seam_delta = float(np.max(np.abs(mastered[0] - mastered[-1])))
-    metrics["loop_seam_delta_db"] = round(20.0 * math.log10(max(seam_delta, 1e-6)), 2)
+    # Wrapped loop-boundary continuity check (peak sample-to-sample step across seam)
+    metrics["loop_seam_delta_db"] = measure_loop_seam_db(mastered)
     return metrics
 
 

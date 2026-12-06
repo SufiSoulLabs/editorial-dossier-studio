@@ -35,19 +35,20 @@ def split_loop_utterance(
     split_ms_override: float | None = None,
 ) -> tuple[np.ndarray, np.ndarray, float]:
     """Split one continuous spoken sentence at exact CTC word boundary (snapped to zero crossing)."""
+    margin = min(int(sr * 0.15), max(1, len(loop_48k) // 4))
     if split_ms_override is not None and split_ms_override > 0:
         approx_idx = int(round((split_ms_override / 1000.0) * sr))
-        approx_idx = max(int(sr * 0.15), min(len(loop_48k) - int(sr * 0.15), approx_idx))
+        approx_idx = max(margin, min(max(margin, len(loop_48k) - margin), approx_idx))
     else:
         words = full_sentence.split()
         target = _norm_word(split_after_word)
         split_pos = next((i + 1 for i, w in enumerate(words) if _norm_word(w) == target), len(words) // 2)
         frac = max(0.25, min(0.85, split_pos / float(max(1, len(words)))))
-        approx_idx = int(round(len(loop_48k) * frac))
+        approx_idx = max(1, min(len(loop_48k) - 1, int(round(len(loop_48k) * frac))))
 
     win = int(sr * 0.012)
     lo, hi = max(1, approx_idx - win), min(len(loop_48k) - 1, approx_idx + win)
-    zc_idx = lo + int(np.argmin(np.abs(loop_48k[lo:hi])))
+    zc_idx = lo + int(np.argmin(np.abs(loop_48k[lo:hi]))) if hi > lo else max(1, min(len(loop_48k) - 1, approx_idx))
 
     closing_wav = loop_48k[:zc_idx].copy()
     opening_wav = loop_48k[zc_idx:].copy()

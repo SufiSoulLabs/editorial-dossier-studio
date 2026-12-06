@@ -219,3 +219,52 @@ def test_js_layout_camera_opacity_bars_banner_and_caption_ratio_fixes() -> None:
     assert res["ratio50"] == "fifty-fifty chance"
     assert res["ratio80"] == "eighty-twenty rule"
     assert res["yr2026"] == "In 2026"
+
+
+def test_round4_pan_world_sync_beat_verbs_list_last_split_word_and_short_loop(tmp_path: Path) -> None:
+    import numpy as np
+    from scripts.vo_assemble import split_loop_utterance
+
+    hist = tmp_path / "empty.jsonl"
+    sc = _load_ep6()
+    sc["episode_id"] = "ep006_round4_val"
+
+    bad_verbs = copy.deepcopy(sc)
+    bad_verbs["stages"][0]["beats"][1]["verbs"] = {"actor": "s1_pass", "verb": "xray_laser_scan", "dur_f": 20}
+    with pytest.raises(ValueError, match="beat verbs must be a list"):
+        validate_script(bad_verbs, history_path=hist)
+
+    last_word = copy.deepcopy(sc)
+    last_word["loop_bridge"]["split_after_word"] = "wings"
+    with pytest.raises(ValueError, match="not found as whole word before end of full_sentence"):
+        validate_script(last_word, history_path=hist)
+
+    short = np.linspace(-0.2, 0.2, 4800, dtype=np.float32)  # 0.1s (< 0.3s)
+    closing, opening, _ = split_loop_utterance(short, "one two three", "two", sr=48000, split_ms_override=50.0)
+    assert len(closing) > 0 and len(opening) > 0 and len(closing) + len(opening) == len(short)
+
+    pan_res = _run_node(r"""
+    global.window = global;
+    require('./web/ae_core.js'); require('./web/theme.js'); require('./web/ae_props_desk.js');
+    require('./web/ae_props_mech.js'); require('./web/layouts.js'); require('./web/verbs.js');
+    require('./web/actors_cinema.js'); require('./web/actors_charts.js'); require('./web/actors_physical.js');
+    require('./web/actors.js'); require('./web/camera.js');
+    let bg = null;
+    window.AECore.drawDraftingPaper = () => { bg = 'daylight'; };
+    window.AECore.drawSlateStudio = () => { bg = 'slate'; };
+    const ctx = {
+      font: '', fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1, textAlign: 'left', textBaseline: 'alphabetic',
+      save() {}, restore() {}, translate() {}, scale() {}, rotate() {},
+      beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, arcTo() {}, ellipse() {}, quadraticCurveTo() {},
+      rect() {}, clip() {}, fill() {}, stroke() {}, strokeRect() {}, setLineDash() {}, fillRect() {},
+      measureText(s) { return { width: String(s).length * 10 }; }, fillText() {},
+    };
+    const s1 = { stage_id: 'S1', world: 'daylight', start_frame: 0, end_frame: 60, scene_graph: { layout: 'solo_center', actors: [{ id: 'a1', type: 'stat_plate', slot: 'primary', value: '$1' }] }, beats: [{ beat_id: 'B01', start_frame: 0, end_frame: 60 }] };
+    const s2 = { stage_id: 'S2', world: 'slate', camera_transition: 'pan', start_frame: 60, end_frame: 120, scene_graph: { layout: 'solo_center', actors: [{ id: 'a2', type: 'stat_plate', slot: 'primary', value: '$2' }] }, beats: [{ beat_id: 'B02', start_frame: 60, end_frame: 120 }] };
+    const early = window.GrammarScene.renderStage(ctx, s2, 62, { stages: [s1, s2], fps: 30 });
+    const bgEarly = bg;
+    const late = window.GrammarScene.renderStage(ctx, s2, 72, { stages: [s1, s2], fps: 30 });
+    const bgLate = bg;
+    console.log(JSON.stringify({ bgEarly, ovEarly: early.worldOverride, bgLate, ovLate: late.worldOverride }));
+    """)
+    assert pan_res == {"bgEarly": "daylight", "ovEarly": "daylight", "bgLate": "slate", "ovLate": "slate"}

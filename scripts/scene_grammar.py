@@ -311,11 +311,14 @@ def validate_scene_graph(script: dict[str, Any], *, history_path: Path = DEFAULT
 
         for b_idx, bt in enumerate(beats):
             bid = bt.get("beat_id", "?")
-            b_verbs = bt.get("verbs") or bt.get("action", {}).get("verbs") or []
-            for bv in b_verbs:
-                if bv.get("actor") not in actor_ids and bv.get("actor") != "*":
-                    errors.append(f"{bid}: verb references unknown actor '{bv.get('actor')}' in {sid}")
-                _validate_verb_node(bv, f"{bid}", errors)
+            b_verbs = bt.get("verbs") if "verbs" in bt else (bt.get("action") or {}).get("verbs")
+            if b_verbs is not None and not isinstance(b_verbs, list):
+                errors.append(f"{bid}: beat verbs must be a list of verb objects")
+            elif isinstance(b_verbs, list):
+                for bv in b_verbs:
+                    if not isinstance(bv, dict) or (bv.get("actor") not in actor_ids and bv.get("actor") != "*"):
+                        errors.append(f"{bid}: verb references unknown actor '{bv.get('actor') if isinstance(bv, dict) else bv}' in {sid}")
+                    _validate_verb_node(bv, f"{bid}", errors)
 
             cue = bt.get("camera_cue")
             if cue is not None:

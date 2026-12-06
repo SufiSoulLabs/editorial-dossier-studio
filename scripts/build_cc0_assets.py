@@ -2,7 +2,6 @@
 """Generate deterministic CC0-1.0 tactile Foley WAVs + Dark Room IR and build license_manifest.json."""
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -10,6 +9,8 @@ from typing import Any
 import numpy as np
 import soundfile as sf
 from scipy.signal import butter, filtfilt
+
+from scripts.ffmpeg_metrics import sha256_file
 
 ROOT = Path(__file__).resolve().parent.parent
 SR = 48000
@@ -173,10 +174,6 @@ def build_foley_library(foley_dir: Path) -> None:
     write("box_thud", thud)
 
 
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def build_license_manifest() -> Path:
     """Create references/license_manifest.json with SPDX licenses, provenance & SHA-256 hashes."""
     assets_list: list[dict[str, Any]] = []
@@ -195,7 +192,7 @@ def build_license_manifest() -> Path:
                 "category": "font",
                 "spdx": spdx,
                 "source": src,
-                "sha256": _sha256(f),
+                "sha256": sha256_file(f),
             }
         )
 
@@ -211,7 +208,7 @@ def build_license_manifest() -> Path:
                     if is_ir
                     else "https://github.com/sgossner/VSCO-2-CE (Versilian Studios VSCO 2 CE, CC0-1.0)"
                 ),
-                "sha256": _sha256(f),
+                "sha256": sha256_file(f),
             }
         )
 
@@ -222,7 +219,7 @@ def build_license_manifest() -> Path:
                 "category": "foley",
                 "spdx": "CC0-1.0",
                 "source": RECORDED_CC0_FOLEY.get(f.name, "reel-maker deterministic physical-model CC0-1.0 synthesis"),
-                "sha256": _sha256(f),
+                "sha256": sha256_file(f),
             }
         )
 

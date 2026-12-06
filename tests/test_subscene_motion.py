@@ -192,7 +192,7 @@ def test_audit_max_static_hold_catches_frozen_and_passes_dynamic(tmp_path: Path)
         ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0xEFE9DC:s=1080x1920:r=30:d=6.5", "-pix_fmt", "yuv420p", str(frozen)],
         check=True,
     )
-    res_frozen = audit_max_static_hold(frozen, tmp_path / "f_out", max_hold_s=4.5)
+    res_frozen = audit_max_static_hold(frozen, max_hold_s=4.5)
     assert res_frozen["max_static_hold_s"] >= 5.0 and res_frozen["static_hold_ok"] is False
 
     # 6.5s animated clip (moving high-contrast crimson card inside Lane 2) -> must pass <= 4.5s
@@ -206,7 +206,7 @@ def test_audit_max_static_hold_catches_frozen_and_passes_dynamic(tmp_path: Path)
         ],
         check=True,
     )
-    res_dyn = audit_max_static_hold(dynamic, tmp_path / "d_out", max_hold_s=4.5)
+    res_dyn = audit_max_static_hold(dynamic, max_hold_s=4.5)
     assert res_dyn["max_static_hold_s"] <= 1.0 and res_dyn["static_hold_ok"] is True
 
 

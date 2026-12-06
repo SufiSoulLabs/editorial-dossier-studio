@@ -9,7 +9,6 @@ Zero LLM cost (<50 ms local CPU). Compiles exact 30.000 fps frame plans with:
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import random
 import statistics
@@ -22,6 +21,7 @@ from scripts.ffmpeg_metrics import (
     SUBITEM_BEAT_FIELDS as _SUBITEM_BEAT_FIELDS,
     collect_stage_shift_beats,
     hold_policy_for_script,
+    sha256_file,
 )
 from scripts.scene_grammar import DEFAULT_HISTORY_PATH, interpolate_computed_values
 from scripts.validate import validate_script
@@ -49,10 +49,6 @@ _SLOT_ALIASES: dict[str, dict[str, str]] = {
     "asymmetric_2_1": {"primary": "main"},
     "timeline_rail": {"primary": "rail"},
 }
-
-
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def _ms_to_frame(ms: float) -> int:
@@ -252,13 +248,13 @@ def compile_direction(
             "stage_id": stage["stage_id"],
             "world": stage["world"],
             "archetype": stage["archetype"],
-            "eyebrow": interpolate_computed_values(stage["eyebrow"], computed),
-            "wit_label": interpolate_computed_values(stage["wit_label"], computed),
+            "eyebrow": interpolate_computed_values(stage.get("eyebrow", "EXHIBIT B"), computed),
+            "wit_label": interpolate_computed_values(stage.get("wit_label", ""), computed),
             "frame0_staged_pct": 80 if s_idx == 0 else 0,
             "start_frame": stage_start_frame or 0,
             "end_frame": stage_end_frame,
             "transition_in": "cold_frame0" if s_idx == 0 else rng.choice(["folio_wipe", "hard_obsidian_cut", "slide_up"]),
-            "payload": interpolate_computed_values(stage["payload"], computed),
+            "payload": interpolate_computed_values(stage.get("payload", {}), computed),
             "beats": stage_beats_out,
         }
         if "scene_graph" in stage:
@@ -273,7 +269,7 @@ def compile_direction(
 
     validate_compiled_choreography(script, directed_stages, total_frames=total_frames, fps=FPS)
     stdev_s = round(statistics.pstdev(beat_intervals_s), 3) if len(beat_intervals_s) > 1 else 0.0
-    return {
+    out_doc: dict[str, Any] = {
         "$schema": "reel-maker/direction-v1.json",
         "episode_id": script["episode_id"],
         "art_seed": script["art_seed"],
@@ -296,6 +292,9 @@ def compile_direction(
         "stages": directed_stages,
         "foley_cues": foley_cues,
     }
+    if "carousel" in script:
+        out_doc["carousel"] = interpolate_computed_values(script["carousel"], computed)
+    return out_doc
 
 
 def main() -> int:
@@ -313,8 +312,8 @@ def main() -> int:
         script,
         words_doc,
         safe_zones,
-        script_sha256=_sha256(args.script_path),
-        words_sha256=_sha256(words_path),
+        script_sha256=sha256_file(args.script_path),
+        words_sha256=sha256_file(words_path),
     )
     out = ep_dir / "3_direction.json"
     out.write_text(json.dumps(direction, indent=2) + "\n", encoding="utf-8")

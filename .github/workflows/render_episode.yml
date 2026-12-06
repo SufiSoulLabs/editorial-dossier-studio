@@ -66,7 +66,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: episodes/${{ inputs.episode_id }}/props
-          key: reel-maker-props-${{ inputs.episode_id }}-${{ hashFiles(format('episodes/{0}/1_script.json', inputs.episode_id)) }}
+          key: reel-maker-props-${{ inputs.episode_id }}-${{ hashFiles(format('episodes/{0}/1_script.json', inputs.episode_id), 'scripts/prop_gen.py') }}
           restore-keys: |
             reel-maker-props-${{ inputs.episode_id }}-
 
@@ -88,7 +88,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: episodes/${{ inputs.episode_id }}/props
-          key: reel-maker-props-${{ inputs.episode_id }}-${{ hashFiles(format('episodes/{0}/1_script.json', inputs.episode_id)) }}
+          key: reel-maker-props-${{ inputs.episode_id }}-${{ hashFiles(format('episodes/{0}/1_script.json', inputs.episode_id), 'scripts/prop_gen.py') }}
 
       - name: Stage 1A/1B Audio (Modal T4 Qwen3 Ryan + local $0 score_engine) & Stage 2 Direct
         env:
@@ -106,7 +106,7 @@ jobs:
             cp "/tmp/aud_reuse/episode-render-${EPISODE_ID}/episodes/${EPISODE_ID}/2_vo_dry.wav" "${EP_DIR}/2_vo_dry.wav"
             cp "/tmp/aud_reuse/episode-render-${EPISODE_ID}/episodes/${EPISODE_ID}/2_words.json" "${EP_DIR}/2_words.json"
           else
-            python3 -m scripts.audio "${EP_DIR}/1_script.json" --gpu T4
+            python3 -m scripts.audio "${EP_DIR}/1_script.json"
           fi
           python3 -m scripts.score_engine "${EP_DIR}/1_script.json"
           python3 -m scripts.direct "${EP_DIR}/1_script.json"

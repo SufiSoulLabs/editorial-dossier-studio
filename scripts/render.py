@@ -12,8 +12,29 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.budget import check_budget_before_dispatch, record_modal_usage
+from scripts.budget import run_billed_modal
 from scripts.validate import validate_script
+
+
+def _load_declared_props_b64(script: dict[str, Any], ep_dir: Path) -> dict[str, str]:
+    import base64
+
+    prop_keys = [str(p["key"]) for p in (script.get("props") or []) if isinstance(p, dict) and p.get("key")]
+    if not prop_keys:
+        return {}
+    props_dir = ep_dir / "props"
+    props_b64: dict[str, str] = {}
+    missing: list[str] = []
+    for key in prop_keys:
+        for stem in (key, f"{key}_xray"):
+            p_img = props_dir / f"{stem}.png"
+            if not p_img.is_file():
+                missing.append(str(p_img))
+            else:
+                props_b64[stem] = "data:image/png;base64," + base64.b64encode(p_img.read_bytes()).decode("ascii")
+    if missing:
+        raise FileNotFoundError(f"Missing declared Stage 0.5 prop asset(s); run prop_gen.py first: {missing}")
+    return props_b64
 
 
 def run_render(
@@ -31,29 +52,30 @@ def run_render(
     if not dir_path.exists() or not aud_path.exists():
         raise FileNotFoundError(f"Missing {dir_path} or {aud_path}; run audio.py and direct.py first.")
 
-    import base64
-
     script = json.loads(script_path.read_text(encoding="utf-8"))
     validate_script(script)
     direction = json.loads(dir_path.read_text(encoding="utf-8"))
     ep_id = script["episode_id"]
 
-    props_dir = ep_dir / "props"
-    if props_dir.is_dir():
-        props_b64: dict[str, str] = {}
-        for p_img in sorted(props_dir.glob("*.png")):
-            props_b64[p_img.stem] = "data:image/png;base64," + base64.b64encode(p_img.read_bytes()).decode("ascii")
-        if props_b64:
-            direction["_props_b64"] = props_b64
+    props_b64 = _load_declared_props_b64(script, ep_dir)
+    if props_b64:
+        direction["_props_b64"] = props_b64
 
-    check_budget_before_dispatch("cpu_4c_8g", 90.0, override_soft_halt=override_soft_halt)
+    def _call() -> dict[str, Any]:
+        with modal_app.app.run():
+            return modal_app.render_episode_cpu.remote(
+                direction, script, aud_path.read_bytes(), render_carousel=carousel
+            )
 
-    with modal_app.app.run():
-        res = modal_app.render_episode_cpu.remote(
-            direction, script, aud_path.read_bytes(), render_carousel=carousel
-        )
-
-    usage = record_modal_usage("render", "cpu_4c_8g", float(res["elapsed_s"]) + 2.0, ep_id)
+    res, usage = run_billed_modal(
+        "render",
+        "cpu_4c_8g",
+        90.0,
+        ep_id,
+        _call,
+        extract_billed_s=lambda r: float(r["elapsed_s"]) + 2.0,
+        override_soft_halt=override_soft_halt,
+    )
     (ep_dir / "4_video.mp4").write_bytes(res["video_bytes"])
     (ep_dir / "4_cover.png").write_bytes(res["cover_bytes"])
     if res.get("hud_audit"):

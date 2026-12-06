@@ -58,19 +58,22 @@ def write_series_lut(out_path: Path, *, noir: bool, size: int = 17) -> Path:
 def build_grade_filter(direction: dict[str, Any], day_lut: Path, noir_lut: Path) -> str:
     """Build FFmpeg filter_complex applying day/noir 3D LUTs across slate stages + BT.709 TV-range output."""
     fps = float(direction.get("fps") or 30.0)
+    stages = direction.get("stages") or []
+    total_f = int(direction.get("total_frames") or 0)
     windows: list[tuple[float, float]] = []
-    for st in direction.get("stages") or []:
-        s_f, e_f = int(st.get("start_frame") or 0), int(st.get("end_frame") or 0)
-        if st.get("world") == "slate" and e_f > s_f:
-            windows.append((s_f / fps, e_f / fps))
+    for idx, st in enumerate(stages):
+        vis_s = 0 if idx == 0 else int(st.get("start_frame") or 0)
+        vis_e = int(stages[idx + 1]["start_frame"]) if idx + 1 < len(stages) else max(total_f, int(st.get("end_frame") or 0))
+        if st.get("world") == "slate" and vis_e > vis_s:
+            windows.append((vis_s / fps, vis_e / fps))
             continue
         beats = {str(b.get("beat_id")): b for b in (st.get("beats") or [])}
         for a in (st.get("scene_graph") or {}).get("actors") or []:
             if a.get("type") == "kinetic_intercut" and (a.get("world_override") or "slate") == "slate":
                 ent = beats.get(str(a.get("enter_beat") or ""))
                 ex = beats.get(str(a.get("exit_beat") or ""))
-                a_s = int(ent["start_frame"]) if ent else s_f
-                a_e = int(ex["start_frame"]) if ex else e_f
+                a_s = int(ent["start_frame"]) if ent else vis_s
+                a_e = int(ex["start_frame"]) if ex else vis_e
                 if a_e > a_s:
                     windows.append((a_s / fps, a_e / fps))
     d_p, n_p = day_lut.as_posix().replace(":", r"\:"), noir_lut.as_posix().replace(":", r"\:")
@@ -256,7 +259,14 @@ async def render_all_assets_async(
                                 if next_to_write % 150 == 0 or next_to_write == total_frames:
                                     print(f"[render] streamed {next_to_write}/{total_frames} frames", flush=True)
 
-                        await asyncio.gather(*(worker(pg) for pg in pages), writer())
+                        try:
+                            async with asyncio.TaskGroup() as tg:
+                                for pg in pages:
+                                    tg.create_task(worker(pg))
+                                tg.create_task(writer())
+                        except* BrokenPipeError as eg:
+                            ff_stderr = ff_err_path.read_text(encoding="utf-8", errors="ignore").strip()
+                            raise RuntimeError(f"FFmpeg pipe closed early: {ff_stderr}") from eg
                         ff_proc.stdin.close()
                         rc = ff_proc.wait()
                         if rc != 0:
@@ -303,7 +313,8 @@ async def render_all_assets_async(
                             await c_page.goto(url, wait_until="networkidle")
                             await c_page.evaluate("() => document.fonts.ready")
                             await c_page.evaluate("(d) => window.initDirection(d)", direction)
-                            for idx, slide in enumerate(script.get("carousel", {}).get("slides", []), start=1):
+                            slides = (direction.get("carousel") or script.get("carousel") or {}).get("slides", [])
+                            for idx, slide in enumerate(slides, start=1):
                                 await c_page.evaluate("(s) => window.renderCarouselSlide(s)", slide)
                                 carousel_slides[f"4_carousel_{idx:02d}.png"] = await c_page.screenshot(type="png")
                             await c_page.close()

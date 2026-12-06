@@ -50,7 +50,7 @@ audio_gpu_image = (
     .apt_install("curl", "xz-utils", "libatomic1", "libsndfile1", "sox", "libsox-dev", "git")
     .run_commands(_STATIC_FFMPEG_CMD)
     .pip_install("torch==2.6.0", "torchaudio==2.6.0", index_url=TORCH_CU124)
-    .pip_install("qwen-tts", "soundfile", "numpy", "scipy")
+    .pip_install("qwen-tts>=0.0.1,<1", "soundfile>=0.12,<1", "numpy>=2.0,<3", "scipy>=1.14,<2")
     .add_local_dir("config", remote_path="/app/config")
     .add_local_python_source("scripts")
 )
@@ -60,7 +60,7 @@ render_cpu_image = (
     .env({"DEBIAN_FRONTEND": "noninteractive", "PYTHONUNBUFFERED": "1"})
     .apt_install("curl", "xz-utils", "libatomic1", "libsndfile1")
     .run_commands(_STATIC_FFMPEG_CMD)
-    .pip_install("playwright>=1.50")
+    .pip_install("playwright>=1.50,<2")
     .run_commands("playwright install chromium && playwright install-deps chromium")
     .add_local_dir("web", remote_path="/app/web")
     .add_local_dir("assets/fonts", remote_path="/app/assets/fonts")
@@ -81,12 +81,12 @@ qa_cpu_image = (
     .apt_install("curl", "xz-utils", "libatomic1", "libsndfile1", "libgl1", "libglib2.0-0")
     .run_commands(_STATIC_FFMPEG_CMD)
     .pip_install(
-        "faster-whisper>=1.1.0",
-        "rapidocr-onnxruntime>=1.4.0",
-        "Pillow>=10.4",
-        "numpy>=2.0",
-        "scipy>=1.14",
-        "soundfile>=0.12",
+        "faster-whisper>=1.1.0,<2",
+        "rapidocr-onnxruntime>=1.4.0,<2",
+        "Pillow>=10.4,<14",
+        "numpy>=2.0,<3",
+        "scipy>=1.14,<2",
+        "soundfile>=0.12,<1",
     )
     .add_local_dir("config", remote_path="/app/config")
     .add_local_python_source("scripts")

@@ -7,7 +7,6 @@ Run `python3 -m scripts.score_engine episodes/<id>/1_script.json` to mix & maste
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -17,18 +16,14 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.budget import check_budget_before_dispatch, record_modal_usage
+from scripts.budget import run_billed_modal
+from scripts.ffmpeg_metrics import sha256_file
 from scripts.validate import validate_script
-
-
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def run_modal_audio(
     script_path: Path,
     *,
-    gpu: str = "T4",
     override_soft_halt: bool = False,
 ) -> dict[str, Any]:
     """Validate script, enforce budget.json, run Modal Qwen3-TTS + hybrid align -> 2_vo_dry.wav + 2_words.json."""
@@ -42,14 +37,21 @@ def run_modal_audio(
     speaker = script["voice"]["speaker"]
     tier = "audio_t4"
     est_s = 40.0
-    check_budget_before_dispatch(tier, est_s, override_soft_halt=override_soft_halt)
 
-    with modal_app.app.run():
-        res = modal_app.synthesize_qwen3_t4.remote(script, speakers=[speaker])
+    def _call() -> dict[str, Any]:
+        with modal_app.app.run():
+            return modal_app.synthesize_qwen3_t4.remote(script, speakers=[speaker])
+
+    res, usage = run_billed_modal(
+        "audio",
+        tier,
+        est_s,
+        ep_id,
+        _call,
+        extract_billed_s=lambda r: float(r.get("total_s", est_s)) + 2.0,
+        override_soft_halt=override_soft_halt,
+    )
     cand = res["candidates"][speaker.lower()]
-
-    billed_s = float(res.get("total_s", est_s)) + 2.0
-    usage = record_modal_usage("audio", tier, billed_s, ep_id)
 
     vo_path = ep_dir / "2_vo_dry.wav"
     vo_path.write_bytes(cand["vo_dry_wav_bytes"])
@@ -64,8 +66,8 @@ def run_modal_audio(
         "twist_silence_window_ms": cand["twist_silence_window_ms"],
         "align_meta": cand["align_meta"],
         "input_hashes": {
-            "script_sha256": _sha256(script_path),
-            "vo_dry_sha256": _sha256(vo_path),
+            "script_sha256": sha256_file(script_path),
+            "vo_dry_sha256": sha256_file(vo_path),
         },
         "words": cand["words"],
     }
@@ -83,10 +85,9 @@ def run_modal_audio(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Synthesize 2_vo_dry.wav + 2_words.json on Modal GPU.")
     parser.add_argument("script_path", type=Path)
-    parser.add_argument("--gpu", choices=["T4"], default="T4")
     parser.add_argument("--override-soft-halt", action="store_true")
     args = parser.parse_args()
-    out = run_modal_audio(args.script_path, gpu=args.gpu, override_soft_halt=args.override_soft_halt)
+    out = run_modal_audio(args.script_path, override_soft_halt=args.override_soft_halt)
     print(json.dumps(out, indent=2))
     return 0
 

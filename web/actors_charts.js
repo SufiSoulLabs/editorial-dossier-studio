@@ -52,12 +52,27 @@
 
     if (kind === "waterfall") {
       const steps = actor.steps || [];
-      const maxVal = Math.max(1, ...steps.map((s) => Math.abs(Number(s.value || 0))));
+      let minV = 0, maxV = 1, scanRun = 0;
+      for (const s of steps) {
+        const v = Number(s.value || 0);
+        if (s.type === "start" || s.type === "total") {
+          scanRun = v;
+          minV = Math.min(minV, 0, v);
+          maxV = Math.max(maxV, v);
+        } else {
+          const nxt = scanRun + v;
+          minV = Math.min(minV, scanRun, nxt);
+          maxV = Math.max(maxV, scanRun, nxt);
+          scanRun = nxt;
+        }
+      }
+      const spanV = Math.max(1, maxV - minV);
+      const toY = (v) => y0 + plotH - ((v - minV) / spanV) * (plotH - 36);
       const n = Math.max(1, steps.length);
       const colW = plotW / n;
       const barW = Math.min(84, colW * 0.64);
       let running = 0;
-      let prevEndY = y0 + plotH;
+      let prevEndY = toY(0);
 
       steps.forEach((st, i) => {
         const bStart = _beatStart(stage, st.enter_beat);
@@ -68,7 +83,7 @@
         const val = Number(st.value || 0);
         let topV = 0, botV = 0;
         if (st.type === "start" || st.type === "total") {
-          topV = Math.max(0, val); botV = 0;
+          topV = Math.max(0, val); botV = Math.min(0, val);
           running = val;
         } else {
           const nextRun = running + val;
@@ -76,8 +91,8 @@
           botV = Math.min(running, nextRun);
           running = nextRun;
         }
-        const yTop = y0 + plotH - (topV / maxVal) * (plotH - 36);
-        const yBot = y0 + plotH - (botV / maxVal) * (plotH - 36);
+        const yTop = toY(topV);
+        const yBot = toY(botV);
         const curH = Math.max(4, (yBot - yTop) * A.easeOutExpo(segP));
         const drawY = st.type === "delta" && val < 0 ? yTop : yBot - curH;
 

@@ -8,7 +8,6 @@ Zero CC-BY-NC MMS_FA weights; zero 80ms quantized grid.
 from __future__ import annotations
 
 from functools import lru_cache
-import re
 from typing import Any
 
 import numpy as np

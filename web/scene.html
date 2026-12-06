@@ -314,8 +314,10 @@
       const tmp = document.createElement("canvas"); tmp.width = 1080; tmp.height = 1350;
       tmp.getContext("2d").drawImage(canvas, 0, 160, 1080, 1350, 0, 0, 1080, 1350);
       ctx.clearRect(0, 0, 1080, 1920); ctx.drawImage(tmp, 0, 0);
+      const isDarkCov = (DIR.cover?.world || "daylight") === "slate";
+      const fCol = isDarkCov ? "#F2C56B" : "#C62828", bCol = isDarkCov ? "rgba(242,197,107,0.34)" : "rgba(22,31,48,0.22)";
       const cl = document.getElementById("cover-layer");
-      cl.innerHTML += `<div style="position:absolute;left:88px;right:88px;bottom:48px;display:flex;justify-content:space-between;border-top:1px solid rgba(22,31,48,0.22);padding-top:14px;font-family:var(--font-mono);font-size:18px;font-weight:700;letter-spacing:0.14em;color:#C62828;z-index:16;"><span>EXHIBIT B</span><span>SWIPE ${window.KineticWidgets.esc(slide.num || "01 / 06")} &rarr;</span></div>`;
+      cl.innerHTML += `<div style="position:absolute;left:88px;right:88px;bottom:48px;display:flex;justify-content:space-between;border-top:1px solid ${bCol};padding-top:14px;font-family:var(--font-mono);font-size:18px;font-weight:700;letter-spacing:0.14em;color:${fCol};z-index:16;"><span>EXHIBIT B</span><span>SWIPE ${window.KineticWidgets.esc(slide.num || "01 / 06")} &rarr;</span></div>`;
       return true;
     }
     if (slide.kind === "dossier_stamp") {
@@ -333,14 +335,16 @@
       return true;
     }
     const st = (DIR.stages || []).find((s) => s.stage_id === slide.ref) || DIR.stages[0];
-    const targetF = Math.max((st.start_frame || 0) + 18, (st.end_frame || 20) - 16);
+    const s0 = st.start_frame || 0, s1 = Math.max(s0 + 1, st.end_frame || s0 + 1);
+    const targetF = Math.min(s1 - 1, Math.max(s0, s1 - 16));
     window.renderFrame(targetF);
     const snap = document.createElement("canvas"); snap.width = 824; snap.height = 828;
     snap.getContext("2d").drawImage(canvas, 64, 378, 824, 828, 0, 0, 824, 828);
-    const world = st.world || "daylight", isSlate = world === "slate";
+    const renderedWorld = document.getElementById("stage-root").className.replace(/^world-/, "") || st.world || "daylight";
+    const isSlate = renderedWorld === "slate";
     ctx.clearRect(0, 0, 1080, 1920);
     if (isSlate) window.AECore.drawSlateStudio(ctx, targetF, cam0, 0);
-    else window.AECore.drawDraftingPaper(ctx, targetF, cam0, world);
+    else window.AECore.drawDraftingPaper(ctx, targetF, cam0, renderedWorld);
     ctx.drawImage(snap, 128, 186);
     ctx.strokeStyle = isSlate ? "rgba(242,197,107,0.34)" : "rgba(22,31,48,0.18)";
     ctx.lineWidth = 1.5; ctx.strokeRect(128, 186, 824, 828);

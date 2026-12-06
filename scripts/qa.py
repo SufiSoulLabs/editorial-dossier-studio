@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.budget import check_budget_before_dispatch, record_modal_usage
+from scripts.budget import run_billed_modal
 
 
 def run_qa(script_path: Path, *, override_soft_halt: bool = False) -> dict[str, Any]:
@@ -31,25 +31,32 @@ def run_qa(script_path: Path, *, override_soft_halt: bool = False) -> dict[str, 
     safe_zones = json.loads((ROOT / "references/safe_zones_2026.json").read_text(encoding="utf-8"))
     ep_id = script["episode_id"]
 
-    check_budget_before_dispatch("cpu_4c_8g", 60.0, override_soft_halt=override_soft_halt)
-
     hud_path = ep_dir / "4_hud_audit.json"
     hud_audit = json.loads(hud_path.read_text(encoding="utf-8")) if hud_path.exists() else None
 
-    with modal_app.app.run():
-        report = modal_app.qa_episode_cpu.remote(
-            script,
-            words_doc,
-            direction,
-            safe_zones,
-            (ep_dir / "2_vo_dry.wav").read_bytes(),
-            (ep_dir / "2_audio.wav").read_bytes(),
-            (ep_dir / "4_video.mp4").read_bytes(),
-            (ep_dir / "4_cover.png").read_bytes(),
-            hud_audit=hud_audit,
-        )
+    def _call() -> dict[str, Any]:
+        with modal_app.app.run():
+            return modal_app.qa_episode_cpu.remote(
+                script,
+                words_doc,
+                direction,
+                safe_zones,
+                (ep_dir / "2_vo_dry.wav").read_bytes(),
+                (ep_dir / "2_audio.wav").read_bytes(),
+                (ep_dir / "4_video.mp4").read_bytes(),
+                (ep_dir / "4_cover.png").read_bytes(),
+                hud_audit=hud_audit,
+            )
 
-    usage = record_modal_usage("qa", "cpu_4c_8g", float(report.get("elapsed_s", 30.0)) + 2.0, ep_id)
+    report, usage = run_billed_modal(
+        "qa",
+        "cpu_4c_8g",
+        60.0,
+        ep_id,
+        _call,
+        extract_billed_s=lambda r: float(r.get("elapsed_s", 30.0)) + 2.0,
+        override_soft_halt=override_soft_halt,
+    )
     report["usage"] = usage
     (ep_dir / "5_qa.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return report

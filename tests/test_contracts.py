@@ -117,13 +117,13 @@ def test_wcag_bright_daylight_and_blueprint_slate_tokens() -> None:
 
 def test_budget_soft_halt_and_hard_ceiling(tmp_path: Path) -> None:
     bpath = tmp_path / "budget.json"
-    record_modal_usage("audio", "audio_l4", 72600.0, "ep_heavy", path=bpath, month="2026-11")
+    record_modal_usage("audio", "audio_t4", 92100.0, "ep_heavy", path=bpath, month="2026-11")
     with pytest.raises(BudgetExceededError, match="SOFT-HALT TRIGGERED"):
-        check_budget_before_dispatch("audio_l4", 150.0, path=bpath, month="2026-11")
-    ok = check_budget_before_dispatch("audio_l4", 150.0, path=bpath, month="2026-11", override_soft_halt=True)
+        check_budget_before_dispatch("audio_t4", 200.0, path=bpath, month="2026-11")
+    ok = check_budget_before_dispatch("audio_t4", 200.0, path=bpath, month="2026-11", override_soft_halt=True)
     assert ok["projected_usd"] < 30.0
     with pytest.raises(BudgetExceededError, match="HARD CEILING BLOCK"):
-        check_budget_before_dispatch("audio_l4", 40000.0, path=bpath, month="2026-11", override_soft_halt=True)
+        check_budget_before_dispatch("audio_t4", 50000.0, path=bpath, month="2026-11", override_soft_halt=True)
 
 
 def test_license_manifest_spdx_and_sha256_integrity() -> None:

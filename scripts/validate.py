@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import re
 import sys
 from pathlib import Path
 from typing import Any
 
-from scripts.ffmpeg_metrics import check_matte_prop_subject, hold_policy_for_script, load_thresholds
+from scripts.ffmpeg_metrics import check_matte_prop_subject, hold_policy_for_script, load_thresholds, sha256_file
 from scripts.num_norm import normalize_tokens
 from scripts.scene_grammar import DEFAULT_HISTORY_PATH, interpolate_computed_values, validate_scene_graph
 
@@ -80,7 +79,7 @@ def _validate_anti_spoiler(script: dict[str, Any]) -> list[str]:
                 is_hdr_or_quote = a.get("slot") in ("header", "top") or a.get("type") in ("pull_quote", "stat_plate")
                 if not is_hdr_or_quote:
                     continue
-                f0_fields = ["quote", "headline_serif", "eyebrow", "citation", "sublabel"]
+                f0_fields = ["quote", "headline_serif", "eyebrow", "citation", "sublabel", "value"]
                 if not a.get("ribbon_enter_beat") or str(a.get("ribbon_enter_beat")) == b0_id:
                     f0_fields.append("ribbon")
                 for fk in f0_fields:
@@ -144,10 +143,6 @@ def collect_payload_ids(obj: Any) -> set[str]:
     return found
 
 
-def sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def validate_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HISTORY_PATH) -> dict[str, Any]:
     """Validate 1_script.json against all hard invariants. Raises ValueError on violations."""
     errors: list[str] = []
@@ -160,6 +155,8 @@ def validate_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HIST
     voice = script.get("voice", {})
     if voice.get("engine") not in ALLOWED_VOICE_ENGINES:
         errors.append(f"Unsupported voice.engine '{voice.get('engine')}'; allowed={sorted(ALLOWED_VOICE_ENGINES)}")
+    if not str(voice.get("speaker") or "").strip():
+        errors.append("voice.speaker must be a non-empty string")
 
     stages = script.get("stages", [])
     if not isinstance(stages, list) or not (3 <= len(stages) <= 6):
@@ -294,8 +291,9 @@ def validate_script(script: dict[str, Any], *, history_path: Path = DEFAULT_HIST
         th = load_thresholds()
         errors.extend(_validate_anti_spoiler(script))
         if loop_bridge.get("enabled") and not is_smoke:
-            if not any(b.get("loop_role") in ("opening_tail", "closing_lead") for b in all_beats):
-                errors.append("loop_bridge.enabled=true requires at least one beat with loop_role ('opening_tail'/'closing_lead')")
+            roles = {b.get("loop_role") for b in all_beats}
+            if not {"opening_tail", "closing_lead"}.issubset(roles):
+                errors.append("loop_bridge.enabled=true requires both 'opening_tail' and 'closing_lead' beat loop_roles")
         props = [p for p in (script.get("props") or []) if isinstance(p, dict)]
         p_cfg = th.get("props_per_episode") or {"min": 4, "max": 6}
         if not is_smoke and not (int(p_cfg["min"]) <= len(props) <= int(p_cfg["max"])):

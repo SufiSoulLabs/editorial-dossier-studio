@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +25,6 @@ def load_budget(path: Path = DEFAULT_BUDGET_PATH) -> dict[str, Any]:
             "soft_halt_usd": 20.0,
             "rates_per_sec_usd": {
                 "audio_t4": 0.00021684,
-                "audio_l4": 0.00027504,
                 "l40s": 0.000542,
                 "cpu_4c_8g": 0.00007016,
             },
@@ -118,3 +119,28 @@ def record_modal_usage(
     bucket["total_usd"] = round(float(bucket["total_usd"]) + cost, 6)
     save_budget(data, path)
     return record
+
+
+def run_billed_modal(
+    stage: str,
+    tier: str,
+    est_seconds: float,
+    episode_id: str,
+    fn: Callable[[], Any],
+    *,
+    extract_billed_s: Callable[[Any], float] | None = None,
+    override_soft_halt: bool = False,
+    path: Path = DEFAULT_BUDGET_PATH,
+    month: str | None = None,
+) -> tuple[Any, dict[str, Any]]:
+    """Enforce budget before dispatch and record billed seconds even if the remote call fails."""
+    check_budget_before_dispatch(tier, est_seconds, path=path, month=month, override_soft_halt=override_soft_halt)
+    t0 = time.monotonic()
+    try:
+        res = fn()
+    except Exception:
+        record_modal_usage(stage, tier, max(1.0, time.monotonic() - t0) + 2.0, episode_id, path=path, month=month)
+        raise
+    billed_s = extract_billed_s(res) if extract_billed_s else max(1.0, time.monotonic() - t0) + 2.0
+    usage = record_modal_usage(stage, tier, billed_s, episode_id, path=path, month=month)
+    return res, usage

@@ -111,6 +111,191 @@ def _extract_cover_ocr_tokens(script: dict[str, Any], direction: dict[str, Any])
     return hl_tokens, stat_tokens
 
 
+def _run_gate1_audio(
+    script: dict[str, Any], words_doc: dict[str, Any], vo_p: Path, aud_p: Path, tmp: Path, th: dict[str, Any], cache_dir: str
+) -> dict[str, Any]:
+    from faster_whisper import WhisperModel
+
+    ebur = measure_ebur128_ffmpeg(aud_p)
+    aud_arr, sr = sf.read(aud_p, dtype="float32")
+    tw = words_doc.get("twist_silence_window_ms") or {"start_ms": 0, "end_ms": 0}
+    i0, i1 = int(round(tw["start_ms"] * sr / 1000.0)), int(round(tw["end_ms"] * sr / 1000.0))
+    sil_seg = aud_arr[max(0, i0) : min(len(aud_arr), i1)]
+    sil_dbfs = round(20.0 * math.log10(max(float(np.sqrt(np.mean(sil_seg**2))), 1e-6)), 2) if sil_seg.size else -120.0
+    sil_ms = round(float(tw["end_ms"]) - float(tw["start_ms"]), 1)
+    mfcc_cos, f0_drift = _mfcc_and_f0_stability(vo_p)
+
+    w_model = WhisperModel("small.en", device="cpu", compute_type="int8", download_root=cache_dir)
+    vo_arr, vo_sr = sf.read(vo_p, dtype="float32")
+    vo_pad = tmp / "vo_asr_pad.wav"
+    pad_zeros = np.zeros(int(vo_sr * 0.5), dtype=np.float32)
+    sf.write(vo_pad, np.concatenate([vo_arr if vo_arr.ndim == 1 else vo_arr[:, 0], pad_zeros]), vo_sr)
+    segs, _ = w_model.transcribe(
+        str(vo_pad), beam_size=5, language="en", condition_on_previous_text=False, vad_filter=True, no_repeat_ngram_size=3
+    )
+    hyp_text = " ".join(s.text.strip() for s in segs)
+    ref_text = " ".join(b.get("text", "") for st in script["stages"] for b in st["beats"])
+    wer = round(_word_error_rate(_norm_tokens(ref_text), _norm_tokens(hyp_text)) * 100.0, 2)
+
+    g1_pass = (
+        wer <= 5.5
+        and -14.5 <= ebur["integrated_lufs"] <= -13.5
+        and ebur["true_peak_dbtp"] <= -1.0
+        and 2.8 <= ebur["lra_lu"] <= 7.5
+        and sil_dbfs <= float(th["silence_qa_floor_dbfs"])
+        and 220.0 <= sil_ms <= 280.0
+        and mfcc_cos >= 0.94
+        and f0_drift <= 18.0
+    )
+    return {
+        "pass": g1_pass, "wer_pct": wer, "asr_transcript": hyp_text, "ebur128": ebur,
+        "twist_silence_dbfs": sil_dbfs, "twist_silence_ms": sil_ms, "mfcc_cosine": mfcc_cos, "f0_drift_pct": f0_drift,
+    }
+
+
+def _run_gate2_hud(vid_p: Path, tmp: Path, safe_zones: dict[str, Any], hud_audit: dict[str, Any] | None) -> dict[str, Any]:
+    from PIL import Image
+
+    box = safe_zones["safe_box"]
+    if hud_audit is not None:
+        max_spill_px = int(hud_audit.get("max_overflow_px", 0))
+        return {
+            "pass": max_spill_px == 0, "audit_mode": "semantic_dom_fullbleed",
+            "frames_checked": hud_audit.get("frames_checked", 0), "max_hud_spill_px": max_spill_px,
+            "violations": hud_audit.get("violations", [])[:5], "safe_box": box,
+        }
+    kfs = _extract_keyframes(vid_p, tmp / "kfs_master", count=12)
+    max_spill_px, min_neg_ratio = 0, 1.0
+    for kf in kfs:
+        arr = np.asarray(Image.open(kf).convert("RGB"), dtype=np.int16)
+        bg = arr[10, 10]
+        fg = np.max(np.abs(arr - bg[None, None, :]), axis=2) > 18
+        outside = fg.copy()
+        outside[box["y_min"] : box["y_max"], box["x_min"] : box["x_max"]] = False
+        max_spill_px = max(max_spill_px, int(np.sum(outside)))
+        min_neg_ratio = min(min_neg_ratio, float(np.mean(~fg)))
+    return {
+        "pass": (max_spill_px == 0 and min_neg_ratio >= 0.45), "audit_mode": "pixel_diff_fallback",
+        "max_hud_spill_px": max_spill_px, "min_negative_space_ratio": round(min_neg_ratio, 4), "safe_box": box,
+    }
+
+
+def _run_gate3_container(script: dict[str, Any], direction: dict[str, Any], vid_p: Path, th: dict[str, Any]) -> dict[str, Any]:
+    probe = json.loads(
+        subprocess.run(
+            ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(vid_p)],
+            capture_output=True, text=True, check=True,
+        ).stdout
+    )
+    v_st = next(s for s in probe["streams"] if s["codec_type"] == "video")
+    is_cfr_30 = v_st.get("r_frame_rate") == "30/1" and v_st.get("avg_frame_rate") == "30/1"
+    is_bt709 = (
+        v_st.get("color_space") == "bt709" and v_st.get("color_primaries") == "bt709"
+        and v_st.get("color_transfer") == "bt709" and v_st.get("pix_fmt") == "yuv420p"
+    )
+    stdev_s = float(direction["pacing_stats"]["beat_interval_stdev_s"])
+    hold_limit_s, enforce_hold = hold_policy_for_script(script)
+    hold_aud = audit_max_static_hold(vid_p, max_hold_s=hold_limit_s)
+    energy_aud = audit_motion_energy(vid_p)
+    return {
+        "pass": bool(
+            is_cfr_30 and is_bt709 and v_st.get("width") == 1080 and v_st.get("height") == 1920
+            and stdev_s >= float(th["beat_interval_stdev_min_s"]) and (not enforce_hold or hold_aud["static_hold_ok"])
+        ),
+        "width": v_st.get("width"), "height": v_st.get("height"),
+        "r_frame_rate": v_st.get("r_frame_rate"), "avg_frame_rate": v_st.get("avg_frame_rate"),
+        "pix_fmt": v_st.get("pix_fmt"), "color_space": v_st.get("color_space"),
+        "color_primaries": v_st.get("color_primaries"), "color_transfer": v_st.get("color_transfer"),
+        "beat_interval_stdev_s": stdev_s, **hold_aud, "motion_energy": energy_aud,
+    }
+
+
+def _run_gate4_hostile(vid_p: Path, tmp: Path, th: dict[str, Any], ocr: Any) -> dict[str, Any]:
+    hostile_p = tmp / "hostile_3.2M.mp4"
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(vid_p),
+            "-c:v", "libx264", "-b:v", "3.2M", "-maxrate", "3.5M", "-bufsize", "6.4M",
+            "-preset", "fast", "-pix_fmt", "yuv420p", "-an", str(hostile_p),
+        ],
+        check=True,
+    )
+    vmaf_log = tmp / "vmaf.json"
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-i", str(hostile_p), "-i", str(vid_p),
+            "-lavfi", f"libvmaf=log_fmt=json:log_path={vmaf_log}:n_threads=4",
+            "-f", "null", "-",
+        ],
+        check=True,
+    )
+    vmaf_doc = json.loads(vmaf_log.read_text(encoding="utf-8"))
+    scores = [float(f["metrics"]["vmaf"]) for f in vmaf_doc.get("frames", [])]
+    vmaf_mean = round(float(np.mean(scores)), 2) if scores else 0.0
+    vmaf_p05 = round(float(np.percentile(scores, 5)), 2) if scores else 0.0
+
+    hkfs = _extract_keyframes(hostile_p, tmp / "kfs_hostile", count=8)
+    ocr_hits = sum(1 for hkf in hkfs if (ocr(str(hkf))[0] or []))
+    ocr_legible_pct = round((ocr_hits / max(1, len(hkfs))) * 100.0, 1)
+    return {
+        "pass": bool(
+            vmaf_mean >= float(th["vmaf_min_mean"])
+            and vmaf_p05 >= float(th["vmaf_min_p05"])
+            and ocr_legible_pct >= float(th["ocr_min_legible_pct"])
+        ),
+        "vmaf_mean": vmaf_mean, "vmaf_p05": vmaf_p05, "hostile_ocr_legible_frames_pct": ocr_legible_pct,
+    }
+
+
+def _match_cover_tokens(norm_joined: str, hl_tokens: list[str], stat_tokens: list[str]) -> bool:
+    num_stats = [t for t in stat_tokens if any(ch.isdigit() for ch in t)]
+    if num_stats:
+        has_stat = all(tok in norm_joined for tok in num_stats)
+    else:
+        has_stat = any(tok in norm_joined for tok in stat_tokens) if stat_tokens else True
+    if hl_tokens:
+        needed = max(1, (len(hl_tokens) + 1) // 2)
+        has_hl = sum(1 for tok in hl_tokens if tok in norm_joined) >= needed
+    else:
+        has_hl = True
+    return bool(has_stat and has_hl)
+
+
+def _run_gate5_loop_cover(
+    script: dict[str, Any], direction: dict[str, Any], safe_zones: dict[str, Any],
+    aud_p: Path, vid_p: Path, cov_p: Path, tmp: Path, ocr: Any,
+) -> dict[str, Any]:
+    from PIL import Image
+
+    aud_arr, _ = sf.read(aud_p, dtype="float32")
+    seam_db = measure_loop_seam_db(aud_arr)
+    cov_img = Image.open(cov_p).convert("RGB")
+    crops_ok = {}
+    hl_tokens, stat_tokens = _extract_cover_ocr_tokens(script, direction)
+    for crop_name, rect in safe_zones["ig_profile_crops"].items():
+        cropped = cov_img.crop((rect["x"], rect["y"], rect["x"] + rect["width"], rect["y"] + rect["height"]))
+        cp = tmp / f"cover_{crop_name}.png"
+        cropped.save(cp)
+        cres, _ = ocr(str(cp))
+        joined = " ".join(item[1] for item in (cres or [])).lower()
+        norm_joined = joined.replace(",", "").replace("o%", "0%")
+        crops_ok[crop_name] = {"pass": _match_cover_tokens(norm_joined, hl_tokens, stat_tokens), "ocr_text": joined}
+
+    cut_audit = audit_cut_and_tail_frames(vid_p, direction, tmp, ocr_fn=ocr)
+    return {
+        "pass": bool(
+            seam_db < -36.0
+            and cut_audit["final_frame_non_blank"]
+            and cut_audit["cuts_zero_blank"]
+            and all(v["pass"] for v in crops_ok.values())
+        ),
+        "audio_loop_seam_db": seam_db,
+        **cut_audit,
+        "cover_crops": crops_ok,
+    }
+
+
 def run_all_5_gates(
     script: dict[str, Any],
     words_doc: dict[str, Any],
@@ -124,8 +309,6 @@ def run_all_5_gates(
     hud_audit: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Execute all 5 objective QA gates and return machine-graded 5_qa.json report."""
-    from PIL import Image
-    from faster_whisper import WhisperModel
     from rapidocr_onnxruntime import RapidOCR
 
     t0 = time.perf_counter()
@@ -138,163 +321,12 @@ def run_all_5_gates(
         vid_p.write_bytes(video_mp4_bytes)
         cov_p.write_bytes(cover_png_bytes)
 
-        # ---- GATE 1: Broadcast Audio, Voice & Silence Integrity ----
-        ebur = measure_ebur128_ffmpeg(aud_p)
-        aud_arr, sr = sf.read(aud_p, dtype="float32")
-        tw = words_doc.get("twist_silence_window_ms") or {"start_ms": 0, "end_ms": 0}
-        i0, i1 = int(round(tw["start_ms"] * sr / 1000.0)), int(round(tw["end_ms"] * sr / 1000.0))
-        sil_seg = aud_arr[max(0, i0) : min(len(aud_arr), i1)]
-        sil_dbfs = round(20.0 * math.log10(max(float(np.sqrt(np.mean(sil_seg**2))), 1e-6)), 2) if sil_seg.size else -120.0
-        sil_ms = round(float(tw["end_ms"]) - float(tw["start_ms"]), 1)
-        mfcc_cos, f0_drift = _mfcc_and_f0_stability(vo_p)
-
-        w_model = WhisperModel("small.en", device="cpu", compute_type="int8", download_root=cache_dir)
-        vo_arr, vo_sr = sf.read(vo_p, dtype="float32")
-        vo_pad = tmp / "vo_asr_pad.wav"
-        pad_zeros = np.zeros(int(vo_sr * 0.5), dtype=np.float32)
-        sf.write(vo_pad, np.concatenate([vo_arr if vo_arr.ndim == 1 else vo_arr[:, 0], pad_zeros]), vo_sr)
-        segs, _ = w_model.transcribe(
-            str(vo_pad), beam_size=5, language="en", condition_on_previous_text=False, vad_filter=True, no_repeat_ngram_size=3
-        )
-        hyp_text = " ".join(s.text.strip() for s in segs)
-        ref_text = " ".join(b.get("text", "") for st in script["stages"] for b in st["beats"])
-        wer = round(_word_error_rate(_norm_tokens(ref_text), _norm_tokens(hyp_text)) * 100.0, 2)
-
-        g1_pass = (
-            wer <= 5.5
-            and -14.5 <= ebur["integrated_lufs"] <= -13.5
-            and ebur["true_peak_dbtp"] <= -1.0
-            and 2.8 <= ebur["lra_lu"] <= 7.5
-            and sil_dbfs <= float(th["silence_qa_floor_dbfs"])
-            and 220.0 <= sil_ms <= 280.0
-            and mfcc_cos >= 0.94
-            and f0_drift <= 18.0
-        )
-        gate1 = {
-            "pass": g1_pass, "wer_pct": wer, "asr_transcript": hyp_text, "ebur128": ebur,
-            "twist_silence_dbfs": sil_dbfs, "twist_silence_ms": sil_ms, "mfcc_cosine": mfcc_cos, "f0_drift_pct": f0_drift,
-        }
-
-        # ---- GATE 2: 2026 3-Lane HUD Clearance (Semantic DOM on Readable Text/Numbers) ----
-        box = safe_zones["safe_box"]
-        if hud_audit is not None:
-            max_spill_px = int(hud_audit.get("max_overflow_px", 0))
-            gate2 = {
-                "pass": max_spill_px == 0, "audit_mode": "semantic_dom_fullbleed",
-                "frames_checked": hud_audit.get("frames_checked", 0), "max_hud_spill_px": max_spill_px,
-                "violations": hud_audit.get("violations", [])[:5], "safe_box": box,
-            }
-        else:
-            kfs = _extract_keyframes(vid_p, tmp / "kfs_master", count=12)
-            max_spill_px, min_neg_ratio = 0, 1.0
-            for kf in kfs:
-                arr = np.asarray(Image.open(kf).convert("RGB"), dtype=np.int16)
-                bg = arr[10, 10]
-                fg = np.max(np.abs(arr - bg[None, None, :]), axis=2) > 18
-                outside = fg.copy()
-                outside[box["y_min"] : box["y_max"], box["x_min"] : box["x_max"]] = False
-                max_spill_px = max(max_spill_px, int(np.sum(outside)))
-                min_neg_ratio = min(min_neg_ratio, float(np.mean(~fg)))
-            gate2 = {
-                "pass": (max_spill_px == 0 and min_neg_ratio >= 0.45), "audit_mode": "pixel_diff_fallback",
-                "max_hud_spill_px": max_spill_px, "min_negative_space_ratio": round(min_neg_ratio, 4), "safe_box": box,
-            }
-
-        # ---- GATE 3: Broadcast Container (30fps CFR, BT.709, faststart) & Pacing ----
-        probe = json.loads(
-            subprocess.run(
-                ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(vid_p)],
-                capture_output=True, text=True, check=True,
-            ).stdout
-        )
-        v_st = next(s for s in probe["streams"] if s["codec_type"] == "video")
-        is_cfr_30 = v_st.get("r_frame_rate") == "30/1" and v_st.get("avg_frame_rate") == "30/1"
-        is_bt709 = (
-            v_st.get("color_space") == "bt709" and v_st.get("color_primaries") == "bt709"
-            and v_st.get("color_transfer") == "bt709" and v_st.get("pix_fmt") == "yuv420p"
-        )
-        stdev_s = float(direction["pacing_stats"]["beat_interval_stdev_s"])
-        hold_limit_s, enforce_hold = hold_policy_for_script(script)
-        hold_aud = audit_max_static_hold(vid_p, tmp, max_hold_s=hold_limit_s)
-        energy_aud = audit_motion_energy(vid_p)
-        gate3 = {
-            "pass": bool(
-                is_cfr_30 and is_bt709 and v_st.get("width") == 1080 and v_st.get("height") == 1920
-                and stdev_s >= float(th["beat_interval_stdev_min_s"]) and (not enforce_hold or hold_aud["static_hold_ok"])
-            ),
-            "width": v_st.get("width"), "height": v_st.get("height"),
-            "r_frame_rate": v_st.get("r_frame_rate"), "avg_frame_rate": v_st.get("avg_frame_rate"),
-            "pix_fmt": v_st.get("pix_fmt"), "color_space": v_st.get("color_space"),
-            "color_primaries": v_st.get("color_primaries"), "color_transfer": v_st.get("color_transfer"),
-            "beat_interval_stdev_s": stdev_s, **hold_aud, "motion_energy": energy_aud,
-        }
-
-        # ---- GATE 4: Hostile 3.2 Mbps Meta Compression Survival (libvmaf + RapidOCR) ----
-        hostile_p = tmp / "hostile_3.2M.mp4"
-        subprocess.run(
-            [
-                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(vid_p),
-                "-c:v", "libx264", "-b:v", "3.2M", "-maxrate", "3.5M", "-bufsize", "6.4M",
-                "-preset", "fast", "-pix_fmt", "yuv420p", "-an", str(hostile_p),
-            ],
-            check=True,
-        )
-        vmaf_log = tmp / "vmaf.json"
-        subprocess.run(
-            [
-                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-                "-i", str(hostile_p), "-i", str(vid_p),
-                "-lavfi", f"libvmaf=log_fmt=json:log_path={vmaf_log}:n_threads=4",
-                "-f", "null", "-",
-            ],
-            check=True,
-        )
-        vmaf_doc = json.loads(vmaf_log.read_text(encoding="utf-8"))
-        scores = [float(f["metrics"]["vmaf"]) for f in vmaf_doc.get("frames", [])]
-        vmaf_mean = round(float(np.mean(scores)), 2) if scores else 0.0
-        vmaf_p05 = round(float(np.percentile(scores, 5)), 2) if scores else 0.0
-
         ocr = RapidOCR()
-        hkfs = _extract_keyframes(hostile_p, tmp / "kfs_hostile", count=8)
-        ocr_hits = sum(1 for hkf in hkfs if (ocr(str(hkf))[0] or []))
-        ocr_legible_pct = round((ocr_hits / max(1, len(hkfs))) * 100.0, 1)
-        gate4 = {
-            "pass": bool(
-                vmaf_mean >= float(th["vmaf_min_mean"])
-                and vmaf_p05 >= float(th["vmaf_min_p05"])
-                and ocr_legible_pct >= float(th["ocr_min_legible_pct"])
-            ),
-            "vmaf_mean": vmaf_mean, "vmaf_p05": vmaf_p05, "hostile_ocr_legible_frames_pct": ocr_legible_pct,
-        }
-
-        # ---- GATE 5: Seamless Loop & 2026 3:4 / 4:5 Profile-Grid Cover OCR ----
-        seam_db = measure_loop_seam_db(aud_arr)
-        cov_img = Image.open(cov_p).convert("RGB")
-        crops_ok = {}
-        hl_tokens, stat_tokens = _extract_cover_ocr_tokens(script, direction)
-        for crop_name, rect in safe_zones["ig_profile_crops"].items():
-            cropped = cov_img.crop((rect["x"], rect["y"], rect["x"] + rect["width"], rect["y"] + rect["height"]))
-            cp = tmp / f"cover_{crop_name}.png"
-            cropped.save(cp)
-            cres, _ = ocr(str(cp))
-            joined = " ".join(item[1] for item in (cres or [])).lower()
-            norm_joined = joined.replace(",", "").replace("o%", "0%")
-            has_stat = any(tok in norm_joined for tok in stat_tokens) if stat_tokens else True
-            has_hl = any(tok in norm_joined for tok in hl_tokens) if hl_tokens else True
-            crops_ok[crop_name] = {"pass": bool(has_stat and has_hl), "ocr_text": joined}
-
-        cut_audit = audit_cut_and_tail_frames(vid_p, direction, tmp, ocr_fn=ocr)
-        gate5 = {
-            "pass": bool(
-                seam_db < -36.0
-                and cut_audit["final_frame_non_blank"]
-                and cut_audit["cuts_zero_blank"]
-                and all(v["pass"] for v in crops_ok.values())
-            ),
-            "audio_loop_seam_db": seam_db,
-            **cut_audit,
-            "cover_crops": crops_ok,
-        }
+        gate1 = _run_gate1_audio(script, words_doc, vo_p, aud_p, tmp, th, cache_dir)
+        gate2 = _run_gate2_hud(vid_p, tmp, safe_zones, hud_audit)
+        gate3 = _run_gate3_container(script, direction, vid_p, th)
+        gate4 = _run_gate4_hostile(vid_p, tmp, th, ocr)
+        gate5 = _run_gate5_loop_cover(script, direction, safe_zones, aud_p, vid_p, cov_p, tmp, ocr)
 
     all_pass = all(g["pass"] for g in (gate1, gate2, gate3, gate4, gate5))
     return {

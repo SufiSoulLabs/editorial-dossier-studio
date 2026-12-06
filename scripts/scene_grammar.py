@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from scripts.ffmpeg_metrics import collect_stage_shift_beats, hold_policy_for_script, load_thresholds
+from scripts.ffmpeg_metrics import collect_stage_shift_beats, hold_policy_for_script
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_HISTORY_PATH = ROOT / "references/history.jsonl"
@@ -39,7 +39,6 @@ ALLOWED_VERBS = {
     "ink_annotate",
 }
 ALLOWED_CAMERA_CUES = {"zoom_in", "pull_back"}
-MAX_VISUAL_HOLD_S = float(load_thresholds()["max_static_hold_s"])
 ALLOWED_CAMERA_TRANSITIONS = {
     "cold_open",
     "pan",
@@ -254,6 +253,7 @@ def validate_scene_graph(script: dict[str, Any], *, history_path: Path = DEFAULT
 
     prop_keys = {str(p.get("key")) for p in (script.get("props") or []) if isinstance(p, dict)}
     _check_computed_bindings(script.get("cover", {}), computed, "cover", errors)
+    _check_computed_bindings(script.get("carousel", {}), computed, "carousel", errors)
 
     for st in stages:
         sid = st.get("stage_id", "?")

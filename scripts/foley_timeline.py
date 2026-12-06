@@ -238,7 +238,8 @@ def build_foley_events(script: dict[str, Any], words_doc: dict[str, Any]) -> lis
                 add(onset_ms + (42 / 30.0) * 1000.0, "paper_flip_crisp", gain=0.25, pan=0.38)
 
             # Beat-level Grammar-of-Motion verbs
-            for idx_v, bv in enumerate(beat.get("verbs") or []):
+            b_verbs = beat.get("verbs") or (beat.get("action") or {}).get("verbs") or []
+            for idx_v, bv in enumerate(b_verbs if isinstance(b_verbs, list) else [b_verbs]):
                 aid = str(bv.get("actor", ""))
                 pan = -0.30 if idx_v % 2 == 0 else 0.30
                 for spec, df in _iter_verb_specs(bv):

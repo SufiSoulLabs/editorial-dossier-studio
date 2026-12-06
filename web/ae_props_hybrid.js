@@ -9,13 +9,13 @@
   const CACHE = Object.create(null);
 
   function _loadOne(key, dataUrl) {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => {
         CACHE[key] = img;
         resolve(true);
       };
-      img.onerror = () => resolve(false);
+      img.onerror = () => reject(new Error(`Failed to decode prop image: ${key}`));
       img.src = dataUrl;
     });
   }

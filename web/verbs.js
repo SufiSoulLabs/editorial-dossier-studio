@@ -6,17 +6,13 @@
   "use strict";
 
   const clamp01 = (v) => Math.max(0, Math.min(1, v));
-  const easeOutExpo = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
-  const aeEase = (t) => {
-    const x = clamp01(t);
-    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-  };
-  const dampedSpring = (f, dur = 16, zeta = 0.56) => {
-    if (f <= 0) return 0;
-    const t = f / Math.max(1, dur);
-    if (t >= 2.2) return 1;
-    const w = 6.2;
-    return 1 - Math.exp(-zeta * w * t) * (Math.cos(w * t) + zeta * Math.sin(w * t));
+  const easeOutExpo = (t) => { const x = clamp01(t); return x >= 1 ? 1 : 1 - Math.pow(2, -10 * x); };
+  const aeEase = (t) => { const x = clamp01(t); return x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2; };
+  const dampedSpring = (rel, dur = 16, zeta = 0.58, wn = 13.5) => {
+    const p = clamp01(rel / Math.max(1, dur));
+    if (p >= 1) return 1;
+    const wd = wn * Math.sqrt(Math.max(0.01, 1 - zeta * zeta));
+    return 1 - Math.exp(-zeta * wn * p) * (Math.cos(wd * p) + (zeta / Math.sqrt(1 - zeta * zeta)) * Math.sin(wd * p));
   };
 
   function defaultState() {
@@ -34,7 +30,7 @@
       xraySplit: 0,
       traceProg: 1,
       countProg: 1,
-      stampProg: 0,
+      stampProg: 1,
       annotations: [],
       dustRel: -1,
       shakeAmp: 0,
@@ -76,6 +72,7 @@
     } else if (v === "stamp_slam") {
       if (f < 0) {
         state.alpha = 0;
+        state.stampProg = 0;
         return;
       }
       const sp = dampedSpring(f, Math.min(14, dur), 0.52);
@@ -102,6 +99,17 @@
       state.alpha *= 1.0 + (targetAlpha - 1.0) * t;
       if (spec.focus) state.scale *= 1.0 + 0.04 * t;
     }
+  }
+
+  function _collectVerbNames(node, out = new Set()) {
+    if (!node) return out;
+    if (Array.isArray(node)) { node.forEach((it) => _collectVerbNames(it, out)); return out; }
+    if ((node.mode === "parallel" || node.mode === "sequence") && Array.isArray(node.items)) {
+      node.items.forEach((it) => _collectVerbNames(it, out));
+      return out;
+    }
+    if (node.verb) out.add(node.verb);
+    return out;
   }
 
   function evalVerbNode(state, node, relFrame) {
@@ -151,6 +159,8 @@
 
     const baseRel = isOpenerActor ? frame + 10 : (enterIdx === 0 ? (frame - enterStart) + 6 : frame - enterStart);
     if (actor.verbs) evalVerbNode(state, actor.verbs, baseRel);
+    const enterBid = actor.enter_beat || beats[0]?.beat_id;
+    const enterVerbs = _collectVerbNames(actor.verbs);
 
     // Evaluate any beat-triggered verb overlays (allows persistent stage mutations across beats!)
     for (const bt of beats) {
@@ -159,7 +169,7 @@
       if (!Array.isArray(bVerbs)) continue;
       for (const bv of bVerbs) {
         if (bv.actor === actor.id || bv.actor === "*") {
-          if (bt.beat_id === actor.enter_beat && bv.verb && actor.verbs && bv.verb === actor.verbs.verb) continue;
+          if (enterBid && bt.beat_id === enterBid && bv.verb && enterVerbs.has(bv.verb)) continue;
           evalVerbNode(state, bv, frame - bt.start_frame);
         }
       }

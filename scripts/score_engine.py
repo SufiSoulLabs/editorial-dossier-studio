@@ -91,15 +91,18 @@ def synthesize_3act_score(
     bass_bank = {m: _load_48k_stereo(inst_dir / fn) for m, fn in BASS_SAMPLES.items()}
     ir = _load_48k_stereo(inst_dir / "dark_room_ir.wav")
 
-    def piano_note(midi: int) -> np.ndarray:
-        target = midi + shift
-        nearest = min(piano_bank, key=lambda k: abs(k - target))
-        return pitch_shift_resample(piano_bank[nearest], target - nearest)
+    p_cache: dict[int, np.ndarray] = {}
+    b_cache: dict[int, np.ndarray] = {}
 
-    def bass_note(midi: int) -> np.ndarray:
-        target = midi + shift
-        nearest = min(bass_bank, key=lambda k: abs(k - target))
-        return pitch_shift_resample(bass_bank[nearest], target - nearest)
+    def _note(bank: dict[int, np.ndarray], cache: dict[int, np.ndarray], midi: int) -> np.ndarray:
+        if midi not in cache:
+            target = midi + shift
+            nearest = min(bank, key=lambda k: abs(k - target))
+            cache[midi] = pitch_shift_resample(bank[nearest], target - nearest)
+        return cache[midi]
+
+    piano_note = lambda midi: _note(piano_bank, p_cache, midi)
+    bass_note = lambda midi: _note(bass_bank, b_cache, midi)
 
     dur_s = total_samples / float(SR)
     beat_s = 60.0 / max(48.0, bpm)

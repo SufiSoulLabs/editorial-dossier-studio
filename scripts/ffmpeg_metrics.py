@@ -2,6 +2,7 @@
 """Neutral FFmpeg ITU-R BS.1770-4 loudness & cut-integrity frame auditor (shared without stage cross-imports)."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -9,6 +10,10 @@ from pathlib import Path
 from typing import Any
 
 _ROOT = Path(__file__).resolve().parent.parent
+
+
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def load_thresholds() -> dict[str, Any]:
@@ -203,7 +208,6 @@ def audit_cut_and_tail_frames(
 
 def audit_max_static_hold(
     vid_path: Path,
-    tmp_dir: Path,
     *,
     max_hold_s: float | None = None,
     sample_step_s: float = 0.5,
@@ -215,7 +219,6 @@ def audit_max_static_hold(
     """
     import numpy as np
 
-    _ = tmp_dir  # retained in signature for call-site parity with audit_cut_and_tail_frames
     if max_hold_s is None:
         max_hold_s = float(load_thresholds()["max_static_hold_s"])
     fps = 1.0 / max(0.1, sample_step_s)

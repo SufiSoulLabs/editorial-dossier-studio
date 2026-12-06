@@ -16,7 +16,7 @@ from typing import Any
 
 import modal
 
-from scripts.budget import check_budget_before_dispatch, load_budget, record_modal_usage
+from scripts.budget import load_budget, run_billed_modal
 from scripts.ffmpeg_metrics import check_matte_prop_subject
 
 APP_NAME = "editorial-dossier-prop-gen"
@@ -324,9 +324,11 @@ def main(
     if not to_run:
         return
 
-    check_budget_before_dispatch("l40s", 25.0 + 4.0 * len(to_run), override_soft_halt=override_soft_halt)
-    res = generate_props_batch_l40s.remote(to_run)
-    usage = record_modal_usage("prop_gen", "l40s", float(res["elapsed_s"]) + 2.0, str(doc.get("episode_id", ep_dir.name)))
+    res, usage = run_billed_modal(
+        "prop_gen", "l40s", 25.0 + 4.0 * len(to_run), str(doc.get("episode_id", ep_dir.name)),
+        lambda: generate_props_batch_l40s.remote(to_run),
+        extract_billed_s=lambda r: float(r["elapsed_s"]) + 2.0, override_soft_halt=override_soft_halt,
+    )
     for sp in to_run:
         key = sp["key"]
         item = res["props"][key]

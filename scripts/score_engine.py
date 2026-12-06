@@ -90,8 +90,8 @@ def synthesize_3act_score(
     inst_dir = ROOT / "assets/instruments"
     piano_bank = {m: _load_48k_stereo(inst_dir / fn) for m, fn in PIANO_SAMPLES.items()}
     bass_bank = {m: _load_48k_stereo(inst_dir / fn) for m, fn in BASS_SAMPLES.items()}
-    if ir is None:
-        ir = _load_48k_stereo(inst_dir / "dark_room_ir.wav")
+    ir = _load_48k_stereo(inst_dir / "dark_room_ir.wav") if ir is None else ir
+    ir = (ir / (np.linalg.norm(ir, axis=0, keepdims=True) + 1e-9)).astype(np.float32)  # unit-L2 IR avoids +25-36 dB reverb wash
 
     p_cache: dict[int, np.ndarray] = {}
     b_cache: dict[int, np.ndarray] = {}
@@ -162,7 +162,7 @@ def synthesize_3act_score(
         bass_bus[coda_idx - fade_n : coda_idx] *= np.linspace(1.0, 0.0, fade_n, dtype=np.float32)[:, None]
         bass_bus[coda_idx:] = 0.0
 
-    piano_felt = apply_felt_voicing(piano_bus, cutoff_hz=float(profile["felt_cutoff_hz"]), sr=SR)
+    piano_felt = apply_felt_voicing(piano_bus, cutoff_hz=float(profile["felt_cutoff_hz"]), sr=SR) * 6.0  # dyn1 piano makeup vs bass
     wet = np.empty_like(piano_felt)
     for ch in range(2):
         wet[:, ch] = fftconvolve(piano_felt[:, ch], ir[:, ch], mode="full")[:total_samples]
@@ -215,6 +215,7 @@ def mix_and_master_episode(
     coda_s = resolve_coda_start_s(script, words_doc, twist_end_s, dur_s)
 
     ir = _load_48k_stereo(ROOT / "assets/instruments/dark_room_ir.wav")
+    ir = (ir / (np.linalg.norm(ir, axis=0, keepdims=True) + 1e-9)).astype(np.float32)
     score = synthesize_3act_score(n_samples, silence_win, bpm=bpm, arc=arc, key=key, coda_start_s=coda_s, ir=ir)
     score += synthesize_act2_pulse(
         n_samples, dur_s * 0.24, twist_s, bpm=bpm, sr=SR, gain_scale=float(profile["pulse_gain"])
@@ -346,4 +347,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-

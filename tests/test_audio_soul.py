@@ -150,3 +150,10 @@ def test_mix_and_master_passes_broadcast_gates_across_arcs(tmp_path: Path) -> No
         assert m["true_peak_dbtp"] <= -1.0, f"{arc}: dBTP={m['true_peak_dbtp']}"
         assert m["twist_silence_dbfs"] <= -48.0, f"{arc}: sil={m['twist_silence_dbfs']}"
         assert m["loop_seam_delta_db"] < -36.0, f"{arc}: seam={m['loop_seam_delta_db']}"
+
+    # Regression: unit-L2 IR keeps Foley room glue subtle (never +18 dB reverb wash drowning gaps)
+    mix_arr, _ = sf.read(tmp_path / "2_audio_ledger_tension.wav", dtype="float32")
+    speech_rms = float(np.sqrt(np.mean(mix_arr[int(3.2 * SR) : int(5.0 * SR)] ** 2)))
+    gap_rms = float(np.sqrt(np.mean(mix_arr[int(2.55 * SR) : int(2.90 * SR)] ** 2)))
+    assert gap_rms < speech_rms * 0.45, f"Reverb tail swamped inter-beat gap ({gap_rms:.4f} vs speech {speech_rms:.4f})"
+

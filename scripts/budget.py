@@ -42,15 +42,6 @@ def current_month_key(now: dt.datetime | None = None) -> str:
     return ref.strftime("%Y-%m")
 
 
-def get_month_spend_usd(
-    path: Path = DEFAULT_BUDGET_PATH, month: str | None = None
-) -> float:
-    data = load_budget(path)
-    mkey = month or current_month_key()
-    entry = data.get("months", {}).get(mkey, {})
-    return round(float(entry.get("total_usd", 0.0)), 6)
-
-
 def check_budget_before_dispatch(
     tier: str,
     est_seconds: float,

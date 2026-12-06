@@ -295,11 +295,12 @@
     document.getElementById("lane-3").style.display = "none";
     const cl = document.getElementById("cover-layer");
     cl.style.display = "block";
+    const esc = window.KineticWidgets.esc;
     cl.innerHTML = `
       <div class="cover-wrap">
-        <div class="hud-safe cover-badge tabular">${c.eyebrow || "DOSSIER"}</div>
-        <div class="hud-safe cover-hl">${c.headline || ""}</div>
-        <div class="hud-safe cover-stat tabular">${c.hero_stat || ""}</div>
+        <div class="hud-safe cover-badge tabular">${esc(c.eyebrow || "DOSSIER")}</div>
+        <div class="hud-safe cover-hl">${esc(c.headline || "")}</div>
+        <div class="hud-safe cover-stat tabular">${esc(c.hero_stat || "")}</div>
       </div>`;
     window.renderGrain(document.getElementById("grain-canvas"), 0, coverWorld);
     return true;
@@ -314,7 +315,7 @@
       tmp.getContext("2d").drawImage(canvas, 0, 160, 1080, 1350, 0, 0, 1080, 1350);
       ctx.clearRect(0, 0, 1080, 1920); ctx.drawImage(tmp, 0, 0);
       const cl = document.getElementById("cover-layer");
-      cl.innerHTML += `<div style="position:absolute;left:88px;right:88px;bottom:48px;display:flex;justify-content:space-between;border-top:1px solid rgba(22,31,48,0.22);padding-top:14px;font-family:var(--font-mono);font-size:18px;font-weight:700;letter-spacing:0.14em;color:#C62828;z-index:16;"><span>EXHIBIT B</span><span>SWIPE ${slide.num || "01 / 06"} &rarr;</span></div>`;
+      cl.innerHTML += `<div style="position:absolute;left:88px;right:88px;bottom:48px;display:flex;justify-content:space-between;border-top:1px solid rgba(22,31,48,0.22);padding-top:14px;font-family:var(--font-mono);font-size:18px;font-weight:700;letter-spacing:0.14em;color:#C62828;z-index:16;"><span>EXHIBIT B</span><span>SWIPE ${window.KineticWidgets.esc(slide.num || "01 / 06")} &rarr;</span></div>`;
       return true;
     }
     if (slide.kind === "dossier_stamp") {

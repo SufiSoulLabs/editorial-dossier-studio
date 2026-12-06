@@ -244,6 +244,18 @@ def build_license_manifest() -> Path:
                 "spdx": "MIT",
                 "provenance_note": "MIT CTranslate2 conversion of OpenAI Whisper small.en (MIT).",
             },
+            {
+                "id": "Tongyi-MAI/Z-Image-Turbo",
+                "role": "Stage 0.5 Matte Gouache Hero Prop Generator (v5.4)",
+                "spdx": "Apache-2.0",
+                "provenance_note": "Ungated Apache-2.0 Tongyi-MAI Z-Image-Turbo 8-NFE distilled weights.",
+            },
+            {
+                "id": "ZhengPeng7/BiRefNet",
+                "role": "Stage 0.5 High-Precision Alpha Matting Knockout (v5.0)",
+                "spdx": "MIT",
+                "provenance_note": "MIT-licensed bilateral reference foreground segmentation model (zero CC-BY-NC RMBG).",
+            },
         ],
         "external_cli_binaries": [
             {

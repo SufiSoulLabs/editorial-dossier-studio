@@ -109,7 +109,8 @@
       return;
     }
     if (node.mode === "parallel" && Array.isArray(node.items)) {
-      node.items.forEach((item) => evalVerbNode(state, item, relFrame));
+      const d0 = Number(node.delay_f || 0);
+      node.items.forEach((item) => evalVerbNode(state, item, relFrame - d0));
       return;
     }
     if (node.mode === "sequence" && Array.isArray(node.items)) {

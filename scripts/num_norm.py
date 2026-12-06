@@ -16,9 +16,10 @@ _SCALES = {"thousand": 1_000, "million": 1_000_000, "billion": 1_000_000_000, "t
 _DROP_WORDS = frozenset({"dollar", "dollars", "percent"})
 _BREAK = "<BRK>"
 
-_TOK_RE = re.compile(r"\$?\d+(?:\.\d+)?k\b|\$?\d+(?:\.\d+)?|[a-z]+|[.,!?;:()]")
+_TOK_RE = re.compile(r"\$?\d+(?:\.\d+)?[kmb]\b|\$?\d+(?:\.\d+)?|[a-z]+|[.,!?;:()]")
 _CURRENCY_CENTS_RE = re.compile(r"^\$([1-9]\d?)\.(\d{2})$")
-_K_SUFFIX_RE = re.compile(r"^\$?(\d+(?:\.\d+)?)k$")
+_SCALE_SUFFIX_RE = re.compile(r"^\$?(\d+(?:\.\d+)?)([kmb])$")
+_SUFFIX_MULT = {"k": 1_000, "m": 1_000_000, "b": 1_000_000_000}
 _NUM_LIT_RE = re.compile(r"^\$?(\d+(?:\.\d+)?)$")
 _INT_LIT_RE = re.compile(r"^\$?\d+$")
 
@@ -79,8 +80,8 @@ def _parse_number(tokens: list[str], start: int) -> tuple[str, int] | None:
     tok = tokens[start]
     nxt = tokens[start + 1] if start + 1 < len(tokens) else ""
 
-    if tok != "401k" and (km := _K_SUFFIX_RE.fullmatch(tok)):
-        return _fmt_decimal(Decimal(km.group(1)) * 1_000), start + 1
+    if tok != "401k" and (sm := _SCALE_SUFFIX_RE.fullmatch(tok)):
+        return _fmt_decimal(Decimal(sm.group(1)) * _SUFFIX_MULT[sm.group(2)]), start + 1
     if (cm := _CURRENCY_CENTS_RE.fullmatch(tok)) and nxt not in _SCALES and nxt != "hundred":
         dollars, cents = int(cm.group(1)), int(cm.group(2))
         return (str(dollars) if cents == 0 else str(dollars * 100 + cents)), start + 1

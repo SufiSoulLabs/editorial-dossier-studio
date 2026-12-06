@@ -16,14 +16,14 @@ from typing import Any
 
 import modal
 
-from scripts.budget import check_budget_before_dispatch, record_modal_usage
-from scripts.ffmpeg_metrics import BANNED_GLOSS_PROMPT_PATTERNS, check_matte_prop_subject
+from scripts.budget import check_budget_before_dispatch, load_budget, record_modal_usage
+from scripts.ffmpeg_metrics import check_matte_prop_subject
 
 APP_NAME = "editorial-dossier-prop-gen"
 VOLUME_NAME = "reel-maker-model-cache"
 CACHE_MOUNT = "/cache/reel-maker"
 TORCH_CU124 = "https://download.pytorch.org/whl/cu124"
-L40S_RATE_PER_SEC = 0.000542  # Modal L40S $1.95/hr
+L40S_RATE_PER_SEC = float(load_budget()["rates_per_sec_usd"]["l40s"])
 GENERATOR_MODEL = "Tongyi-MAI/Z-Image-Turbo"
 DEFAULT_STYLE = "pen_hatch"
 

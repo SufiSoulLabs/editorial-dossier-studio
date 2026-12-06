@@ -17,8 +17,13 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from scripts.ffmpeg_metrics import collect_stage_shift_beats, hold_policy_for_script, load_thresholds
-from scripts.scene_grammar import interpolate_computed_values
+from scripts.ffmpeg_metrics import (
+    ACTOR_BEAT_FIELDS as _ACTOR_BEAT_FIELDS,
+    SUBITEM_BEAT_FIELDS as _SUBITEM_BEAT_FIELDS,
+    collect_stage_shift_beats,
+    hold_policy_for_script,
+)
+from scripts.scene_grammar import DEFAULT_HISTORY_PATH, interpolate_computed_values
 from scripts.validate import validate_script
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -44,8 +49,6 @@ _SLOT_ALIASES: dict[str, dict[str, str]] = {
     "asymmetric_2_1": {"primary": "main"},
     "timeline_rail": {"primary": "rail"},
 }
-_ACTOR_BEAT_FIELDS = ("enter_beat", "exit_beat", "mutate_beat", "ribbon_enter_beat", "footer_enter_beat")
-_SUBITEM_BEAT_FIELDS = ("rows", "steps", "columns", "cards")
 
 
 def _sha256(path: Path) -> str:
@@ -152,9 +155,10 @@ def compile_direction(
     *,
     script_sha256: str = "",
     words_sha256: str = "",
+    history_path: Path = DEFAULT_HISTORY_PATH,
 ) -> dict[str, Any]:
     """Deterministically compile 3_direction.json from validated script + Audio-Master 2_words.json."""
-    validate_script(script)
+    validate_script(script, history_path=history_path)
     computed = script.get("computed_values") or {}
     rng = random.Random(int(script.get("art_seed", 1)))
     total_ms = float(words_doc["duration_ms"])

@@ -40,13 +40,12 @@ def run_modal_audio(
     ep_id = script["episode_id"]
     ep_dir = script_path.parent
     speaker = script["voice"]["speaker"]
-    tier = "audio_l4" if gpu.upper() == "L4" else "audio_t4"
+    tier = "audio_t4"
     est_s = 40.0
     check_budget_before_dispatch(tier, est_s, override_soft_halt=override_soft_halt)
 
     with modal_app.app.run():
-        fn = modal_app.synthesize_qwen3_l4_direct if gpu.upper() == "L4" else modal_app.synthesize_qwen3_t4
-        res = fn.remote(script, speakers=[speaker])
+        res = modal_app.synthesize_qwen3_t4.remote(script, speakers=[speaker])
     cand = res["candidates"][speaker.lower()]
 
     billed_s = float(res.get("total_s", est_s)) + 2.0
@@ -84,7 +83,7 @@ def run_modal_audio(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Synthesize 2_vo_dry.wav + 2_words.json on Modal GPU.")
     parser.add_argument("script_path", type=Path)
-    parser.add_argument("--gpu", choices=["T4", "L4"], default="T4")
+    parser.add_argument("--gpu", choices=["T4"], default="T4")
     parser.add_argument("--override-soft-halt", action="store_true")
     args = parser.parse_args()
     out = run_modal_audio(args.script_path, gpu=args.gpu, override_soft_halt=args.override_soft_halt)

@@ -7,6 +7,7 @@ Zero CC-BY-NC MMS_FA weights; zero 80ms quantized grid.
 """
 from __future__ import annotations
 
+from functools import lru_cache
 import re
 from typing import Any
 
@@ -14,6 +15,30 @@ import numpy as np
 from scipy.signal import butter, filtfilt, stft
 
 WAV2VEC2_MODEL_ID = "facebook/wav2vec2-base-960h"
+_DIGIT_WORDS = ("ZERO", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE")
+
+
+def _ctc_word_letters(raw: str) -> str:
+    """Convert any word (including digit tokens like '$400,000' or '7%') into CTC A-Z' letters."""
+    s = str(raw or "").upper()
+    if any("A" <= ch <= "Z" for ch in s):
+        return re.sub(r"[^A-Z']", "", s) or "A"
+    parts = [_DIGIT_WORDS[int(ch)] for ch in s if ch.isdigit()]
+    if "%" in s:
+        parts.append("PERCENT")
+    if "$" in s:
+        parts.append("DOLLARS")
+    return "".join(parts) or "A"
+
+
+@lru_cache(maxsize=2)
+def _load_wav2vec2(device: str, cache_dir: str | None) -> tuple[Any, Any]:
+    from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
+
+    processor = Wav2Vec2Processor.from_pretrained(WAV2VEC2_MODEL_ID, cache_dir=cache_dir)
+    model = Wav2Vec2ForCTC.from_pretrained(WAV2VEC2_MODEL_ID, cache_dir=cache_dir).to(device)
+    model.eval()
+    return processor, model
 
 
 def _highpass_speech(mono: np.ndarray, sr: int) -> np.ndarray:
@@ -35,15 +60,13 @@ def compute_onset_envelope_1ms(mono: np.ndarray, sr: int) -> tuple[np.ndarray, f
     diff = np.maximum(0.0, np.diff(mag, axis=1, prepend=mag[:, :1]))
     flux = np.sum(diff, axis=0)
 
-    # Frame-aligned RMS at the same 1 ms hop
+    # Vectorized frame-aligned RMS at the same 1 ms hop
     n_frames = flux.shape[0]
+    sq_mean = np.convolve(hp.astype(np.float64) ** 2, np.ones(nperseg, dtype=np.float64) / nperseg, mode="same")
+    rms_all = np.sqrt(np.maximum(sq_mean[::hop], 0.0) + 1e-12)
     rms = np.zeros(n_frames, dtype=np.float64)
-    half = nperseg // 2
-    padded = np.pad(hp, (half, half))
-    for i in range(n_frames):
-        seg = padded[i * hop : i * hop + nperseg]
-        if seg.size:
-            rms[i] = float(np.sqrt(np.mean(seg * seg) + 1e-12))
+    take = min(n_frames, len(rms_all))
+    rms[:take] = rms_all[:take]
 
     rms_diff = np.maximum(0.0, np.diff(rms, prepend=rms[0]))
     f_norm = flux / (np.max(flux) + 1e-9)
@@ -118,7 +141,6 @@ def align_wav2vec2_and_snap(
     """
     import torch
     import torchaudio
-    from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
 
     if mono.ndim == 2:
         mono = np.mean(mono, axis=1)
@@ -128,9 +150,7 @@ def align_wav2vec2_and_snap(
     if sr != 16000:
         wav_t = torchaudio.functional.resample(wav_t, sr, 16000)
 
-    processor = Wav2Vec2Processor.from_pretrained(WAV2VEC2_MODEL_ID, cache_dir=cache_dir)
-    model = Wav2Vec2ForCTC.from_pretrained(WAV2VEC2_MODEL_ID, cache_dir=cache_dir).to(device)
-    model.eval()
+    processor, model = _load_wav2vec2(device, cache_dir)
     vocab = processor.tokenizer.get_vocab()
     blank_id = int(processor.tokenizer.pad_token_id)
     delim_id = int(vocab.get("|", blank_id))
@@ -144,7 +164,7 @@ def align_wav2vec2_and_snap(
     target_ids: list[int] = []
     word_char_slices: list[tuple[int, int]] = []
     for entry in word_entries:
-        clean = re.sub(r"[^A-Z']", "", str(entry["text"]).upper()) or "A"
+        clean = _ctc_word_letters(str(entry["text"]))
         norm_words.append(clean)
         s0 = len(target_ids)
         for ch in clean:

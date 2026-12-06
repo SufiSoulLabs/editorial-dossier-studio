@@ -225,7 +225,7 @@ def check_anti_repeat(script: dict[str, Any], history_path: Path = DEFAULT_HISTO
                     f"sequence overlap (> 50% limit)"
                 )
 
-    enforce_6ep = bool((ep_m and int(ep_m.group(1)) >= 6) or str(script.get("pacing_version", "")) >= "v5.4")
+    _, enforce_6ep = hold_policy_for_script(script)
     if enforce_6ep:
         cur_props = set(fp.get("prop_archetypes") or [])
         cur_icons = set(fp.get("scale_icons") or [])

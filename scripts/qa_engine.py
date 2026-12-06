@@ -22,7 +22,14 @@ import numpy as np
 import soundfile as sf
 from scipy.fftpack import dct
 
-from scripts.ffmpeg_metrics import audit_cut_and_tail_frames, audit_max_static_hold, load_thresholds, measure_ebur128_ffmpeg
+from scripts.ffmpeg_metrics import (
+    audit_cut_and_tail_frames,
+    audit_max_static_hold,
+    hold_policy_for_script,
+    load_thresholds,
+    measure_ebur128_ffmpeg,
+    measure_loop_seam_db,
+)
 from scripts.num_norm import normalize_tokens as _norm_tokens
 
 
@@ -206,9 +213,8 @@ def run_all_5_gates(
             and v_st.get("color_transfer") == "bt709" and v_st.get("pix_fmt") == "yuv420p"
         )
         stdev_s = float(direction["pacing_stats"]["beat_interval_stdev_s"])
-        hold_aud = audit_max_static_hold(vid_p, tmp, max_hold_s=float(th["max_static_hold_s"]))
-        ep_m = re.match(r"^ep(\d+)", str(script.get("episode_id", "")), flags=re.IGNORECASE)
-        enforce_hold = bool((ep_m and int(ep_m.group(1)) >= 6) or str(script.get("pacing_version", "")) >= "v5.4")
+        hold_limit_s, enforce_hold = hold_policy_for_script(script)
+        hold_aud = audit_max_static_hold(vid_p, tmp, max_hold_s=hold_limit_s)
         gate3 = {
             "pass": bool(
                 is_cfr_30 and is_bt709 and v_st.get("width") == 1080 and v_st.get("height") == 1920
@@ -259,8 +265,7 @@ def run_all_5_gates(
         }
 
         # ---- GATE 5: Seamless Loop & 2026 3:4 / 4:5 Profile-Grid Cover OCR ----
-        seam_delta = float(np.max(np.abs(aud_arr[0] - aud_arr[-1])))
-        seam_db = round(20.0 * math.log10(max(seam_delta, 1e-6)), 2)
+        seam_db = measure_loop_seam_db(aud_arr)
         cov_img = Image.open(cov_p).convert("RGB")
         crops_ok = {}
         hl_tokens, stat_tokens = _extract_cover_ocr_tokens(script, direction)

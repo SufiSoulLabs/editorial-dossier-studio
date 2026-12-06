@@ -190,7 +190,7 @@ def test_check_anti_repeat_ignores_future_history_rows(tmp_path: Path) -> None:
 
     ep3 = _load_ep3()
     ep6 = json.loads((ROOT / "episodes/ep006_airline_miles_bank/1_script.json").read_text(encoding="utf-8"))
-    base_rows = load_history()
+    base_rows = [r for r in load_history() if r.get("episode_id") != ep6["episode_id"]]
     fp3 = extract_episode_fingerprint(ep3)
     fp6 = extract_episode_fingerprint(ep6)
     fp7 = copy.deepcopy(fp3)

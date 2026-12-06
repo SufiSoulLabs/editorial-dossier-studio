@@ -108,7 +108,8 @@ def build_srt(
     for idx, (st_ms, en_ms, line) in enumerate(chunks, start=1):
         if idx < len(chunks):
             next_st = chunks[idx][0]
-            en_ms = min(en_ms, max(st_ms + 60.0, next_st - 10.0))
+            if next_st > st_ms:
+                en_ms = min(en_ms, next_st - 10.0 if next_st - st_ms > 20.0 else next_st)
         blocks.append(f"{idx}\n{fmt_srt_time(st_ms)} --> {fmt_srt_time(en_ms)}\n{line}\n")
     return "\n".join(blocks)
 
@@ -154,7 +155,7 @@ def build_hook_variant_script(script: dict[str, Any], variant: dict[str, Any]) -
                 lb["full_sentence"] = str(variant["loop_full_sentence"]).strip()
             else:
                 close_parts = [
-                    str(b.get("text", "")).strip().rstrip(".,;:")
+                    str(b.get("text", "")).strip(" .,:;")
                     for st in stages
                     for b in (st.get("beats") or [])
                     if b.get("loop_role") in ("closing_lead", "closing_bridge")

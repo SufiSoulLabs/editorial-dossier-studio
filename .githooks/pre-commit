@@ -55,6 +55,7 @@ fi
 shopt -s nullglob
 for script_json in episodes/*/1_script.json episodes/*/hook_variants/*/1_script.json; do
   "$PY" -m scripts.validate "$script_json" >/dev/null
+  "$PY" -m scripts.script_lint "$script_json" >/dev/null
 done
 
 echo "[pre-commit] PASS (${PASSED} tests >= ${MIN_TESTS}, JS syntax, hygiene, drift & episode schemas OK)."

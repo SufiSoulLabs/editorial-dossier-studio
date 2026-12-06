@@ -14,28 +14,27 @@ import math
 from pathlib import Path
 from typing import Any
 
-PILLAR_TEMPLATES = (
-    ("Hidden Mechanism", "paper", "Design Conspiracy"),
-    ("Receipt / Teardown", "paper", "Hidden Cost Receipt"),
-    ("Contrarian Reversal", "slate", "Contrarian Myth Strike"),
-)
+PILLAR_TEMPLATES = (("Hidden Mechanism", "paper", "Design Conspiracy"), ("Receipt / Teardown", "paper", "Hidden Cost Receipt"), ("Contrarian Reversal", "slate", "Contrarian Myth Strike"))
 HOOK_ROTATION = (
-    "Design Conspiracy", "Hidden Cost Receipt", "Contrarian Myth Strike", "Smoking-Gun Clause",
-    "Absurd Math Delta", "Before/After Visual Proof", "Supply-Chain Paradox",
-    "Silent Status Signal", "Time-Compressed Turning Point", "Specific Identity Mirror",
+    "Design Conspiracy", "Hidden Cost Receipt", "Contrarian Myth Strike", "Smoking-Gun Clause", "Absurd Math Delta",
+    "Before/After Visual Proof", "Supply-Chain Paradox", "Silent Status Signal", "Time-Compressed Turning Point", "Specific Identity Mirror",
 )
 SCORE_ARC_ROTATION = ("noir_investigative", "daylight_investigative", "ledger_tension", "quiet_elegy")
 MILESTONES_60D = (
-    {"day": 14, "phase": "calibration", "target_followers": 3_000},
-    {"day": 30, "phase": "amplification", "target_followers": 20_000},
-    {"day": 45, "phase": "compounding", "target_followers": 55_000},
-    {"day": 60, "phase": "compounding", "target_followers": 100_000},
+    {"day": 14, "phase": "calibration", "target_followers": 3_000}, {"day": 30, "phase": "amplification", "target_followers": 20_000},
+    {"day": 45, "phase": "compounding", "target_followers": 55_000}, {"day": 60, "phase": "compounding", "target_followers": 100_000},
 )
 SWIPE_HDR = "# Winning Hook Swipe File\n\n| Date | Episode | Platform | Archetype | 3s Hold | Sends/Reach | Winning Hook |\n|---|---|---|---|---|---|---|\n"
 
 
-def _read_jsonl(path: Path) -> list[dict[str, Any]]:
-    return [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()] if path.exists() else []
+def _read_jsonl(path: Path, *, latest_by_ep_plat: bool = False) -> list[dict[str, Any]]:
+    rows = [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()] if path.exists() else []
+    if not latest_by_ep_plat:
+        return rows
+    seen: dict[tuple[Any, Any], dict[str, Any]] = {}
+    for r in rows:
+        k = (r.get("episode"), r.get("platform")); seen.pop(k, None); seen[k] = r
+    return list(seen.values())
 
 
 def cmd_init(workspace: Path, handle: str = "@EXHIBITB", niche: str = "US Hidden Money & Consumer Math") -> dict[str, Any]:
@@ -139,28 +138,28 @@ def _append_swipe(workspace: Path, episode: str, platform: str, archetype: str, 
 
 
 def _sync_calendar_on_log(workspace: Path, row: dict[str, Any]) -> int:
-    cal_p = workspace / "series_calendar.json"
-    if not cal_p.exists():
+    cal_p, ep_id = workspace / "series_calendar.json", str(row["episode"])
+    if not cal_p.exists() or "_hook_" in ep_id:
         return 0
     cal = json.loads(cal_p.read_text(encoding="utf-8"))
     sprint = cal.get("sprint") or []
     for ep in sprint:
         cid = str(ep.get("episode_id") or "")
-        if cid == row["episode"] or (cid and row["episode"].startswith(f"{cid}_")):
+        if cid and (cid == ep_id or ep_id.startswith(f"{cid}_") or cid.startswith(f"{ep_id}_")):
             m = ep["metrics"] if isinstance(ep.get("metrics"), dict) and "views" not in ep["metrics"] else {}
-            ep.update({"episode_id": row["episode"], "status": "published", "metrics": {**m, row["platform"]: {k: row[k] for k in ("views", "hold3s", "avg_watch", "sends_pct", "follows", "tier")}}})
+            ep.update({"episode_id": ep_id if len(ep_id) >= len(cid) else cid, "status": "published", "metrics": {**m, row["platform"]: {k: row[k] for k in ("views", "hold3s", "avg_watch", "sends_pct", "follows", "tier")}}})
             if row.get("hook") and not ep.get("topic"):
                 ep["topic"] = row["hook"][:80]
             break
     sequels = 0
-    if row["tier"] == "BREAKOUT_WINNER" and not any(f"to {row['episode']} (" in str(ep.get("topic", "")) for ep in sprint):
+    if row["tier"] == "BREAKOUT_WINNER" and not any(f"to {ep_id} (" in str(ep.get("topic", "")) for ep in sprint):
         for ep in sprint:
             if ep.get("status") == "planned" and ep.get("priority") != "HIGH_SEQUEL":
                 sequels += 1
                 ep.update({
                     "priority": "HIGH_SEQUEL", "pillar": row["pillar"], "hook_archetype": row["hook_type"],
                     "trial_reel_ab": True, "carousel_companion": True,
-                    "topic": f"SEQUEL #{sequels} to {row['episode']} ({row['pillar']} // {row['hook_type']})",
+                    "topic": f"SEQUEL #{sequels} to {ep_id} ({row['pillar']} // {row['hook_type']})",
                 })
                 if sequels >= 2:
                     break
@@ -228,7 +227,7 @@ def cmd_rebalance(workspace: Path) -> dict[str, Any]:
     cal_p = workspace / "series_calendar.json"
     if not cal_p.exists():
         raise FileNotFoundError(f"Missing {cal_p}; run 'init' first.")
-    rows = _read_jsonl(workspace / "performance_log.jsonl")
+    rows = _read_jsonl(workspace / "performance_log.jsonl", latest_by_ep_plat=True)
     if not rows:
         return {"rebalanced_slots": 0, "reason": "No performance_log.jsonl data yet."}
     by_p: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -252,7 +251,7 @@ def cmd_rebalance(workspace: Path) -> dict[str, Any]:
 
 def cmd_diagnose(workspace: Path) -> dict[str, Any]:
     """Rank pillars, hooks & platforms (all-time + rolling last-7) and emit weekly_postmortem.md."""
-    rows = _read_jsonl(workspace / "performance_log.jsonl")
+    rows = _read_jsonl(workspace / "performance_log.jsonl", latest_by_ep_plat=True)
     if not rows:
         return {"episodes_logged": 0, "status": "NO_DATA", "next_action": "Log T+48h Insights via growth_ops.py log."}
     _agg = lambda sub: {

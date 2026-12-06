@@ -89,18 +89,15 @@ def _extract_keyframes(video_path: Path, out_dir: Path, count: int = 12) -> list
         ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "format=duration", "-of", "json", str(video_path)],
         capture_output=True, text=True, check=True,
     )
-    dur = float(json.loads(probe.stdout)["format"]["duration"])
-    paths: list[Path] = []
-    for i in range(count):
-        ts = max(0.05, min(dur - 0.1, (i + 0.5) * (dur / count)))
-        out = out_dir / f"kf_{i:02d}.png"
-        subprocess.run(
-            ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-ss", f"{ts:.3f}", "-i", str(video_path), "-frames:v", "1", str(out)],
-            check=True,
-        )
-        if out.exists():
-            paths.append(out)
-    return paths
+    dur = max(0.1, float(json.loads(probe.stdout)["format"]["duration"]))
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(video_path),
+            "-vf", f"fps={count / dur:.6f}", "-frames:v", str(count), str(out_dir / "kf_%02d.png"),
+        ],
+        check=True,
+    )
+    return sorted(out_dir.glob("kf_*.png"))
 
 
 def _extract_cover_ocr_tokens(script: dict[str, Any], direction: dict[str, Any]) -> tuple[list[str], list[str]]:

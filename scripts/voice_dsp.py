@@ -113,7 +113,8 @@ def apply_broadcast_voice_strip(vo_stereo: np.ndarray, sr: int = 48000) -> np.nd
     mono = np.mean(out, axis=1).astype(np.float64)
     win = max(64, int(sr * 0.08))
     rms = np.sqrt(np.convolve(mono * mono, np.ones(win) / win, mode="same") + 1e-10)
-    speech_mask = rms > 0.015
+    vo_rms = float(np.sqrt(np.mean(mono * mono))) + 1e-9
+    speech_mask = rms > max(0.004, vo_rms * 0.28)
     target = float(np.percentile(rms[speech_mask], 65)) if np.any(speech_mask) else 0.08
     desired_gain = np.where(speech_mask, np.clip((target / (rms + 1e-6)) ** 0.14, 0.92, 1.16), 1.0)
     smooth_w = max(64, int(sr * 0.06))
@@ -197,7 +198,8 @@ def apply_vocal_pocket_eq(stereo: np.ndarray, vo_mono: np.ndarray, sr: int = 480
     win = int(sr * 0.04)
     vo_sq = vo_mono.astype(np.float64) ** 2
     rms = np.sqrt(np.convolve(vo_sq, np.ones(win, dtype=np.float64) / win, mode="same") + 1e-12)
-    act = np.clip((rms - 0.012) / 0.06, 0.0, 1.0).astype(np.float32)
+    vo_rms = max(float(np.sqrt(np.mean(vo_sq))), 1e-6)
+    act = np.clip((rms / vo_rms - 0.25) / 0.85, 0.0, 1.0).astype(np.float32)
 
     out = np.empty_like(stereo)
     pocket_att = 1.0 - (1.0 - 10.0 ** (-4.0 / 20.0)) * act

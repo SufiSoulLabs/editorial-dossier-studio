@@ -23,9 +23,8 @@ def _load_declared_props_b64(script: dict[str, Any], ep_dir: Path) -> dict[str, 
     prop_keys = [str(p["key"]) for p in (script.get("props") or []) if isinstance(p, dict) and p.get("key")]
     if not prop_keys:
         return {}
-    props_dir = ep_dir / "props"
-    if not props_dir.is_dir() and ep_dir.parent.name == "hook_variants" and (ep_dir.parent.parent / "props").is_dir():
-        props_dir = ep_dir.parent.parent / "props"
+    parent_props = ep_dir.parent.parent / "props"
+    props_dir = parent_props if ep_dir.parent.name == "hook_variants" and parent_props.is_dir() else (ep_dir / "props")
     props_b64: dict[str, str] = {}
     missing: list[str] = []
     for key in prop_keys:
@@ -58,9 +57,12 @@ def run_render(
     script = json.loads(script_path.read_text(encoding="utf-8"))
     validate_script(script)
     direction = json.loads(dir_path.read_text(encoding="utf-8"))
-    recorded_sha = (direction.get("input_hashes") or {}).get("script_sha256")
-    if recorded_sha and recorded_sha != sha256_file(script_path):
+    hashes = direction.get("input_hashes") or {}
+    if hashes.get("script_sha256") and hashes["script_sha256"] != sha256_file(script_path):
         raise ValueError(f"Stale {dir_path.name}: script_sha256 mismatch with {script_path.name}; re-run direct.py first.")
+    words_path = ep_dir / "2_words.json"
+    if hashes.get("words_sha256") and words_path.exists() and hashes["words_sha256"] != sha256_file(words_path):
+        raise ValueError(f"Stale {dir_path.name}: words_sha256 mismatch with {words_path.name}; re-run direct.py first.")
     ep_id = script["episode_id"]
 
     props_b64 = _load_declared_props_b64(script, ep_dir)

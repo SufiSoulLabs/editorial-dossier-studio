@@ -57,7 +57,7 @@ def _emit_verb_foley(
     vname = str(spec.get("verb", ""))
     t0 = onset_ms + (delay_f / 30.0) * 1000.0
     if vname == "stamp_slam":
-        add(t0 - 20.0, "sub_boom", gain=0.44 if is_twist else 0.40, pan=0.0)
+        add(t0 if is_twist else t0 - 20.0, "sub_boom", gain=0.44 if is_twist else 0.40, pan=0.0)
         add(t0 + 233.0, "heavy_ink_stamp", gain=0.34 if is_twist else 0.32, pan=0.08)
         return True
     if vname == "drop_settle":
@@ -157,7 +157,7 @@ def _emit_scene_graph_actor_foley(
             if fb and fb in beat_span:
                 add(beat_span[fb][0] + 45.0, "mechanical_click", gain=0.22, pan=0.24)
         elif atype == "kinetic_intercut":
-            add(onset_ms - 20.0, "sub_boom", gain=0.36 if not is_tw else 0.44, pan=0.0)
+            add(onset_ms if is_tw else onset_ms - 20.0, "sub_boom", gain=0.36 if not is_tw else 0.44, pan=0.0)
             add(onset_ms + 210.0, "heavy_ink_stamp", gain=0.30, pan=0.08)
             slam_beats.add(ebid)
         elif atype == "hanging_tag":
@@ -180,10 +180,15 @@ def build_foley_events(script: dict[str, Any], words_doc: dict[str, Any]) -> lis
             beat_span[bid] = (min(s0, onset), max(e0, end_ms))
 
     raw_events: list[dict[str, Any]] = []
+    tw = words_doc.get("twist_silence_window_ms") or {}
+    tw_s = float(tw["start_ms"]) if "start_ms" in tw and "end_ms" in tw else None
+    tw_e = float(tw["end_ms"]) if tw_s is not None else None
 
     def add(ms: float, foley: str, gain: float = 0.24, pan: float = 0.0) -> None:
         if not foley or foley == "none":
             return
+        if foley == "sub_boom" and tw_s is not None and tw_e is not None and tw_s <= ms < tw_e:
+            ms = tw_e
         raw_events.append(
             {
                 "trigger_s": max(0.0, ms / 1000.0),
@@ -212,8 +217,9 @@ def build_foley_events(script: dict[str, Any], words_doc: dict[str, Any]) -> lis
             op = (beat.get("action") or {}).get("op", "")
             is_tw = int(beat.get("pre_silence_ms", 0)) > 0
 
-            # Primary beat-locked Foley (-33.3 ms anticipation)
-            add(onset_ms - 33.333, beat.get("foley", "none"), gain=0.24, pan=0.0)
+            # Primary beat-locked Foley (-33.3 ms anticipation; keep twist sub_boom out of silence)
+            bf = beat.get("foley", "none")
+            add(onset_ms if (is_tw and bf == "sub_boom") else onset_ms - 33.333, bf, gain=0.24, pan=0.0)
 
             # Legacy bespoke stage multi-hit cues (ep001 / ep002 parity)
             if op == "dim_except_delta":
@@ -230,7 +236,7 @@ def build_foley_events(script: dict[str, Any], words_doc: dict[str, Any]) -> lis
                     if i > 0:
                         add(t_ms + 35.0, "mechanical_click", gain=0.20, pan=pan)
             elif op == "hero_lock_and_stamp":
-                add(onset_ms - 20.0, "sub_boom", gain=0.44, pan=0.0)
+                add(onset_ms if is_tw else onset_ms - 20.0, "sub_boom", gain=0.44, pan=0.0)
                 add(onset_ms + 233.0, "heavy_ink_stamp", gain=0.34, pan=0.08)
                 slam_beats.add(bid)
             elif op == "split_compare_lock":
@@ -255,7 +261,7 @@ def build_foley_events(script: dict[str, Any], words_doc: dict[str, Any]) -> lis
                 bid = beat["beat_id"]
                 if int(beat.get("pre_silence_ms", 0)) > 0 and bid not in slam_beats and bid in beat_span:
                     onset_ms = beat_span[bid][0]
-                    add(onset_ms - 20.0, "sub_boom", gain=0.44, pan=0.0)
+                    add(onset_ms, "sub_boom", gain=0.44, pan=0.0)
                     add(onset_ms + 233.0, "heavy_ink_stamp", gain=0.34, pan=0.08)
 
     # Deduplicate overlapping identical sounds within 45ms (keep higher-gain event to avoid flanging)

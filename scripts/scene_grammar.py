@@ -324,16 +324,17 @@ def validate_scene_graph(
                 elif float(raw_scale) > 1.20:
                     errors.append(f"{bid}: camera_cue scale {raw_scale} exceeds 1.20 safe Lane-2 limit")
 
+            pre_s = float(bt.get("pre_silence_ms", 0)) / 1000.0
+            hold_s += pre_s
             is_shift = b_idx > 0 and bid in shift_beats
             if is_shift:
-                hold_s = 0.0
-                has_mid_shift = True
+                if hold_s > hold_limit_s:
+                    errors.append(f"{sid}.{bid}: static visual hold {hold_s:.1f}s exceeds {hold_limit_s}s limit")
+                hold_s, has_mid_shift = 0.0, True
             words_n = len(str(bt.get("text", "")).split())
-            beat_s = (words_n / (wpm / 60.0) if words_n else 0.0) + (
-                float(bt.get("hold_ms", 0)) + float(bt.get("pre_silence_ms", 0))
-            ) / 1000.0
-            hold_s += beat_s
-            stage_s += beat_s
+            body_s = (words_n / (wpm / 60.0) if words_n else 0.0) + float(bt.get("hold_ms", 0)) / 1000.0
+            hold_s += body_s
+            stage_s += pre_s + body_s
             if hold_s > hold_limit_s:
                 errors.append(f"{sid}.{bid}: static visual hold {hold_s:.1f}s exceeds {hold_limit_s}s limit")
 

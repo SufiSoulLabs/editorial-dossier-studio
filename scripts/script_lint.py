@@ -90,6 +90,8 @@ def _eval_decimal_expr(expr: str, env: dict[str, Decimal]) -> Decimal:
                 raise ValueError(f"Exponent {right} exceeds safe bound (1000)")
             return _BIN_OPS[type(node.op)](left, right)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("round", "abs"):
+            if node.keywords:
+                raise ValueError(f"Keyword arguments not supported in {node.func.id}()")
             args = [_go(a) for a in node.args]
             if node.func.id == "abs" and len(args) == 1:
                 return abs(args[0])
@@ -112,7 +114,9 @@ def verify_computed_formulas(formulas: dict[str, Any] | None) -> list[str]:
             actual = _eval_decimal_expr(str(spec["expr"]), env)
             expected = Decimal(str(spec["expected"]))
             tol = Decimal(str(spec.get("tol", "0.01")))
-            if abs(actual - expected) > tol:
+            if not (actual.is_finite() and expected.is_finite() and tol.is_finite()) or tol < 0:
+                errs.append(f"invalid non-finite or negative tolerance in '{k}'")
+            elif abs(actual - expected) > tol:
                 errs.append(f"math mismatch '{k}': {spec['expr']} = {actual} != expected {expected} (tol={tol})")
             else:
                 env[str(k)] = actual

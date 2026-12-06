@@ -239,6 +239,27 @@
       <div class="hud-safe arc-track ${isSlate ? "slate" : "day"}" style="grid-template-columns:repeat(${acts.length},1fr);">${segs}</div>`;
   }
 
+  const DANGLE = new Set(["a", "an", "the", "of", "to", "in", "on", "for", "and", "or", "but", "with", "from", "at", "by"]);
+
+  function chunkCaptionWords(words, maxWords = 4) {
+    const chunks = [];
+    for (let i = 0; i < words.length; ) {
+      const rem = words.length - i;
+      let cut = Math.min(maxWords, rem);
+      for (let k = 1; k < cut; k++) {
+        if (/[.!?,;:]$/.test(String(words[i + k].display || ""))) { cut = k + 1; break; }
+      }
+      if (cut === maxWords && rem === maxWords + 1) cut = 3; // balance 5 -> 3 + 2 (no 1-word orphan)
+      else if (cut >= 3 && i + cut < words.length) {
+        const lastW = String(words[i + cut - 1].display || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        if (DANGLE.has(lastW)) cut -= 1;
+      }
+      chunks.push([i, i + cut]);
+      i += cut;
+    }
+    return chunks.length ? chunks : [[0, words.length]];
+  }
+
   function renderCenteredCaptions(bt, frameIdx, fps, isSlate) {
     const raw = bt.words || [];
     if (!raw.length) return "";
@@ -247,12 +268,7 @@
     let cur = 0;
     for (let i = 0; i < words.length; i++) if (ms >= words[i].start_ms - 33) cur = i;
 
-    let chunks = [];
-    const n = words.length;
-    if (n <= 4) chunks = [[0, n]];
-    else if (n <= 7) { const mid = Math.ceil(n / 2); chunks = [[0, mid], [mid, n]]; }
-    else { const c1 = Math.ceil(n / 3), c2 = Math.ceil((2 * n) / 3); chunks = [[0, c1], [c1, c2], [c2, n]]; }
-
+    const chunks = chunkCaptionWords(words, 4);
     const [s0, s1] = chunks.find(([a, b]) => cur >= a && cur < b) || chunks[chunks.length - 1];
     const slice = words.slice(s0, s1);
     const chunkStartMs = (slice[0]?.start_ms || 0) - 33;
@@ -317,7 +333,7 @@
   }
 
   window.KineticWidgets = {
-    clamp01, easeOutCubic, esc, beatState, hasOp, animateNumber, formatDisplayWords,
+    clamp01, easeOutCubic, esc, beatState, hasOp, animateNumber, formatDisplayWords, chunkCaptionWords,
     renderMinimalChrome, renderCenteredCaptions, renderCarouselCaption, renderDossierStamp,
   };
 })();

@@ -81,7 +81,7 @@
       targetWidth, maxHeight: Math.max(180, maxH), height: Math.max(140, maxH),
       maxWidth: !isHero && rect.w < 500 ? Math.max(140, rect.w - 36) : Math.max(160, rect.w - 16),
       scale: motion.scale * breath, rotRad: rot,
-      squash: motion.squash, vx: motion.vx, vy: motion.vy,
+      squash: motion.squash, vx: motion.vx, vy: motion.vy, liftY: Math.max(0, -(motion.dy || 0)),
       shadow: actor.shadow !== undefined ? actor.shadow : !isSlate, xrayOnly: Boolean(actor.xray_only),
       xraySplit: split, specimenLabel: actor.specimen_label || "", showSpecimen: actor.show_specimen === true,
       specimenProg: motion.traceProg ?? 1, isSlate,

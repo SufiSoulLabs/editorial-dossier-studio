@@ -53,16 +53,29 @@ def build_dark_room_ir(out_path: Path) -> None:
     sf.write(out_path, stereo, SR, subtype="PCM_24")
 
 
+RECORDED_CC0_FOLEY: dict[str, str] = {
+    "heavy_ink_stamp.wav": "Kenney Impact/RPG Audio CC0-1.0 composite stamp-thud (https://kenney.nl/assets/impact-sounds)",
+    "paper_flip_crisp.wav": "Kenney RPG Audio bookFlip1.ogg, CC0-1.0 (https://kenney.nl/assets/rpg-audio)",
+    "paper_flip_soft.wav": "Luckius Various Paper Sound Effects Paper Sound - 2.wav, CC0-1.0 (https://opengameart.org/content/various-paper-sound-effects)",
+    "dossier_slide.wav": "Kenney Casino Audio card-slide-1.ogg, CC0-1.0 (https://kenney.nl/assets/casino-audio)",
+    "pen_underline.wav": "AntumDeluge/NachtmahrTV pencil_write.ogg, CC0-1.0 (https://opengameart.org/content/pencil-sounds)",
+    "mechanical_click.wav": "Kenney UI Audio click1.ogg, CC0-1.0 (https://kenney.nl/assets/ui-audio)",
+}
+
+
 def build_foley_library(foley_dir: Path) -> None:
-    """Synthesize 13 dry, crisp analog-tactile CC0-1.0 Foley WAVs (48 kHz / 24-bit)."""
+    """Synthesize fallback tactile CC0-1.0 Foley WAVs (preserving verified recorded CC0 WAVs)."""
     foley_dir.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(2026)
 
     def write(name: str, mono: np.ndarray) -> None:
+        out = foley_dir / f"{name}.wav"
+        if f"{name}.wav" in RECORDED_CC0_FOLEY and out.exists():
+            return
         # Subtle fade-out to guarantee zero boundary click
         fade = min(len(mono), int(SR * 0.004))
         mono[-fade:] *= np.linspace(1.0, 0.0, fade, dtype=np.float32)
-        sf.write(foley_dir / f"{name}.wav", _norm(mono, 0.82), SR, subtype="PCM_24")
+        sf.write(out, _norm(mono, 0.82), SR, subtype="PCM_24")
 
     # 1. ink_stamp_soft: muted rubber thud + paper contact
     t = np.arange(int(SR * 0.14)) / SR
@@ -208,7 +221,7 @@ def build_license_manifest() -> Path:
                 "path": str(f.relative_to(ROOT)),
                 "category": "foley",
                 "spdx": "CC0-1.0",
-                "source": "reel-maker deterministic physical-model CC0-1.0 synthesis",
+                "source": RECORDED_CC0_FOLEY.get(f.name, "reel-maker deterministic physical-model CC0-1.0 synthesis"),
                 "sha256": _sha256(f),
             }
         )

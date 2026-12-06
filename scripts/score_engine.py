@@ -19,7 +19,7 @@ from typing import Any
 
 import numpy as np
 import soundfile as sf
-from scipy.signal import fftconvolve, resample_poly
+from scipy.signal import butter, fftconvolve, filtfilt, resample_poly
 
 from scripts.ffmpeg_metrics import measure_ebur128_ffmpeg, measure_loop_seam_db
 from scripts.foley_timeline import build_foley_events
@@ -215,10 +215,11 @@ def mix_and_master_episode(
     )
     score = apply_vocal_pocket_eq(score, vo_mono, sr=SR)
 
-    # Layer visual-synced multi-hit stereo CC0 Foley (constant-power panning L/R)
+    # Layer stereo CC0 Foley: dry sub_boom + desktop Foley with subtle take variation, 150Hz HPF & shared room glue
     foley_bus = np.zeros((n_samples, 2), dtype=np.float32)
-    foley_dir = ROOT / "assets/foley"
-    foley_cache: dict[str, np.ndarray] = {}
+    dry_foley = np.zeros((n_samples, 2), dtype=np.float32)
+    foley_dir, foley_cache, foley_seen = ROOT / "assets/foley", {}, {}
+    pitch_cycle = (0.0, 0.55, -0.45, 0.25)
     for ev in build_foley_events(script, words_doc):
         fname = ev["foley"]
         fpath = foley_dir / f"{fname}.wav"
@@ -226,11 +227,25 @@ def mix_and_master_episode(
             continue
         if fname not in foley_cache:
             foley_cache[fname] = _load_48k_stereo(fpath)
+        take_n = foley_seen.get(fname, 0)
+        foley_seen[fname] = take_n + 1
+        clip = foley_cache[fname]
+        if fname != "sub_boom" and take_n > 0:
+            clip = pitch_shift_resample(clip, pitch_cycle[take_n % len(pitch_cycle)])
         theta = (ev["pan"] + 1.0) * (math.pi * 0.25)
-        panned = foley_cache[fname].copy()
+        panned = clip.copy()
         panned[:, 0] *= float(math.cos(theta)) * 1.414
         panned[:, 1] *= float(math.sin(theta)) * 1.414
-        _place(foley_bus, panned, ev["trigger_s"], gain=ev["gain"])
+        _place(dry_foley if fname == "sub_boom" else foley_bus, panned, ev["trigger_s"], gain=ev["gain"])
+
+    if float(np.max(np.abs(foley_bus))) > 1e-5:
+        b_hp, a_hp = butter(2, 150.0 / (0.5 * SR), btype="high")
+        ir = _load_48k_stereo(ROOT / "assets/instruments/dark_room_ir.wav")
+        for ch in range(2):
+            hp = filtfilt(b_hp, a_hp, foley_bus[:, ch].astype(np.float64)).astype(np.float32)
+            wet = fftconvolve(hp, ir[:, ch], mode="full")[:n_samples].astype(np.float32)
+            foley_bus[:, ch] = 0.86 * hp + 0.14 * wet
+    foley_bus += dry_foley
 
     # Subtle 550ms rising low-end tension swell right before the 260ms twist silence
     if silence_win and silence_win[0] > 600.0:

@@ -281,11 +281,11 @@
     const slice = words.slice(s0, s1);
     const chunkStartMs = wStart(slice[0]) - 33;
     const chunkRelF = Math.max(0, ((ms - chunkStartMs) / 1000.0) * 30.0);
-    const slideY = (1 - easeOutCubic(chunkRelF / 5)) * 20;
+    const slideY = (1 - easeOutCubic(chunkRelF / 5)) * 12;
 
     const activeW = words[cur] || slice[0];
     const popRel = Math.max(0, ((ms - (wStart(activeW) - 33)) / 1000.0) * 30.0);
-    const popScale = 1.0 + 0.08 * (1 - clamp01(popRel / 5));
+    const wipePct = (easeOutCubic(popRel / 5) * 100).toFixed(1);
 
     const STOP = new Set(["the", "a", "an", "in", "of", "to", "on", "is", "it", "and", "for", "that", "you", "your", "why", "so"]);
     const spans = slice
@@ -294,7 +294,7 @@
         const isAct = s0 + i === cur && !STOP.has(rawLow);
         const isNum = NUM_RE.test(w.display || "");
         const cls = `cap-w${isAct ? " active" : ""}${isNum ? " num" : ""}`;
-        const st = isAct ? `style="transform:scale(${popScale.toFixed(3)});"` : "";
+        const st = isAct ? `style="--wipe:${wipePct}%;"` : "";
         return `<span class="${cls}" ${st}>${esc(w.display)}</span>`;
       })
       .join(" ");

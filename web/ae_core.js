@@ -49,51 +49,66 @@
     drawFn(ctx, 1.0);
   }
 
-  // Multi-plane sunlit architectural drafting paper + 12fps stop-motion paper boil
+  // Multi-plane sunlit architectural drafting paper + warm directional keylight + 12fps paper boil
   function drawDraftingPaper(ctx, frame, cam, world) {
-    const base = world === "paper" ? "#EFE9DC" : "#F7F3EA";
-    const bgGrad = ctx.createRadialGradient(460, 520, 80, 540, 960, 1280);
-    bgGrad.addColorStop(0, world === "paper" ? "#F7F2E6" : "#FFFDF8");
+    const pal = typeof window !== "undefined" && window.GrammarTheme ? window.GrammarTheme.getSurfacePalette(false) : null;
+    const base = world === "paper" ? (pal?.paperBg || "#EFE9DC") : (pal?.bg || "#F7F3EA");
+    const gridStyle = pal?.gridStyle || "grid";
+    const bgGrad = ctx.createRadialGradient(420, 480, 60, 540, 960, 1280);
+    bgGrad.addColorStop(0, world === "paper" ? (pal?.card || "#F7F2E6") : (pal?.card || "#FFFDF8"));
     bgGrad.addColorStop(1, base);
     ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, 1080, 1920);
 
-    // Z = 0.55x Parallax drafting dot/line grid
+    // Z = 0.55x Parallax drafting grid (adapts to archival preset: grid | ruled | cross | fine)
     ctx.save();
     applyCam(ctx, cam, 0.55);
-    const step = 48;
-    ctx.strokeStyle = world === "paper" ? "rgba(22,31,48,0.065)" : "rgba(22,31,48,0.048)";
+    const step = gridStyle === "fine" ? 36 : gridStyle === "cross" ? 72 : 48;
+    ctx.strokeStyle = world === "paper" ? "rgba(22,31,48,0.062)" : "rgba(22,31,48,0.044)";
     ctx.lineWidth = 1; ctx.beginPath();
-    for (let x = -96; x <= 1176; x += step) { ctx.moveTo(x, -96); ctx.lineTo(x, 2016); }
-    for (let y = -96; y <= 2016; y += step) { ctx.moveTo(-96, y); ctx.lineTo(1176, y); }
+    if (gridStyle === "ruled") {
+      for (let y = -96; y <= 2016; y += step) { ctx.moveTo(-96, y); ctx.lineTo(1176, y); }
+    } else {
+      for (let x = -96; x <= 1176; x += step) { ctx.moveTo(x, -96); ctx.lineTo(x, 2016); }
+      for (let y = -96; y <= 2016; y += step) { ctx.moveTo(-96, y); ctx.lineTo(1176, y); }
+    }
     ctx.stroke();
+    if (gridStyle === "cross") {
+      ctx.fillStyle = "rgba(140,94,8,0.18)";
+      for (let x = -96; x <= 1176; x += step) {
+        for (let y = -96; y <= 2016; y += step) ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+      }
+    }
 
-    // Subtle registration crosshairs & ruler ticks
-    ctx.strokeStyle = "rgba(140,94,8,0.22)"; ctx.lineWidth = 1.5;
+    // Subtle registration ruler ticks along outer print margin
+    ctx.strokeStyle = "rgba(140,94,8,0.20)"; ctx.lineWidth = 1.5;
     for (let y = 180; y <= 1740; y += 240) {
       ctx.beginPath(); ctx.moveTo(22, y); ctx.lineTo(38, y); ctx.moveTo(1042, y); ctx.lineTo(1058, y); ctx.stroke();
     }
 
-    // Warm diagonal sunlit shaft drifting slowly
-    const sunShift = Math.sin(frame * 0.015) * 45;
-    const sun = ctx.createLinearGradient(120 + sunShift, 0, 920 + sunShift, 1500);
-    sun.addColorStop(0, "rgba(255,244,214,0.34)"); sun.addColorStop(0.5, "rgba(255,244,214,0.08)"); sun.addColorStop(1, "rgba(255,244,214,0.0)");
-    ctx.fillStyle = sun; ctx.beginPath();
-    ctx.moveTo(-100, 0); ctx.lineTo(740 + sunShift, 0); ctx.lineTo(1180 + sunShift, 1600); ctx.lineTo(240, 1920);
-    ctx.closePath(); ctx.fill(); ctx.restore();
+    // Soft upper-left window keylight (exhibit-b keyLight: diagonal warm sheen, no hard polygon edge)
+    const sunShift = Math.sin(frame * 0.014) * 34;
+    const sun = ctx.createLinearGradient(0, 0, 860 + sunShift, 1180);
+    sun.addColorStop(0, "rgba(255,238,208,0.34)");
+    sun.addColorStop(0.38, "rgba(255,238,208,0.10)");
+    sun.addColorStop(0.62, "rgba(255,238,208,0)");
+    ctx.fillStyle = sun; ctx.fillRect(-120, -120, 1320, 2160);
+    ctx.restore();
 
-    // 12fps Stop-Motion Vox/Johnny Harris Paper-Fiber Boil
+    // 12fps Stop-Motion Archival Paper-Fiber Boil
     const boilStep = Math.floor(frame / 2.5);
-    ctx.save(); ctx.fillStyle = "rgba(22,31,48,0.045)";
-    for (let i = 0; i < 65; i++) {
+    ctx.save(); ctx.fillStyle = "rgba(72,46,24,0.042)";
+    for (let i = 0; i < 60; i++) {
       const px = hash(boilStep * 101 + i * 7) * 1080, py = hash(boilStep * 197 + i * 13) * 1920;
-      const r = 0.8 + hash(i * 31 + boilStep) * 1.6;
+      const r = 0.8 + hash(i * 31 + boilStep) * 1.5;
       ctx.fillRect(px, py, r, r);
     }
     ctx.restore();
 
-    // Soft editorial vignette + delicate archival print-margin folio rules
-    const vig = ctx.createRadialGradient(540, 920, 380, 540, 960, 1180);
-    vig.addColorStop(0, "rgba(22,31,48,0)"); vig.addColorStop(1, "rgba(22,31,48,0.12)");
+    // Warm-umber directional corner falloff + delicate print-margin folio rules
+    const vig = ctx.createRadialGradient(420, 680, 320, 520, 940, 1220);
+    vig.addColorStop(0, "rgba(80,58,44,0)");
+    vig.addColorStop(0.72, "rgba(80,58,44,0.07)");
+    vig.addColorStop(1, "rgba(52,36,30,0.19)");
     ctx.fillStyle = vig; ctx.fillRect(0, 0, 1080, 1920);
     ctx.strokeStyle = "rgba(22,31,48,0.10)"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(64, 165); ctx.lineTo(888, 165); ctx.moveTo(64, 1765); ctx.lineTo(888, 1765); ctx.stroke();
@@ -102,27 +117,37 @@
   // Grounded studio tabletop horizon plane (soft sunlit falloff, called only for desk-anchored scenes)
   function drawStudioHorizon(ctx, horizonY, cam, world) {
     ctx.save(); applyCam(ctx, cam, 0.85);
-    const tint = world === "paper" ? "rgba(186,164,132,0.13)" : "rgba(194,176,148,0.12)";
+    const tint = world === "paper" ? "rgba(186,164,132,0.14)" : "rgba(194,176,148,0.13)";
     const g = ctx.createLinearGradient(0, horizonY, 0, 1920);
-    g.addColorStop(0, tint); g.addColorStop(0.24, "rgba(22,31,48,0.025)"); g.addColorStop(1, "rgba(22,31,48,0.075)");
+    g.addColorStop(0, tint); g.addColorStop(0.24, "rgba(72,46,24,0.03)"); g.addColorStop(1, "rgba(52,36,30,0.085)");
     ctx.fillStyle = g; ctx.fillRect(-120, horizonY, 1320, 1920 - horizonY + 120);
-    ctx.strokeStyle = "rgba(22,31,48,0.11)"; ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(72,46,24,0.13)"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(-120, horizonY); ctx.lineTo(1200, horizonY); ctx.stroke();
     ctx.restore();
   }
 
-  // Prussian Slate Studio with clean sapphire-slate architectural keylight & fine brass axes (zero olive smudge)
+  // Prussian-Slate Chiaroscuro Studio: deep navy falloff, warm tungsten keylight pool & subtle haze shaft
   function drawSlateStudio(ctx, frame, cam, vacuumP = 0) {
-    ctx.fillStyle = "#141F33"; ctx.fillRect(0, 0, 1080, 1920);
-    const sway = Math.sin(frame * 0.03) * 24, rad = lerp(740, 420, vacuumP);
-    const spot = ctx.createRadialGradient(476 + sway, 780, 30, 476 + sway, 820, rad);
-    spot.addColorStop(0, `rgba(45,68,108,${lerp(0.68, 0.56, vacuumP).toFixed(2)})`);
-    spot.addColorStop(0.5, "rgba(26,40,66,0.34)");
-    spot.addColorStop(1, "rgba(12,19,32,0.84)");
+    const pal = typeof window !== "undefined" && window.GrammarTheme ? window.GrammarTheme.getSurfacePalette(true) : null;
+    ctx.fillStyle = pal?.card || "#0E1626"; ctx.fillRect(0, 0, 1080, 1920);
+    const sway = Math.sin(frame * 0.026) * 20, breathe = 1 + 0.02 * Math.sin(frame * 0.018);
+    const rad = lerp(740, 420, vacuumP) * breathe;
+    const spot = ctx.createRadialGradient(420 + sway, 680, 24, 460 + sway, 780, rad);
+    spot.addColorStop(0, `rgba(42,64,104,${lerp(0.76, 0.58, vacuumP).toFixed(2)})`);
+    spot.addColorStop(0.46, "rgba(22,34,58,0.46)");
+    spot.addColorStop(1, "rgba(6,10,20,0.92)");
     ctx.fillStyle = spot; ctx.fillRect(0, 0, 1080, 1920);
 
+    // Warm tungsten-amber upper-left lamp pool & diagonal haze beam (exhibit-b keyLight + haze)
+    const lamp = ctx.createRadialGradient(390 + sway * 0.6, 610, 16, 420 + sway * 0.6, 650, 560 * breathe);
+    lamp.addColorStop(0, `rgba(255,206,150,${lerp(0.15, 0.08, vacuumP).toFixed(3)})`);
+    lamp.addColorStop(0.55, "rgba(255,190,120,0.045)");
+    lamp.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = lamp; ctx.fillRect(0, 0, 1080, 1920);
+
+    // Restrained architectural blueprint micro-grid (soft enough to read as room craft, never a UI overlay)
     ctx.save(); applyCam(ctx, cam, 0.5);
-    ctx.strokeStyle = "rgba(242,197,107,0.055)"; ctx.lineWidth = 1; ctx.beginPath();
+    ctx.strokeStyle = "rgba(242,197,107,0.032)"; ctx.lineWidth = 1; ctx.beginPath();
     for (let x = -96; x <= 1176; x += 64) { ctx.moveTo(x, -96); ctx.lineTo(x, 2016); }
     for (let y = -96; y <= 2016; y += 64) { ctx.moveTo(-96, y); ctx.lineTo(1176, y); }
     ctx.stroke(); ctx.restore();
@@ -139,14 +164,17 @@
       ctx.restore();
     }
 
+    // Warm dust motes turning softly inside the upper-left lamp pool (zero motes in black corners)
     ctx.save();
-    for (let i = 0; i < 32; i++) {
-      const bx = hash(i * 19 + 3) * 1080;
-      const by = (hash(i * 37 + 11) * 1920 - frame * (0.45 + hash(i) * 0.6) + 3840) % 1920;
-      const r = 1.1 + hash(i * 53) * 2.2;
-      const alpha = (0.11 + 0.18 * Math.sin(frame * 0.08 + i)) * (1 - vacuumP * 0.4);
-      ctx.fillStyle = `rgba(242,197,107,${Math.max(0.03, alpha).toFixed(3)})`;
-      ctx.beginPath(); ctx.arc(bx + Math.sin(frame * 0.03 + i) * 12, by, r, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < 26; i++) {
+      const bx = 130 + hash(i * 19 + 3) * 680 + Math.sin(frame * 0.025 + i) * 14;
+      const by = 220 + ((hash(i * 37 + 11) * 980 - frame * (0.35 + hash(i) * 0.45) + 1960) % 980);
+      const dist = Math.hypot((bx - 420) / 420, (by - 680) / 560);
+      if (dist > 1.0) continue;
+      const r = 1.1 + hash(i * 53) * 2.0;
+      const alpha = (0.10 + 0.18 * Math.sin(frame * 0.07 + i)) * (1 - dist * 0.72) * (1 - vacuumP * 0.4);
+      ctx.fillStyle = `rgba(248,216,156,${Math.max(0.02, alpha).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
   }
@@ -222,15 +250,23 @@
     ctx.beginPath(); ctx.arc(480, 860, r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
   }
 
-  // Cached 180x180 paper-tooth pattern stamped in multiply over ALL props (<1ms/frame) + Z=1.22x editorial marks
+  // Cached 180x180 woven cotton-rag paper pattern stamped in multiply over ALL props (<1ms/frame) + Z=1.22x marks
   let _paperPat = null;
   function _getPaperPattern(ctx) {
     if (_paperPat) return _paperPat;
     const c = document.createElement("canvas"); c.width = 180; c.height = 180;
     const g = c.getContext("2d"), img = g.createImageData(180, 180);
-    for (let i = 0; i < img.data.length; i += 4) {
-      const n = 228 + Math.floor((hash(i * 0.17 + 9) - 0.5) * 44);
-      img.data[i] = n; img.data[i + 1] = n - 2; img.data[i + 2] = n - 6; img.data[i + 3] = 255;
+    const hFib = new Float32Array(180), vFib = new Float32Array(180);
+    for (let k = 0; k < 180; k++) {
+      hFib[k] = (hash(k * 13.7 + 5) - 0.5) * 16;
+      vFib[k] = (hash(k * 19.3 + 11) - 0.5) * 12;
+    }
+    for (let y = 0; y < 180; y++) {
+      for (let x = 0; x < 180; x++) {
+        const i = (y * 180 + x) * 4;
+        const n = Math.max(196, Math.min(252, Math.round(229 + (hash(i * 0.17 + 9) - 0.5) * 28 + hFib[y] + vFib[x])));
+        img.data[i] = n; img.data[i + 1] = n - 2; img.data[i + 2] = n - 6; img.data[i + 3] = 255;
+      }
     }
     g.putImageData(img, 0, 0); _paperPat = ctx.createPattern(c, "repeat"); return _paperPat;
   }

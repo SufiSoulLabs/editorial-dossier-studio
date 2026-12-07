@@ -51,13 +51,16 @@
       }
       const fallF = Math.max(6, Math.round(dur * 0.55));
       if (f < fallF) {
-        const ft = clamp01(f / fallF);
-        state.dy += -dist * (1 - ft * ft);
+        const ft = clamp01(f / fallF), air = 1 - ft * ft;
+        state.dy += -dist * air;
         state.vy += (dist / fallF) * 2 * ft * 0.5;
+        state.scale *= 1 + 0.055 * air;
+        state.rot += -0.028 * air;
         if (!isBeatOverlay) state.alpha *= clamp01((f + 1) / 3);
       } else {
         const landF = f - fallF;
         state.squash += landF < 12 ? Math.sin(landF * 0.85) * Math.exp(-landF * 0.32) : 0;
+        if (landF < 14) state.rot += Math.sin(landF * 0.72) * Math.exp(-landF * 0.34) * 0.022;
         state.dustRel = landF;
       }
     } else if (v === "ink_wipe") {

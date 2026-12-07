@@ -20,7 +20,7 @@ from typing import Any
 from scripts.ffmpeg_metrics import load_thresholds
 
 
-def write_series_lut(out_path: Path, *, noir: bool, size: int = 17) -> Path:
+def write_series_lut(out_path: Path, *, noir: bool, size: int = 33) -> Path:
     """Write a pure-stdlib 3D .cube LUT (day: warm paper shoulder; noir: deep navy + warm gold mids)."""
     k, top = 0.86, 0.975
     denom = 1.0 - math.exp(-(1.0 - k) / (top - k))

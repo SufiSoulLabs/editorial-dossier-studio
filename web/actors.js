@@ -73,8 +73,8 @@
     const widthPct = Math.max(0.60, Math.min(0.70, Number(actor.width_pct || 0.65)));
     const targetWidth = isHero ? Math.min(rect.w - 16, Math.round(1080 * widthPct)) : 0;
     const maxH = Math.min(rect.h - 20, actor.max_height || (isHero ? 620 : 420));
-    const bob = actor.bob ? Math.sin(frame * 0.10) * 4.5 : 0;
-    const breath = actor.bob ? 1.0 + 0.014 * Math.sin(frame * 0.085) : 1.0;
+    const bob = actor.bob ? Math.sin(frame * 0.085) * 2.5 : 0;
+    const breath = actor.bob ? 1.0 + 0.008 * Math.sin(frame * 0.07) : 1.0;
     const rot = (actor.spin_speed ? frame * actor.spin_speed : 0) + (actor.rot_rad || 0) + motion.rot;
     const split = actor.xray_only ? 0 : Math.max(actor.xray_split || 0, motion.xraySplit || 0);
     H.drawHybridProp(ctx, actor.prop_key, rect.cx, rect.cy + bob, {
@@ -128,9 +128,7 @@
     const py = isClimax ? rect.cy - Math.round(plateH / 2) : rect.y;
 
     if (actor.framed !== false) {
-      ctx.fillStyle = bg; Pr.roundRect(ctx, rect.x, py, rect.w, plateH, 3); ctx.fill();
-      ctx.strokeStyle = border; ctx.lineWidth = 1.4; ctx.stroke();
-      ctx.fillStyle = accent; ctx.fillRect(rect.x, py, rect.w, 4);
+      Pr.drawPaperCard(ctx, rect.x, py, rect.w, plateH, { isSlate, fill: bg, border, topBarColor: accent, topBarHeight: 4 });
     } else {
       const ruleW = Math.min(rect.w * 0.72, 460);
       ctx.fillStyle = accent; ctx.fillRect(rect.cx - ruleW / 2, py + (hasBreak ? (compactBreak ? plateH - 134 : 378) : plateH - 6), ruleW, 3);
@@ -202,11 +200,12 @@
     ctx.save();
     if (actor.callback_pill && CA) CA.drawMutateBanner(ctx, { tag: actor.callback_pill }, rect.cx, cy0, cardW, 1);
     else if (mut.active && actor.mutated_banner && CA) CA.drawMutateBanner(ctx, actor.mutated_banner, rect.cx, cy0, cardW, mut.prog);
-    ctx.fillStyle = bg; Pr.roundRect(ctx, cx0, cy0, cardW, cardH, 3); ctx.fill();
-    ctx.strokeStyle = xray ? "#F2C56B" : (isSlate ? "rgba(242,197,107,0.34)" : "rgba(22,31,48,0.22)");
-    ctx.lineWidth = xray ? 2.2 : 1.4; ctx.stroke();
-    ctx.fillStyle = xray ? "#F2C56B" : "#161F30"; ctx.fillRect(cx0, cy0, cardW, 6);
-    drawMeasuredText(ctx, actor.merchant || "STATEMENT", rect.cx, cy0 + 42, cardW - 30, { font: '700 24px "IBM Plex Mono", monospace', color: xray ? "#F2C56B" : ink });
+    Pr.drawPaperCard(ctx, cx0, cy0, cardW, cardH, {
+      isSlate: xray || isSlate, fill: bg, border: xray ? "#F2C56B" : pal.border,
+      lineWidth: xray ? 2.2 : 1.4, serrated: actor.serrated !== false,
+      topBarColor: xray ? "#F2C56B" : "#161F30", topBarHeight: 5,
+    });
+    drawMeasuredText(ctx, actor.merchant || "STATEMENT", rect.cx, cy0 + 44, cardW - 30, { font: '700 24px "IBM Plex Mono", monospace', color: xray ? "#F2C56B" : ink });
     if (actor.subtitle) drawMeasuredText(ctx, actor.subtitle, rect.cx, cy0 + 68, cardW - 30, { font: '600 20px "IBM Plex Mono", monospace', color: muted });
     ctx.strokeStyle = loss; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(cx0 + 18, cy0 + 84); ctx.lineTo(cx0 + cardW - 18, cy0 + 84); ctx.stroke();
@@ -224,6 +223,10 @@
       if (r.highlight || (flipped && r.mutated_highlight)) {
         ctx.fillStyle = xray ? "rgba(242,197,107,0.16)" : "rgba(198,40,40,0.10)";
         ctx.fillRect(cx0 + 14, ry - 24, cardW - 28, 36);
+      } else {
+        ctx.strokeStyle = pal.divider; ctx.lineWidth = 1; ctx.setLineDash([2, 5]);
+        ctx.beginPath(); ctx.moveTo(cx0 + 22, ry + 11); ctx.lineTo(cx0 + cardW - 22, ry + 11); ctx.stroke();
+        ctx.setLineDash([]);
       }
       drawMeasuredText(ctx, r.label, cx0 + 22, ry, cardW * 0.54, { font: '700 22px "IBM Plex Mono", monospace', color: muted, align: "left" });
       drawMeasuredText(ctx, val, cx0 + cardW - 22, ry, cardW * 0.44, { font: '700 24px "IBM Plex Mono", monospace', color: acc === "loss" ? loss : ink, align: "right" });
@@ -258,9 +261,7 @@
     const bg = isSlate ? pal.cardRgba : pal.card, ink = pal.ink, accent = th.accentColor(actor.accent, isSlate);
     ctx.save();
     if (actor.framed !== false) {
-      ctx.fillStyle = bg; Pr.roundRect(ctx, rect.x, rect.y, rect.w, rect.h, 3); ctx.fill();
-      ctx.strokeStyle = pal.border; ctx.lineWidth = 1.4; ctx.stroke();
-      ctx.fillStyle = accent; ctx.fillRect(rect.x, rect.y, rect.w, 3.5);
+      Pr.drawPaperCard(ctx, rect.x, rect.y, rect.w, rect.h, { isSlate, fill: bg, border: pal.border, topBarColor: accent, topBarHeight: 3.5 });
     } else if (actor.left_rule) {
       ctx.fillStyle = accent; ctx.fillRect(rect.x + 8, rect.y + 24, 5, rect.h - 48);
     }

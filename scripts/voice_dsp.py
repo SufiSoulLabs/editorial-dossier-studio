@@ -192,8 +192,48 @@ def apply_felt_voicing(stereo: np.ndarray, cutoff_hz: float = 2200.0, sr: int = 
     return out
 
 
-def apply_vocal_pocket_eq(stereo: np.ndarray, vo_mono: np.ndarray, sr: int = 48000) -> np.ndarray:
-    """Dynamic -4 dB vocal-pocket dip (~1.8 kHz presence band) + gentle ducking under VO."""
+_SPOKEN_NUM_TOKENS = frozenset({
+    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+    "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
+    "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "sixty", "seventy",
+    "eighty", "ninety", "hundred", "thousand", "million", "billion", "trillion",
+    "dollar", "dollars", "percent", "cents",
+})
+
+
+def apply_number_read_dip(
+    stereo: np.ndarray, words_doc: dict[str, Any] | None, sr: int = 48000, dip_db: float = -6.5
+) -> np.ndarray:
+    """Smoothly dip music bed by -6.5 dB while narrator reads spoken figures/currency (phone clarity)."""
+    words = (words_doc or {}).get("words") or []
+    if not words or not len(stereo):
+        return stereo
+    n = len(stereo)
+    target = float(10.0 ** (dip_db / 20.0))
+    env = np.ones(n, dtype=np.float32)
+    fade = max(1, int(sr * 0.06))
+    for w in words:
+        tok = str(w.get("display") or w.get("text") or "").strip().lower()
+        parts = [p.strip(".,!?;:'\"()[]—–") for p in tok.split("-") if p.strip(".,!?;:'\"()[]—–")]
+        is_num = any(c.isdigit() for c in tok) or "$" in tok or "%" in tok or any(p in _SPOKEN_NUM_TOKENS for p in parts)
+        if not is_num:
+            continue
+        s0 = max(0, int(round((float(w.get("onset_ms", w.get("start_ms", 0.0))) - 60.0) * sr / 1000.0)))
+        s1 = min(n, int(round((float(w.get("end_ms", w.get("start_ms", 0.0))) + 80.0) * sr / 1000.0)))
+        if s1 <= s0:
+            continue
+        env[s0:s1] = np.minimum(env[s0:s1], target)
+    if float(np.min(env)) >= 0.999:
+        return stereo
+    pad = fade // 2
+    smooth = np.convolve(np.pad(env, (pad, fade - 1 - pad), mode="edge"), np.ones(fade, dtype=np.float32) / fade, mode="valid")
+    return (stereo * smooth[:, None]).astype(np.float32)
+
+
+def apply_vocal_pocket_eq(
+    stereo: np.ndarray, vo_mono: np.ndarray, sr: int = 48000, words_doc: dict[str, Any] | None = None
+) -> np.ndarray:
+    """Dynamic -4 dB vocal-pocket dip (~1.8 kHz presence band) + gentle ducking + spoken-number -6.5 dB dip."""
     b_pk, a_pk = iirpeak(1800.0 / (0.5 * sr), Q=1.1)
     win = int(sr * 0.04)
     vo_sq = vo_mono.astype(np.float64) ** 2
@@ -207,7 +247,7 @@ def apply_vocal_pocket_eq(stereo: np.ndarray, vo_mono: np.ndarray, sr: int = 480
     for ch in range(2):
         band = filtfilt(b_pk, a_pk, stereo[:, ch].astype(np.float64)).astype(np.float32)
         out[:, ch] = (stereo[:, ch] * broad_duck) - band * (1.0 - pocket_att) * 0.55
-    return out
+    return apply_number_read_dip(out, words_doc, sr=sr) if words_doc else out
 
 
 def resolve_coda_start_s(

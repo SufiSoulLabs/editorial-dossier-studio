@@ -108,7 +108,7 @@
       const fillCol = c.accent === "loss" ? "#C62828" : c.accent === "gain" ? "#1C6B5A"
         : c.accent === "brass" ? "#C4912A" : kind === "boxes" ? "#B88E56" : "#256D5C";
 
-      ctx.fillStyle = isSlate ? "rgba(0,0,0,0.34)" : "rgba(22,31,48,0.14)";
+      ctx.fillStyle = isSlate ? "rgba(6,12,24,0.40)" : "rgba(72,46,24,0.16)";
       ctx.beginPath(); ctx.ellipse(cx + 4, baseY + 5, unitW * 0.56 * Math.max(0.25, colP), 10, 0, 0, Math.PI * 2); ctx.fill();
 
       let topY = baseY;
@@ -195,7 +195,7 @@
 
       ctx.save();
       ctx.globalAlpha *= A.clamp01(p * 1.8);
-      ctx.fillStyle = isSlate ? "rgba(0,0,0,0.34)" : "rgba(22,31,48,0.14)";
+      ctx.fillStyle = isSlate ? "rgba(6,12,24,0.40)" : "rgba(72,46,24,0.16)";
       ctx.beginPath(); ctx.ellipse(cx + 3, cy + cardH / 2 + 10, cardW * 0.45, 9, 0, 0, Math.PI * 2); ctx.fill();
 
       ctx.translate(cx, cy - drop); ctx.rotate(tilts[idx % tilts.length]);
@@ -265,7 +265,40 @@
 
       ctx.save();
       ctx.strokeStyle = col; ctx.lineWidth = 4.6; ctx.lineCap = "round"; ctx.lineJoin = "round";
-      if (style === "circle") {
+      if (style === "ruled_box") {
+        // Crisp Swiss clockwise-drawn ruled box (exhibit-b circleAt + social-media-video-agent ruled-box)
+        const bx = tx - tw * 0.56, by = ty - th * 0.62, bw = tw * 1.12, bh = th * 1.24;
+        const perim = 2 * (bw + bh);
+        let rem = perim * Math.min(1, prog);
+        const segs = [[bx, by, bx + bw, by], [bx + bw, by, bx + bw, by + bh], [bx + bw, by + bh, bx, by + bh], [bx, by + bh, bx, by]];
+        ctx.lineWidth = 3.2; ctx.lineCap = "butt"; ctx.lineJoin = "miter";
+        ctx.beginPath();
+        for (const [x1, y1, x2, y2] of segs) {
+          if (rem <= 0) break;
+          const len = Math.hypot(x2 - x1, y2 - y1), f = Math.min(1, rem / len);
+          ctx.moveTo(x1, y1); ctx.lineTo(x1 + (x2 - x1) * f, y1 + (y2 - y1) * f);
+          rem -= len;
+        }
+        ctx.stroke();
+      } else if (style === "redact") {
+        // Archival black censor bar wiping left-to-right (exhibit-b strikeStyle('redact'))
+        const rx = tx - tw * 0.54, ry = ty - th * 0.44, rw = tw * 1.08 * Math.min(1, prog), rh = th * 0.88;
+        ctx.fillStyle = isSlate ? "#070B14" : "#161F30";
+        ctx.fillRect(rx, ry, rw, rh);
+      } else if (style === "burn") {
+        // Narrator's match-burn strike: ash darkens left-to-right with glowing amber ember edge (exhibit-b)
+        const bx = tx - tw * 0.52, by = ty - th * 0.42, bw = tw * 1.04, bh = th * 0.84;
+        const ex = bx + bw * Math.min(1, prog);
+        ctx.fillStyle = isSlate ? "rgba(10,12,16,0.72)" : "rgba(43,42,42,0.56)";
+        ctx.fillRect(bx, by, ex - bx, bh);
+        if (prog < 0.98) {
+          const eg = ctx.createRadialGradient(ex, ty, 2, ex, ty, 22);
+          eg.addColorStop(0, "rgba(255,176,84,0.95)");
+          eg.addColorStop(0.48, "rgba(255,96,38,0.45)");
+          eg.addColorStop(1, "rgba(255,96,38,0)");
+          ctx.fillStyle = eg; ctx.fillRect(ex - 22, ty - 24, 44, 48);
+        }
+      } else if (style === "circle") {
         const endA = -Math.PI * 0.85 + prog * Math.PI * 2.18;
         ctx.beginPath();
         for (let i = 0; i <= 40; i++) {

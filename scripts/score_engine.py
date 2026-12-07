@@ -277,45 +277,42 @@ def mix_and_master_episode(
     mix[:edge] *= np.linspace(0.0, 1.0, edge, dtype=np.float32)[:, None]
     mix[-edge:] *= np.linspace(1.0, 0.0, edge, dtype=np.float32)[:, None]
 
-    # Measure raw loudness and apply transparent linear gain + soft True-Peak ceiling (<= -1.5 dBFS)
+    # Measure raw loudness without pre-clipping skew and enforce -14.0 LUFS + <= -1.05 dBTP True Peak
     with tempfile.TemporaryDirectory() as td:
-        raw_wav = Path(td) / "pre_master.wav"
-        sf.write(raw_wav, np.clip(mix, -0.99, 0.99), SR, subtype="PCM_24")
+        raw_wav, mid_wav = Path(td) / "pre_master.wav", Path(td) / "mid_master.wav"
+        pre_scale = min(1.0, 0.99 / (float(np.max(np.abs(mix))) + 1e-9))
+        sf.write(raw_wav, (mix * pre_scale).astype(np.float32), SR, subtype="PCM_24")
         pre = measure_ebur128_ffmpeg(raw_wav, ffmpeg_bin=ffmpeg_bin)
-        gain_db = -14.0 - pre["integrated_lufs"]
-        gain_lin = 10.0 ** (gain_db / 20.0)
-        mastered = mix * gain_lin
+        mastered = (mix * pre_scale) * (10.0 ** ((-14.0 - pre["integrated_lufs"]) / 20.0))
 
         def _transparent_ceiling(sig: np.ndarray, ceil_lin: float = 0.86) -> np.ndarray:
-            knee = 0.78 * ceil_lin
-            mag = np.abs(sig)
+            knee, mag = 0.78 * ceil_lin, np.abs(sig)
             over = mag > knee
             if not np.any(over):
                 return sig
             out = sig.copy()
-            excess = (mag[over] - knee) / (ceil_lin - knee)
-            out[over] = np.sign(sig[over]) * (knee + (ceil_lin - knee) * np.tanh(excess))
+            out[over] = np.sign(sig[over]) * (knee + (ceil_lin - knee) * np.tanh((mag[over] - knee) / (ceil_lin - knee)))
             return out
 
         ceil = 10.0 ** (-1.2 / 20.0)
         mastered = _transparent_ceiling(mastered, ceil)
-
-        # 2nd-pass precision trim to land squarely on -14.0 +/- 0.1 LUFS
-        mid_wav = Path(td) / "mid_master.wav"
         sf.write(mid_wav, mastered.astype(np.float32), SR, subtype="PCM_24")
         mid = measure_ebur128_ffmpeg(mid_wav, ffmpeg_bin=ffmpeg_bin)
         delta_db = -14.0 - mid["integrated_lufs"]
-        if abs(delta_db) > 0.05:
+        if mid["true_peak_dbtp"] > -1.05:
+            ceil *= 10.0 ** ((-1.15 - mid["true_peak_dbtp"]) / 20.0)
+        if abs(delta_db) > 0.05 or mid["true_peak_dbtp"] > -1.05:
             mastered = _transparent_ceiling(mastered * (10.0 ** (delta_db / 20.0)), ceil)
-
-        # Re-zero exact silence window after any numerical operations
         if silence_win:
             mastered = apply_hard_silence_gate(mastered, silence_win[0], silence_win[1], ramp_ms=4.0)
-
         out_audio_path.parent.mkdir(parents=True, exist_ok=True)
         sf.write(out_audio_path, mastered.astype(np.float32), SR, subtype="PCM_24")
 
     metrics = measure_ebur128_ffmpeg(out_audio_path, ffmpeg_bin=ffmpeg_bin)
+    if metrics["true_peak_dbtp"] > -1.05:
+        mastered = mastered * (10.0 ** ((-1.10 - metrics["true_peak_dbtp"]) / 20.0))
+        sf.write(out_audio_path, mastered.astype(np.float32), SR, subtype="PCM_24")
+        metrics = measure_ebur128_ffmpeg(out_audio_path, ffmpeg_bin=ffmpeg_bin)
     if silence_win:
         i0 = max(0, int(round(silence_win[0] * SR / 1000.0)))
         i1 = min(len(mastered), int(round(silence_win[1] * SR / 1000.0)))

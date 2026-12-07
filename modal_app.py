@@ -155,12 +155,20 @@ def _run_qwen3_core(script: dict[str, Any], speakers: list[str]) -> dict[str, An
             )
             return np.asarray(wavs[0], dtype=np.float32), int(sr)
 
-        def find_split_ms(loop_48k: np.ndarray, sr: int, full_sent: str, split_word: str) -> float | None:
+        def find_split_ms(
+            loop_48k: np.ndarray, sr: int, full_sent: str, split_word: str, split_word_count: int | None = None
+        ) -> float | None:
             import re
 
             entries = build_word_entries(full_sent, "LOOP", pronounce)
             aligned, _ = align_wav2vec2_and_snap(loop_48k, sr, entries, device=device, cache_dir=f"{CACHE_MOUNT}/hf")
             target = re.sub(r"[^a-z0-9']+", "", split_word.lower())
+            if split_word_count is not None and 1 <= split_word_count < len(aligned):
+                cand = aligned[split_word_count - 1]
+                if re.sub(r"[^a-z0-9']+", "", cand["display"].lower()) == target:
+                    mid = 0.5 * (float(cand["end_ms"]) + float(aligned[split_word_count]["start_ms"]))
+                    print(f"[reel-maker:loop_split] CTC-exact split after '{cand['display']}' at {mid:.1f}ms", flush=True)
+                    return mid
             for i, w in enumerate(aligned[:-1]):
                 if re.sub(r"[^a-z0-9']+", "", w["display"].lower()) == target:
                     mid = 0.5 * (float(w["end_ms"]) + float(aligned[i + 1]["start_ms"]))

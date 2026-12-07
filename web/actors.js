@@ -316,7 +316,10 @@
     const layout = stage?.scene_graph?.layout;
     if ((layout === "split_lr" || layout === "asymmetric_2_1") && (!actor.slot || /^(left|right|main|aside|primary)$/.test(actor.slot))) { ctx.beginPath(); ctx.rect(rect.x, 378, rect.w, 828); ctx.clip(); }
     ctx.translate(motion.dx, motion.dy);
-    if (actor.type !== "gouache_prop" && typeof motion.scale === "number" && Math.abs(motion.scale - 1) > 0.001) {
+    if (actor.type === "gouache_prop" && typeof motion.cueZoom === "number" && motion.cueZoom > 1.002) {
+      ctx.beginPath(); ctx.rect(rect.x, rect.y, rect.w, rect.h); ctx.clip();
+      ctx.translate(rect.cx, rect.cy); ctx.scale(motion.cueZoom, motion.cueZoom); ctx.translate(-rect.cx, -rect.cy);
+    } else if (actor.type !== "gouache_prop" && typeof motion.scale === "number" && Math.abs(motion.scale - 1) > 0.001) {
       ctx.translate(rect.cx, rect.cy); ctx.scale(motion.scale, motion.scale); ctx.translate(-rect.cx, -rect.cy);
     }
     if (motion.clipProg < 0.995) {
@@ -335,9 +338,7 @@
     else if (actor.type === "scale_rig") window.GrammarChartActors.drawScaleRig(ctx, actor, rect, motion, isSlate, stage, frame);
     else if (actor.type === "stacked_units") window.GrammarPhysicalActors.drawStackedUnits(ctx, actor, rect, motion, isSlate, stage, frame);
     else if (actor.type === "strip_sequence") window.GrammarPhysicalActors.drawStripSequence(ctx, actor, rect, motion, isSlate, stage, frame);
-    if (motion.annotations && motion.annotations.length && window.GrammarPhysicalActors) {
-      window.GrammarPhysicalActors.drawInkAnnotation(ctx, actor, rect, motion, isSlate);
-    }
+    if (motion.annotations?.length && window.GrammarPhysicalActors) window.GrammarPhysicalActors.drawInkAnnotation(ctx, actor, rect, motion, isSlate);
     ctx.restore();
   }
 

@@ -83,7 +83,7 @@
   function _parseSpokenSpan(toks, startW) {
     const flat = [];
     for (let k = startW; k < toks.length && k < startW + 16; k++) {
-      if ((k > startW && (toks[k - 1].trail || toks[k].lead)) || !_wordAllowed(toks[k])) break;
+      if ((k > startW && (toks[k - 1].trail || toks[k - 1].raw.pause_after || toks[k].lead)) || !_wordAllowed(toks[k])) break;
       toks[k].parts.forEach((tok, j, arr) => flat.push({ tok, wIdx: k, isLast: j === arr.length - 1, hyphenInWord: toks[k].hyphen && j > 0 }));
     }
     if (!flat.length) return null;

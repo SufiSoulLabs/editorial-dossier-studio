@@ -24,10 +24,8 @@
     let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
     for (const r of rects) {
       if (!r || !Number.isFinite(r.x) || !Number.isFinite(r.y) || !Number.isFinite(r.w) || !Number.isFinite(r.h) || r.w <= 0 || r.h <= 0) continue;
-      if (r.x < x1) x1 = r.x;
-      if (r.y < y1) y1 = r.y;
-      if (r.x + r.w > x2) x2 = r.x + r.w;
-      if (r.y + r.h > y2) y2 = r.y + r.h;
+      if (r.x < x1) x1 = r.x; if (r.y < y1) y1 = r.y;
+      if (r.x + r.w > x2) x2 = r.x + r.w; if (r.y + r.h > y2) y2 = r.y + r.h;
     }
     return x1 < x2 && y1 < y2 ? { x1, y1, x2, y2 } : null;
   }
@@ -126,6 +124,15 @@
       }
       if (m.shakeRel < 6 && m.rgbSplit > rgbSplit) rgbSplit = m.rgbSplit;
     }
+    const cueZooms = {};
+    for (const bt of (stage.beats || [])) {
+      const cue = bt.camera_cue;
+      if (!cue || frame < bt.start_frame) continue;
+      const p = A.aeEase(A.clamp01((frame - bt.start_frame) / Math.max(6, Number(cue.dur_f || 16))));
+      const goal = cue.op === "pull_back" ? 1.0 : Math.min(1.18, Math.max(1.0, Number(cue.scale || 1.16)));
+      for (const a of actors) if (a.type === "gouache_prop" && (cue.op === "pull_back" || !cue.target || cue.target === a.id)) cueZooms[a.id] = A.lerp(cueZooms[a.id] ?? 1.0, goal, p);
+    }
+    for (const [id, z] of Object.entries(cueZooms)) if (motions[id]) motions[id].cueZoom = z;
     return { actorRects, motions, shakeAmp, shakeRel, rgbSplit };
   }
 

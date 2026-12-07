@@ -236,17 +236,22 @@
 
   function drawHangingTag(ctx, actor, rect, frame) {
     const text = MT();
-    const swing = Math.sin(frame * 0.14) * 0.16 * Math.exp(-Math.min(frame, 80) * 0.025) + Math.sin(frame * 0.05) * 0.03;
+    const swing = Math.sin(frame * 0.14) * 0.14 * Math.exp(-Math.min(frame, 80) * 0.025) + Math.sin(frame * 0.05) * 0.02;
     ctx.save(); ctx.translate(rect.cx, rect.y + 10); ctx.rotate(swing);
     ctx.strokeStyle = "#8C5E08"; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 28); ctx.stroke();
     ctx.translate(0, 28);
+    ctx.save();
+    ctx.shadowColor = "rgba(72,46,24,0.22)"; ctx.shadowBlur = 18; ctx.shadowOffsetX = 4; ctx.shadowOffsetY = 10;
     ctx.fillStyle = "#162135"; ctx.strokeStyle = "#F2C56B"; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(-84, 18); ctx.lineTo(0, 0); ctx.lineTo(84, 18); ctx.lineTo(84, 92); ctx.lineTo(-84, 92); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#F2C56B"; ctx.beginPath(); ctx.arc(0, 14, 6, 0, Math.PI * 2); ctx.fill();
-    text(ctx, actor.title || "AUDIT", 0, 54, 152, { font: '700 21px "IBM Plex Mono", monospace', color: "#FFFFFF" });
-    if (actor.subtitle) text(ctx, actor.subtitle, 0, 78, 152, { font: '700 13px "IBM Plex Mono", monospace', color: "#F2C56B" });
+    ctx.beginPath(); ctx.moveTo(-84, 18); ctx.lineTo(0, 0); ctx.lineTo(84, 18); ctx.lineTo(84, 94); ctx.lineTo(-84, 94); ctx.closePath();
+    ctx.fill(); ctx.restore(); ctx.stroke();
+    ctx.strokeStyle = "rgba(242,197,107,0.52)"; ctx.lineWidth = 1.4; ctx.setLineDash([5, 4]);
+    ctx.strokeRect(-74, 24, 148, 62); ctx.setLineDash([]);
+    ctx.fillStyle = "#D9C9A0"; ctx.strokeStyle = "#8C6A24"; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(0, 14, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    text(ctx, actor.title || "AUDIT", 0, 54, 144, { font: '700 21px "IBM Plex Mono", monospace', color: "#FFFFFF" });
+    if (actor.subtitle) text(ctx, actor.subtitle, 0, 78, 144, { font: '700 13px "IBM Plex Mono", monospace', color: "#F2C56B" });
     ctx.restore();
   }
 

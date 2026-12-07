@@ -138,3 +138,118 @@ def test_pronounce_override_nan_retry_and_recorded_foley_manifest() -> None:
     for fname, expected_src in RECORDED_CC0_FOLEY.items():
         entry = by_path[f"assets/foley/{fname}"]
         assert entry["spdx"] == "CC0-1.0" and entry["source"] == expected_src
+
+
+def test_archival_presets_wcag_and_direct_preset_forwarding(tmp_path: Path) -> None:
+    from scripts.direct import compile_direction
+
+    def _lum(hx: str) -> float:
+        rgb = [int(hx.lstrip("#")[i : i + 2], 16) / 255.0 for i in (0, 2, 4)]
+        lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+    def _ratio(a: str, b: str) -> float:
+        l1, l2 = _lum(a), _lum(b)
+        return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
+
+    js = (
+        "const T = require('./web/theme.js');"
+        "const fb = T.setPreset('unknown_preset');"
+        "const cur = T.setPreset('archive_sepia');"
+        "const grid = T.getSurfacePalette(false).gridStyle;"
+        "T.setPreset('exhibit_b');"
+        "console.log(JSON.stringify({ presets: T.PRESETS, fb, cur, grid }));"
+    )
+    out = json.loads(subprocess.check_output(["node", "-e", js], cwd=ROOT, text=True))
+    assert out["fb"] == "exhibit_b" and out["cur"] == "archive_sepia" and out["grid"] == "ruled"
+    for name, surfaces in out["presets"].items():
+        lt, dk = surfaces["light"], surfaces["slate"]
+        for bg in (lt["card"], lt["bg"]):
+            assert _ratio(lt["ink"], bg) >= 7.0, f"{name}.light.ink failed AAA on {bg}"
+            for tok in ("ink", "muted", "sublabel", "loss", "gain", "brass"):
+                assert _ratio(lt[tok], bg) >= 4.5, f"{name}.light.{tok}={lt[tok]} failed AA on {bg}"
+        for bg in (dk["card"], dk["bg"]):
+            assert _ratio(dk["ink"], bg) >= 7.0 and _ratio(dk["climaxInk"], bg) >= 7.0
+            for tok in ("ink", "climaxInk", "muted", "loss", "gain", "brass"):
+                assert _ratio(dk[tok], bg) >= 4.5, f"{name}.slate.{tok}={dk[tok]} failed AA on {bg}"
+
+    script = json.loads(FIXTURE_SCRIPT.read_text(encoding="utf-8"))
+    script["preset"] = "cartography"
+    words, t = [], 50.0
+    for st in script["stages"]:
+        for b in st["beats"]:
+            words.append({"beat_id": b["beat_id"], "start_ms": t, "onset_ms": t, "end_ms": t + 900.0})
+            t += 1200.0
+    safe = json.loads((ROOT / "references/safe_zones_2026.json").read_text(encoding="utf-8"))
+    direction = compile_direction(script, {"duration_ms": t + 400.0, "words": words}, safe)
+    assert direction["preset"] == "cartography"
+
+
+def test_tactile_cards_editorial_annotations_calm_wipe_and_drop_physics() -> None:
+    js = r"""
+    global.window = global;
+    require('./web/ae_core.js');
+    require('./web/theme.js');
+    require('./web/ae_props_desk.js');
+    require('./web/verbs.js');
+    require('./web/actors.js');
+    require('./web/actors_physical.js');
+    require('./web/kinetic_widgets.js');
+
+    const ops = { shadows: [], rects: [], grads: 0, lines: 0 };
+    const ctx = {
+      fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt', lineJoin: 'miter',
+      shadowColor: '', shadowBlur: 0, shadowOffsetX: 0, shadowOffsetY: 0,
+      save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+      beginPath() {}, closePath() {}, moveTo() {}, arcTo() {},
+      lineTo() { ops.lines++; },
+      fill() { if (this.shadowColor) ops.shadows.push(this.shadowColor); },
+      stroke() {},
+      fillRect(x, y, w, h) { ops.rects.push({ x, y, w, h, c: this.fillStyle }); },
+      createRadialGradient() { ops.grads++; return { addColorStop() {} }; },
+    };
+    window.AEProps.drawPaperCard(ctx, 100, 200, 480, 320, { isSlate: false, serrated: true, topBarColor: '#161F30' });
+    const rect = { x: 100, y: 400, w: 500, h: 300, cx: 350, cy: 550 };
+    for (const style of ['ruled_box', 'redact', 'burn']) {
+      window.GrammarPhysicalActors.drawInkAnnotation(ctx, { type: 'stat_plate' }, rect, { annotations: [{ spec: { style }, prog: 0.6 }] }, false);
+    }
+    const mid = window.GrammarVerbs.defaultState();
+    window.GrammarVerbs.evalVerbNode(mid, { verb: 'drop_settle', distance_px: 120, dur_f: 18 }, 2);
+    const done = window.GrammarVerbs.defaultState();
+    window.GrammarVerbs.evalVerbNode(done, { verb: 'drop_settle', distance_px: 120, dur_f: 18 }, 40);
+    const cap = window.KineticWidgets.renderCenteredCaptions({
+      words: [{ display: 'Pay', start_ms: 0, end_ms: 300 }, { display: 'five', start_ms: 300, end_ms: 600 }],
+    }, 1, 30, false);
+    console.log(JSON.stringify({ ops, midScale: mid.scale, midRot: mid.rot, doneScale: done.scale, doneRot: done.rot, cap }));
+    """
+    res = json.loads(subprocess.check_output(["node", "-e", js], cwd=ROOT, text=True))
+    assert any("72,46,24" in s for s in res["ops"]["shadows"])
+    assert res["ops"]["lines"] >= 20  # serrated receipt teeth + ruled_box segments
+    assert res["ops"]["grads"] >= 1   # match-burn glowing ember gradient
+    assert res["midScale"] > 1.01 and res["midRot"] < 0
+    assert res["doneScale"] == 1 and res["doneRot"] == 0
+    assert "--wipe:" in res["cap"] and "transform:scale(" not in res["cap"]
+
+
+def test_number_read_music_dip_and_33_cube_lut_default(tmp_path: Path) -> None:
+    from scripts.voice_dsp import apply_number_read_dip
+
+    sr = 48000
+    bed = np.full((sr * 4, 2), 0.25, dtype=np.float32)
+    words_doc = {
+        "words": [
+            {"display": "Airlines", "start_ms": 200.0, "end_ms": 700.0},
+            {"display": "fifty", "start_ms": 1500.0, "end_ms": 2100.0},
+            {"display": "percent", "start_ms": 2100.0, "end_ms": 2600.0},
+            {"display": "margin", "start_ms": 3000.0, "end_ms": 3600.0},
+        ]
+    }
+    dipped = apply_number_read_dip(bed, words_doc, sr=sr, dip_db=-6.5)
+    prose_rms = float(np.sqrt(np.mean(dipped[int(0.3 * sr) : int(0.6 * sr)] ** 2)))
+    num_rms = float(np.sqrt(np.mean(dipped[int(1.7 * sr) : int(2.4 * sr)] ** 2)))
+    assert abs(prose_rms - 0.25) < 0.005
+    assert num_rms < prose_rms * 0.52  # ~-6.5 dB attenuation (0.473x)
+
+    lut33 = write_series_lut(tmp_path / "day33.cube", noir=False)
+    assert len(lut33.read_text(encoding="utf-8").splitlines()) == 2 + 33**3
+

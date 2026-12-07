@@ -84,8 +84,8 @@
   --radius-plate: 3px;
   --hairline-day: rgba(22, 31, 48, 0.22);
   --hairline-slate: rgba(242, 197, 107, 0.34);
-  --shadow-soft: 0 8px 20px rgba(18, 26, 42, 0.10);
-  --shadow-plate: 0 12px 26px rgba(18, 26, 42, 0.11);
+  --shadow-soft: 0 10px 22px rgba(72, 46, 24, 0.13), 0 2px 6px rgba(72, 46, 24, 0.06);
+  --shadow-plate: 0 14px 28px rgba(72, 46, 24, 0.15), 0 3px 8px rgba(72, 46, 24, 0.07);
 
   /* Typography Roles */
   --font-display: "Instrument Serif", Georgia, serif;

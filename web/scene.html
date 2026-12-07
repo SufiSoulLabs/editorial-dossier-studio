@@ -162,8 +162,14 @@
   .cap-frameless.slate { color: #FAF7F0; text-shadow: 0 2px 10px rgba(10,16,28,0.65); }
   .cap-w { display: inline-block; margin: 0 3px; padding: 2px 9px; border-radius: 3px; }
   .cap-w.num { font-family: var(--font-mono); font-size: 45px; letter-spacing: -0.025em; }
-  .cap-frameless.day .cap-w.active { background: var(--day-loss); color: #FFFFFF; box-shadow: 0 5px 14px rgba(198,40,40,0.26); }
-  .cap-frameless.slate .cap-w.active { background: var(--slate-brass); color: #161F30; text-shadow: none; box-shadow: 0 5px 16px rgba(242,197,107,0.32); }
+  .cap-frameless.day .cap-w.active {
+    background: linear-gradient(var(--day-loss), var(--day-loss)) left center / var(--wipe, 100%) 100% no-repeat;
+    color: #FFFFFF; box-shadow: 0 3px 0 rgba(72,46,24,0.18), 0 6px 14px rgba(198,40,40,0.22);
+  }
+  .cap-frameless.slate .cap-w.active {
+    background: linear-gradient(var(--slate-brass), var(--slate-brass)) left center / var(--wipe, 100%) 100% no-repeat;
+    color: #161F30; text-shadow: none; box-shadow: 0 3px 0 rgba(0,0,0,0.26), 0 6px 16px rgba(242,197,107,0.28);
+  }
 
   /* Full-Bleed AE Swiss Cover (3:4 & 4:5 IG Safe) */
   .cover-wrap {
@@ -174,7 +180,7 @@
     align-self: flex-start; font-size: 18px; font-weight: 700; letter-spacing: 0.16em;
     background: var(--slate-bg); color: var(--slate-brass); padding: 6px 14px; border-radius: 2px;
   }
-  .cover-hl { font-family: var(--font-display); font-size: 116px; line-height: 0.92; letter-spacing: -0.025em; color: var(--day-ink); }
+  .cover-hl { font-family: var(--font-display); font-size: 116px; line-height: 0.92; letter-spacing: -0.025em; color: var(--day-ink); text-wrap: balance; }
   .cover-stat {
     display: inline-block; align-self: flex-start; font-family: var(--font-mono);
     font-size: 54px; font-weight: 700; letter-spacing: -0.02em; background: var(--slate-bg); color: var(--slate-brass);
@@ -230,6 +236,16 @@
 
   window.initDirection = function initDirection(directionJson) {
     DIR = directionJson;
+    if (window.GrammarTheme) {
+      window.GrammarTheme.setPreset(DIR && DIR.preset ? DIR.preset : "exhibit_b");
+      const lt = window.GrammarTheme.getSurfacePalette(false), dk = window.GrammarTheme.getSurfacePalette(true);
+      const st = document.documentElement.style;
+      st.setProperty("--day-bg", lt.bg); st.setProperty("--day-paper-bg", lt.paperBg);
+      st.setProperty("--day-ink", lt.ink); st.setProperty("--day-ink-muted", lt.muted);
+      st.setProperty("--day-loss", lt.loss); st.setProperty("--day-gain", lt.gain); st.setProperty("--day-brass", lt.brass);
+      st.setProperty("--slate-bg", dk.bg); st.setProperty("--slate-ink", dk.ink);
+      st.setProperty("--slate-brass", dk.brass); st.setProperty("--slate-loss", dk.loss);
+    }
     if (window.AEHybridProps && DIR && DIR._props_b64) {
       return window.AEHybridProps.preloadProps(DIR._props_b64);
     }

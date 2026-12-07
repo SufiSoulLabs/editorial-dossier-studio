@@ -24,14 +24,9 @@
     const plotW = Math.max(80, rect.w - padX * 2), plotH = Math.max(120, rect.h - topBand - botBand);
 
     ctx.save();
-    ctx.fillStyle = pal.card;
-    Pr.roundRect(ctx, rect.x, rect.y, rect.w, rect.h, 3);
-    ctx.fill();
-    ctx.strokeStyle = pal.border;
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-    ctx.fillStyle = actor.accent === "loss" ? pal.loss : pal.gold;
-    ctx.fillRect(rect.x, rect.y, rect.w, 3.5);
+    Pr.drawPaperCard(ctx, rect.x, rect.y, rect.w, rect.h, {
+      isSlate, fill: pal.card, border: pal.border, topBarColor: actor.accent === "loss" ? pal.loss : pal.gold, topBarHeight: 3.5,
+    });
 
     if (actor.title) {
       text(ctx, actor.title, rect.x + 20, rect.y + 34, rect.w - 40, {
@@ -251,7 +246,7 @@
     const panHalf = Math.min(74, Math.max(40, Math.floor(arm * 0.78)));
 
     ctx.save();
-    ctx.fillStyle = isSlate ? "rgba(0,0,0,0.34)" : "rgba(22,31,48,0.14)";
+    ctx.fillStyle = isSlate ? "rgba(6,12,24,0.40)" : "rgba(72,46,24,0.16)";
     ctx.beginPath(); ctx.ellipse(cx, baseY + 6, Math.min(134, Math.floor(rect.w * 0.42)), 14, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#B48323"; ctx.strokeStyle = "#161F30"; ctx.lineWidth = 2.2;
     ctx.fillRect(cx - 86, baseY - 18, 172, 18); ctx.strokeRect(cx - 86, baseY - 18, 172, 18);

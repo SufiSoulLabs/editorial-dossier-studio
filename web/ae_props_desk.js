@@ -13,6 +13,47 @@
     ctx.closePath();
   }
 
+  // Tactile archival paper card with warm-umber / noir layered drop shadow + optional serrated receipt edge
+  function drawPaperCard(ctx, x, y, w, h, opts = {}) {
+    const isSlate = Boolean(opts.isSlate);
+    const r = opts.radius ?? 3;
+    const fill = opts.fill || (isSlate ? "rgba(18,28,44,0.95)" : "#FFFDF8");
+    const border = opts.border || (isSlate ? "rgba(242,197,107,0.32)" : "rgba(22,31,48,0.18)");
+    const lw = opts.lineWidth ?? 1.4;
+    const serrated = Boolean(opts.serrated);
+    const tracePath = () => {
+      if (!serrated) { (window.AEProps?.roundRect || roundRect)(ctx, x, y, w, h, r); return; }
+      const teeth = Math.max(10, Math.round(w / 24)), tw = w / teeth, th = 7;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (let i = 0; i < teeth; i++) {
+        ctx.lineTo(x + (i + 0.5) * tw, y + th);
+        ctx.lineTo(x + (i + 1) * tw, y);
+      }
+      ctx.lineTo(x + w, y + h);
+      for (let i = teeth - 1; i >= 0; i--) {
+        ctx.lineTo(x + (i + 0.5) * tw, y + h - th);
+        ctx.lineTo(x + i * tw, y + h);
+      }
+      ctx.closePath();
+    };
+    tracePath();
+    ctx.save();
+    ctx.shadowColor = isSlate ? "rgba(4,8,16,0.44)" : "rgba(72,46,24,0.16)";
+    ctx.shadowBlur = isSlate ? 26 : 18;
+    ctx.shadowOffsetX = isSlate ? 0 : 4;
+    ctx.shadowOffsetY = isSlate ? 12 : 10;
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = border; ctx.lineWidth = lw;
+    ctx.stroke();
+    if (opts.topBarColor) {
+      ctx.fillStyle = opts.topBarColor;
+      ctx.fillRect(x, y + (serrated ? 7 : 0), w, opts.topBarHeight || 4);
+    }
+  }
+
   function drawPendulumTag(ctx, ax, ay, angleRad, scale = 1.0) {
     ctx.save();
     ctx.translate(ax, ay);
@@ -239,6 +280,7 @@
 
   window.AEProps = Object.assign(window.AEProps || {}, {
     roundRect,
+    drawPaperCard,
     drawPendulumTag,
     drawCeramicMug,
     drawThermalReceipt,

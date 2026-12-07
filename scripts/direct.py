@@ -185,6 +185,8 @@ def compile_direction(
         "cover": interpolate_computed_values(script["cover"], computed),
         "stages": directed_stages,
     }
+    if "preset" in script:
+        out_doc["preset"] = str(script["preset"])
     if "carousel" in script:
         out_doc["carousel"] = interpolate_computed_values(script["carousel"], computed)
     return out_doc

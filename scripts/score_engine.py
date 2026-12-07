@@ -220,7 +220,7 @@ def mix_and_master_episode(
     score += synthesize_act2_pulse(
         n_samples, dur_s * 0.24, twist_s, bpm=bpm, sr=SR, gain_scale=float(profile["pulse_gain"])
     )
-    score = apply_vocal_pocket_eq(score, vo_mono, sr=SR)
+    score = apply_vocal_pocket_eq(score, vo_mono, sr=SR, words_doc=words_doc)
 
     # Layer stereo CC0 Foley: dry sub_boom + desktop Foley with subtle take variation, 150Hz HPF & shared room glue
     foley_bus = np.zeros((n_samples, 2), dtype=np.float32)

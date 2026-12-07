@@ -1,0 +1,234 @@
+{
+  "$schema": "reel-maker/script-v1.json",
+  "episode_id": "sample_5s_concert_ticket",
+  "profile": "smoke_10s",
+  "pacing_version": "v5.4",
+  "preset": "exhibit_b",
+  "title": "The Sixty Dollar Ticket: Fifty Percent Hidden Fees",
+  "target_duration_s": 5.5,
+  "art_seed": 7208,
+  "computed_values": {
+    "face_usd": "$60",
+    "fee_usd": "$30",
+    "checkout_usd": "$90",
+    "fee_pct": "50%"
+  },
+  "computed_formulas": {
+    "face_num": { "expr": "60", "expected": "60" },
+    "fee_num": { "expr": "30", "expected": "30" },
+    "checkout_num": { "expr": "face_num + fee_num", "expected": "90" },
+    "fee_pct_num": { "expr": "round(fee_num / face_num * 100, 1)", "expected": "50.0" }
+  },
+  "voice": {
+    "engine": "qwen3_custom",
+    "speaker": "ryan",
+    "base_persona": "Intimate, deadpan American editorial narrator. Close-mic studio authority, crisp consonants, unhurried dry wit, zero hype.",
+    "target_wpm": 152
+  },
+  "audio_mood": {
+    "key": "Dm",
+    "bpm": 74,
+    "arc": "ledger_tension"
+  },
+  "loop_bridge": {
+    "enabled": false
+  },
+  "props": [
+    {
+      "key": "concert_ticket",
+      "subject": "single isolated vintage warm-cream and terracotta perforated paper concert ticket stub angled slightly in three-quarter view with scalloped notched tear edges, dark charcoal pen-and-ink crosshatching and flat matte gouache wash, zero text and zero numbers",
+      "seed": 728
+    }
+  ],
+  "cover": {
+    "eyebrow": "EXHIBIT B // HIDDEN FEES",
+    "headline": "The Sixty Dollar Ticket",
+    "hero_stat": "{fee_pct} FEES · {checkout_usd} TOTAL",
+    "world": "paper",
+    "scene_graph": {
+      "actors": [
+        {
+          "id": "cov_ticket",
+          "type": "gouache_prop",
+          "slot": "primary",
+          "prop_key": "concert_ticket",
+          "xray_split": 0.45,
+          "shadow": true,
+          "max_height": 380
+        }
+      ]
+    }
+  },
+  "social_metadata": {
+    "youtube_title": "Why A $60 Concert Ticket Costs $90",
+    "instagram_caption": "Sixty dollars on the ticket, ninety at checkout. Send this to someone buying concert seats this week.",
+    "hashtags": ["#exhibitb", "#consumermath", "#hiddenmoney", "#junkfees"],
+    "send_persona": "Friend buying concert tickets this week",
+    "pinned_comment": "What is the worst checkout fee you have paid on a ticket?"
+  },
+  "stages": [
+    {
+      "stage_id": "S1",
+      "world": "paper",
+      "archetype": "grammar_scene",
+      "camera_transition": "dolly",
+      "world_pos": [0, 0],
+      "eyebrow": "EXHIBIT B // HIDDEN FEES",
+      "wit_label": "FACE VALUE VS CHECKOUT",
+      "payload": { "arc_label": "01 STUB", "act_label": "01 STUB" },
+      "scene_graph": {
+        "layout": "solo_center",
+        "actors": [
+          {
+            "id": "s1_hdr",
+            "type": "stat_plate",
+            "slot": "header",
+            "display_style": "editorial_masthead",
+            "headline_serif": "THE TICKET TAX",
+            "ribbon": "BOX OFFICE PRICE",
+            "accent": "brass"
+          },
+          {
+            "id": "s1_ticket",
+            "type": "gouache_prop",
+            "slot": "primary",
+            "prop_key": "concert_ticket",
+            "width_pct": 0.65,
+            "max_height": 410,
+            "bob": true,
+            "shadow": true,
+            "verbs": { "verb": "drop_settle", "distance_px": 70, "dur_f": 12 }
+          },
+          {
+            "id": "s1_price",
+            "type": "stat_plate",
+            "slot": "footer",
+            "eyebrow": "BOX OFFICE",
+            "value": "{face_usd}",
+            "sublabel": "PRINTED ON FRONT",
+            "accent": "brass",
+            "enter_beat": "B02",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 10 }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B01",
+          "text": "Ticket price.",
+          "emphasis_words": ["Ticket", "price"],
+          "hold_ms": 20,
+          "action": { "op": "stage_enter", "target": "s1_ticket" }
+        },
+        {
+          "beat_id": "B02",
+          "text": "Sixty dollars printed on the front.",
+          "emphasis_words": ["Sixty", "dollars", "front"],
+          "hold_ms": 150,
+          "action": { "op": "reveal_price", "target": "s1_price" },
+          "verbs": [
+            { "actor": "s1_ticket", "verb": "ink_annotate", "style": "ruled_box", "delay_f": 4, "dur_f": 16 }
+          ],
+          "camera_cue": { "op": "zoom_in", "target": "s1_ticket", "scale": 1.06, "dur_f": 14 }
+        }
+      ]
+    },
+    {
+      "stage_id": "S2",
+      "world": "slate",
+      "archetype": "grammar_scene",
+      "camera_transition": "hard_ink_cut",
+      "world_pos": [1180, 0],
+      "is_twist_stage": true,
+      "eyebrow": "EXHIBIT B // CHECKOUT",
+      "wit_label": "THIRTY DOLLARS IN JUNK FEES",
+      "payload": { "arc_label": "02 FEES", "act_label": "02 FEES" },
+      "scene_graph": {
+        "layout": "stack_tb",
+        "actors": [
+          {
+            "id": "s2_stat",
+            "type": "stat_plate",
+            "slot": "top",
+            "eyebrow": "CHECKOUT TOTAL",
+            "value": "{checkout_usd}",
+            "sublabel": "PLUS {fee_usd} IN FEES",
+            "accent": "loss",
+            "verbs": { "verb": "ink_wipe", "dir": "ltr", "dur_f": 10 }
+          },
+          {
+            "id": "s2_ticket_xray",
+            "type": "gouache_prop",
+            "slot": "bottom",
+            "prop_key": "concert_ticket",
+            "width_pct": 0.62,
+            "max_height": 360,
+            "bob": true,
+            "shadow": true
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B03",
+          "text": "Ninety at checkout.",
+          "emphasis_words": ["Ninety", "checkout"],
+          "pre_silence_ms": 240,
+          "hold_ms": 50,
+          "action": { "op": "xray_ticket", "target": "s2_ticket_xray" },
+          "verbs": [
+            { "actor": "s2_ticket_xray", "verb": "xray_laser_scan", "dur_f": 20 }
+          ]
+        }
+      ]
+    },
+    {
+      "stage_id": "S3",
+      "world": "daylight",
+      "archetype": "grammar_scene",
+      "camera_transition": "hard_ink_cut",
+      "world_pos": [2360, 0],
+      "eyebrow": "EXHIBIT B // THE RECEIPT",
+      "wit_label": "FIFTY PERCENT TACKED ON",
+      "payload": { "arc_label": "03 MATH", "act_label": "03 MATH" },
+      "scene_graph": {
+        "layout": "stack_tb",
+        "actors": [
+          {
+            "id": "s3_climax",
+            "type": "stat_plate",
+            "slot": "top",
+            "eyebrow": "HIDDEN SURCHARGE",
+            "value": "{fee_pct}",
+            "sublabel": "{fee_usd} TACKED ON",
+            "accent": "loss",
+            "stamp": "EXPOSED",
+            "verbs": { "verb": "stamp_slam", "dur_f": 10 }
+          },
+          {
+            "id": "s3_receipt",
+            "type": "receipt_card",
+            "slot": "bottom",
+            "merchant": "CHECKOUT RECEIPT",
+            "subtitle": "SECTION 104 · ROW G",
+            "rows": [
+              { "label": "FACE VALUE", "value": "{face_usd}" },
+              { "label": "SERVICE FEES", "value": "+{fee_usd}", "accent": "loss", "highlight": true }
+            ],
+            "footer_label": "TOTAL CHARGED",
+            "footer_value": "{checkout_usd}"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "beat_id": "B04",
+          "text": "Same ticket.",
+          "emphasis_words": ["Same", "ticket"],
+          "hold_ms": 0,
+          "action": { "op": "stamp_surcharge", "target": "s3_climax" }
+        }
+      ]
+    }
+  ]
+}

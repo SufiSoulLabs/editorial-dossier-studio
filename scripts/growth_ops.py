@@ -27,13 +27,17 @@ MILESTONES_60D = (
 SWIPE_HDR = "# Winning Hook Swipe File\n\n| Date | Episode | Platform | Archetype | 3s Hold | Sends/Reach | Winning Hook |\n|---|---|---|---|---|---|---|\n"
 
 
+def _ep_key(ep: Any) -> str:
+    return head if (head := (s := str(ep or "")).split("_", 1)[0].lower()).startswith("ep") and head[2:].isdigit() else s
+
 def _read_jsonl(path: Path, *, latest_by_ep_plat: bool = False) -> list[dict[str, Any]]:
     rows = [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()] if path.exists() else []
     if not latest_by_ep_plat:
         return rows
     seen: dict[tuple[Any, Any], dict[str, Any]] = {}
     for r in rows:
-        k = (r.get("episode"), r.get("platform")); seen.pop(k, None); seen[k] = r
+        if "_hook_" not in str(r.get("episode") or ""):
+            k = (_ep_key(r.get("episode")), r.get("platform")); seen.pop(k, None); seen[k] = r
     return list(seen.values())
 
 
@@ -277,16 +281,12 @@ def cmd_diagnose(workspace: Path) -> dict[str, Any]:
     p_rank, h_rank, pl_rank = _rank(by_p), _rank(by_h), _rank(by_pl)
     rem_f = max(0, 100_000 - all_agg["follows"])
     breakouts = max(0, math.ceil((rem_f / max(all_agg["follow_conv_pct"] / 100.0, 0.004)) / 1_500_000)) if rem_f else 0
-    n_eps = max(1, len({r.get("episode") for r in rows}))
+    n_eps = max(1, len({_ep_key(r.get("episode")) for r in rows}))
     mi = next((i for i, m in enumerate(MILESTONES_60D) if n_eps <= m["day"]), len(MILESTONES_60D) - 1)
     pd, pf = (MILESTONES_60D[mi - 1]["day"], MILESTONES_60D[mi - 1]["target_followers"]) if mi else (0, 0)
     pace = "AHEAD_OF_100K_PACE" if all_agg["follows"] >= int(pf + (MILESTONES_60D[mi]["target_followers"] - pf) * min(1.0, (n_eps - pd) / max(1, MILESTONES_60D[mi]["day"] - pd))) else "BEHIND_PACE"
     top_leak = max(((k, v) for k, v in tiers.items() if k.endswith("_LEAK")), key=lambda kv: kv[1], default=("NONE", 0))[0]
-    report = {
-        "episodes_logged": len(rows), "sprint_pace_status": pace, "primary_bottleneck": top_leak,
-        "all_time": all_agg, "rolling_last_7": rec_agg, "breakouts_1_5m_needed": breakouts,
-        "top_pillar": p_rank[0], "top_hook": h_rank[0], "platforms": pl_rank,
-    }
+    report = {"episodes_logged": len(rows), "sprint_pace_status": pace, "primary_bottleneck": top_leak, "all_time": all_agg, "rolling_last_7": rec_agg, "breakouts_1_5m_needed": breakouts, "top_pillar": p_rank[0], "top_hook": h_rank[0], "platforms": pl_rank}
     (workspace / "weekly_postmortem.md").write_text(
         f"# Weekly Growth Post-Mortem ({dt.date.today().isoformat()})\n\n"
         f"- **Pace:** `{pace}` (`{all_agg['follows']:,}` / `100,000` follows across `{len(rows)}` posts | `{all_agg['views']:,}` views)\n"

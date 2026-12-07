@@ -275,10 +275,9 @@ def validate_script(
                 if not {"opening_tail", "closing_lead"}.issubset(roles):
                     errors.append("loop_bridge.enabled=true requires both 'opening_tail' and 'closing_lead' beat loop_roles")
                 else:
-                    s_idx = sent_words.index(split_norm) + 1
                     got_open = [w for b in all_beats if b.get("loop_role") == "opening_tail" for w in _norm_loop(str(b.get("text", "")))]
                     got_close = [w for b in all_beats if b.get("loop_role") in ("closing_lead", "closing_bridge") for w in _norm_loop(str(b.get("text", "")))]
-                    if got_close != sent_words[:s_idx] or got_open != sent_words[s_idx:]:
+                    if not got_close or got_close[-1] != split_norm or got_close + got_open != sent_words:
                         errors.append("loop_bridge.full_sentence does not match closing_lead + opening_tail beat text")
 
     if (ep_num >= 5 or strict_v54) and all_beats and not is_smoke:

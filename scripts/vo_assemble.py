@@ -38,6 +38,7 @@ def split_loop_utterance(
     split_after_word: str,
     sr: int = 48000,
     split_ms_override: float | None = None,
+    split_word_count: int | None = None,
 ) -> tuple[np.ndarray, np.ndarray, float]:
     """Split one continuous spoken sentence at exact CTC word boundary (snapped to zero crossing)."""
     margin = min(int(sr * 0.15), max(1, len(loop_48k) // 4))
@@ -47,7 +48,10 @@ def split_loop_utterance(
     else:
         words = tokenize_spoken_words(full_sentence)
         target = _norm_word(split_after_word)
-        split_pos = next((i + 1 for i, w in enumerate(words) if _norm_word(w) == target), len(words) // 2)
+        if split_word_count is not None and 1 <= split_word_count < len(words) and _norm_word(words[split_word_count - 1]) == target:
+            split_pos = split_word_count
+        else:
+            split_pos = next((i + 1 for i, w in enumerate(words) if _norm_word(w) == target), len(words) // 2)
         frac = max(0.25, min(0.85, split_pos / float(max(1, len(words)))))
         approx_idx = max(1, min(len(loop_48k) - 1, int(round(len(loop_48k) * frac))))
 
@@ -175,12 +179,23 @@ def assemble_vo_stem(
     if loop_cfg.get("enabled") and has_loop_role:
         full_sent = str(loop_cfg["full_sentence"])
         split_word = str(loop_cfg["split_after_word"])
+        close_n = sum(
+            len(tokenize_spoken_words(str(b.get("text", ""))))
+            for st in script.get("stages", [])
+            for b in st.get("beats", [])
+            if b.get("loop_role") in ("closing_lead", "closing_bridge")
+        ) or None
         loop_48k = _synth_with_repeat_guard(
             synth_utterance, apply_pronounce(full_sent, pronounce), "Smooth crisp editorial loop cadence, no pauses or repeats.", sr_target
         )
-        split_ms = find_split_ms(loop_48k, sr_target, full_sent, split_word) if find_split_ms else None
+        split_ms = None
+        if find_split_ms:
+            try:
+                split_ms = find_split_ms(loop_48k, sr_target, full_sent, split_word, close_n)
+            except TypeError:
+                split_ms = find_split_ms(loop_48k, sr_target, full_sent, split_word)
         loop_closing, loop_opening, loop_seam_db = split_loop_utterance(
-            loop_48k, full_sent, split_word, sr=sr_target, split_ms_override=split_ms
+            loop_48k, full_sent, split_word, sr=sr_target, split_ms_override=split_ms, split_word_count=close_n
         )
 
     chunks: list[np.ndarray] = []

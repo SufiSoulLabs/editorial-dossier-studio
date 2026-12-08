@@ -10,25 +10,16 @@
   const GL = () => (typeof window !== "undefined" && window.GrammarLayouts) || (typeof require === "function" ? require("./layouts.js") : null);
 
   function drawMeasuredText(ctx, text, x, y, maxW, opts = {}) {
-    const str = String(text ?? "");
+    const raw = String(text ?? ""), str = raw && AE()?.smartTypo ? AE().smartTypo(raw) : raw;
     if (!str) return null;
-    const align = opts.align || "center";
-    const fontStr = opts.font || '700 24px "IBM Plex Mono", monospace';
-    const sizeMatch = fontStr.match(/(\d+(?:\.\d+)?)px/);
+    const align = opts.align || "center", fontStr = opts.font || '700 24px "IBM Plex Mono", monospace';
+    const sizeMatch = fontStr.match(/(\d+(?:\.\d+)?)px/), minPx = opts.minPx || 13;
     let px = sizeMatch ? parseFloat(sizeMatch[1]) : 24;
-    const minPx = opts.minPx || 13;
-
     ctx.save(); ctx.font = fontStr;
     let w = ctx.measureText(str).width;
-    while (w > maxW && px > minPx) {
-      px = Math.max(minPx, px - 2);
-      ctx.font = fontStr.replace(/(\d+(?:\.\d+)?)px/, `${px}px`);
-      w = ctx.measureText(str).width;
-    }
-    ctx.fillStyle = opts.color || "#161F30";
-    ctx.textAlign = align; ctx.textBaseline = opts.baseline || "alphabetic";
+    while (w > maxW && px > minPx) { px = Math.max(minPx, px - 2); ctx.font = fontStr.replace(/(\d+(?:\.\d+)?)px/, `${px}px`); w = ctx.measureText(str).width; }
+    ctx.fillStyle = opts.color || "#161F30"; ctx.textAlign = align; ctx.textBaseline = opts.baseline || "alphabetic";
     ctx.fillText(str, x, y); ctx.restore();
-
     const left = align === "center" ? x - w / 2 : align === "right" ? x - w : x;
     const rawBox = { left, top: y - px * 0.9, right: left + w, bottom: y + px * 0.25 };
     const mat = typeof ctx.getTransform === "function" ? ctx.getTransform() : null;
@@ -40,17 +31,21 @@
 
   function _wrapLines(ctx, text, maxW, font) {
     ctx.save(); ctx.font = font;
-    const words = String(text || "").split(/\s+/).filter(Boolean);
-    const lines = [];
+    const src = AE()?.smartTypo ? AE().smartTypo(String(text || "")) : String(text || "");
+    const words = src.split(/\s+/).filter(Boolean), lines = [];
     let cur = "";
-    for (const w of words) {
-      const cand = cur ? `${cur} ${w}` : w;
-      if (ctx.measureText(cand).width <= maxW || !cur) cur = cand;
-      else { lines.push(cur); cur = w; }
-    }
+    for (const w of words) { const cand = cur ? `${cur} ${w}` : w; if (ctx.measureText(cand).width <= maxW || !cur) cur = cand; else { lines.push(cur); cur = w; } }
     if (cur) lines.push(cur);
-    ctx.restore();
-    return lines;
+    if (lines.length === 2 && words.length >= 4) {
+      let bestK = -1, bestDiff = Infinity;
+      for (let k = 1; k < words.length; k++) {
+        const w1 = ctx.measureText(words.slice(0, k).join(" ")).width, w2 = ctx.measureText(words.slice(k).join(" ")).width;
+        const score = Math.abs(w1 - w2) + (words.length - k === 1 ? 260 : 0);
+        if (w1 <= maxW && w2 <= maxW && score < bestDiff) { bestDiff = score; bestK = k; }
+      }
+      if (bestK > 0) { lines[0] = words.slice(0, bestK).join(" "); lines[1] = words.slice(bestK).join(" "); }
+    }
+    ctx.restore(); return lines;
   }
 
   const _beatStart = (stage, beatId) => (window.GrammarCinemaActors ? window.GrammarCinemaActors.beatStart(stage, beatId) : -1);
@@ -342,7 +337,7 @@
     ctx.restore();
   }
 
-  const api = { drawMeasuredText, drawStatPlate, receiptCardLayout, renderActor };
+  const api = { drawMeasuredText, wrapLines: _wrapLines, drawStatPlate, receiptCardLayout, renderActor };
   if (typeof window !== "undefined") window.GrammarActors = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

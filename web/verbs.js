@@ -52,7 +52,8 @@
       const fallF = Math.max(6, Math.round(dur * 0.55));
       if (f < fallF) {
         const ft = clamp01(f / fallF), air = 1 - ft * ft;
-        state.dy += -dist * air;
+        const ant = f < 2 ? -Math.sin(((f + 1) / 3) * Math.PI) * 3.5 : 0;
+        state.dy += -dist * air + ant;
         state.vy += (dist / fallF) * 2 * ft * 0.5;
         state.scale *= 1 + 0.055 * air;
         state.rot += -0.028 * air;
@@ -155,11 +156,17 @@
       state.alpha = 0;
       return state;
     }
+    let exitE = 0;
     if (actor.exit_beat) {
       const exIdx = beats.findIndex((b) => b.beat_id === actor.exit_beat);
-      if (exIdx >= 0 && frame >= beats[exIdx].start_frame) {
-        state.alpha = 0;
-        return state;
+      if (exIdx >= 0) {
+        const exStart = beats[exIdx].start_frame;
+        if (frame >= exStart) { state.alpha = 0; return state; }
+        const exitWin = 5;
+        if (exStart - frame < exitWin && exStart - enterStart >= exitWin + 4) {
+          const u = clamp01(1 - (exStart - frame) / exitWin);
+          exitE = u * u * u; // Asymmetric fast cubic ease-in exit (never scale(0))
+        }
       }
     }
 
@@ -179,6 +186,11 @@
           evalVerbNode(state, bv, frame - bt.start_frame, true);
         }
       }
+    }
+    if (exitE > 0) {
+      state.alpha *= 1 - exitE;
+      state.dy -= 12 * exitE;
+      state.scale *= 1 - 0.05 * exitE;
     }
     return state;
   }

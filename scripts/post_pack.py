@@ -18,6 +18,7 @@ import subprocess
 import sys
 from typing import Any
 
+from scripts.ffmpeg_metrics import build_visual_audit_sheet
 from scripts.script_lint import lint_script
 from scripts.validate import validate_script
 
@@ -208,6 +209,14 @@ def generate_post_pack(
         crop_cover_4x5(cover_p, ep_dir / "4_cover_4x5.png", safe_zones_path=safe_zones_path, ffmpeg_bin=ffmpeg_bin)
         written.append("4_cover_4x5.png")
 
+    pixel_checks: dict[str, Any] = {}
+    if (ep_dir / "4_video.mp4").exists():
+        dir_p = ep_dir / "3_direction.json"
+        dir_obj = json.loads(dir_p.read_text(encoding="utf-8")) if dir_p.exists() else None
+        sheet_p, pixel_checks = build_visual_audit_sheet(ep_dir, dir_obj, ffmpeg_bin=ffmpeg_bin)
+        if sheet_p and sheet_p.exists():
+            written.append(sheet_p.name)
+
     qa_p = ep_dir / "5_qa.json"
     qa_doc = json.loads(qa_p.read_text(encoding="utf-8")) if qa_p.exists() else {}
     g1 = (qa_doc.get("gates") or {}).get("gate_1_audio_voice_silence") or {}
@@ -235,6 +244,11 @@ def generate_post_pack(
         f"VMAF `{g4.get('vmaf_mean', 'n/a')}` | OCR `{g4.get('hostile_ocr_legible_frames_pct', 'n/a')}%`"
         if qa_doc else "QA `PENDING` (run Stage 4 `scripts.qa`)"
     )
+    f0_px = pixel_checks.get("frame0") or {}
+    px_line = (
+        f"\n- **Visual Proof Sheet:** `4_visual_audit_sheet.png` | Frame-0 Squint Spread `{f0_px.get('squint_contrast_spread')}` | Right-Rail Std `{f0_px.get('right_rail_std')}`"
+        if f0_px else ""
+    )
     warn_block = ("\n## Pre-Render Viral Lint Warnings\n" + "\n".join(f"- {w}" for w in lint["warnings"]) + "\n") if lint["warnings"] else ""
     var_block = (
         "\n## Trial Reel A/B Hook Matrix (Test T+0h -> Promote Winner T+4h via `growth_ops.py log-ab`)\n"
@@ -250,7 +264,7 @@ def generate_post_pack(
     pack_md = (
         f"# {script.get('title', script['episode_id'])}\n\n"
         f"- **Episode ID:** `{script['episode_id']}` | **Viral Craft Score:** `{lint['viral_score']}/100` ({bd_str})\n"
-        f"- **Spoken Craft:** FK Grade `{lint['fk_grade_level']}` | Specificity `{lint['specificity_per_50w']}/50w` | {qa_line}\n"
+        f"- **Spoken Craft:** FK Grade `{lint['fk_grade_level']}` | Specificity `{lint['specificity_per_50w']}/50w` | {qa_line}{px_line}\n"
         f"- **Deliverables:** `4_video.mp4` | `4_cover.png` (9:16) | `4_cover_4x5.png` (4:5 IG Grid) | `4_captions.srt` | `4_carousel_01..06.png`\n"
         f"- **Target DM-Send Persona:** {send_persona}\n"
         f"{warn_block}{var_block}\n"
@@ -277,6 +291,7 @@ def generate_post_pack(
         "viral_score": lint["viral_score"],
         "written": written,
         "variant_scripts": variant_files,
+        "pixel_checks": pixel_checks,
     }
 
 

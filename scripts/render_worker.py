@@ -17,13 +17,13 @@ import time
 from pathlib import Path
 from typing import Any
 
-from scripts.ffmpeg_metrics import load_thresholds
+from scripts.ffmpeg_metrics import apply_lut_png_bytes, load_thresholds
 
 
 def write_series_lut(out_path: Path, *, noir: bool, size: int = 33) -> Path:
-    """Write a pure-stdlib 3D .cube LUT (day: warm paper shoulder; noir: deep navy + warm gold mids)."""
-    k, top = 0.86, 0.975
-    denom = 1.0 - math.exp(-(1.0 - k) / (top - k))
+    """Write a pure-stdlib 3D .cube LUT with C1 pre-clip highlight shoulder (preserves warm paper/brass hue)."""
+    k, top = 0.86, 0.978
+    span = max(top - k, 1e-5)
     inv_gamma = 1.0 / 0.97
     step = 1.0 / (size - 1)
     lines = [f'TITLE "exhibit-b {"noir" if noir else "day"}"', f"LUT_3D_SIZE {size}"]
@@ -45,11 +45,10 @@ def write_series_lut(out_path: Path, *, noir: bool, size: int = 33) -> Path:
                     delta = (hi * 0.012 + s * -0.004, hi * 0.004, hi * -0.010 + s * 0.010)
                 graded = []
                 for c, d in zip(rgb, delta):
-                    v = max(0.0, min(1.0, c + d))
+                    v = max(0.0, c + d)
                     if v > k:
-                        u = (v - k) / (1.0 - k)
-                        v = k + (top - k) * (1.0 - math.exp(-u * (1.0 - k) / (top - k))) / denom
-                    graded.append(v)
+                        v = k + span * (1.0 - math.exp(-(v - k) / span))
+                    graded.append(min(1.0, v))
                 lines.append(f"{graded[0]:.6f} {graded[1]:.6f} {graded[2]:.6f}")
     out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return out_path
@@ -308,11 +307,12 @@ async def render_all_assets_async(
                             "gutter_warning_count": len(gutter_warnings), "gutter_warnings": gutter_warnings,
                         }
 
-                        # Render 4_cover.png from the exact same template (--mode=cover)
+                        # Render 4_cover.png from the exact same template (--mode=cover) + matching 33^3 film LUT
                         await audit_page.evaluate("() => window.renderCover()")
-                        cover_bytes = await audit_page.screenshot(type="png")
+                        cov_lut = noir_lut if (direction.get("cover") or {}).get("world") == "slate" else day_lut
+                        cover_bytes = apply_lut_png_bytes(await audit_page.screenshot(type="png"), cov_lut)
 
-                        # Optional 6-slide 1080x1350 carousel (--carousel)
+                        # Optional 6-slide 1080x1350 carousel (--carousel) + matching LUT
                         carousel_slides: dict[str, bytes] = {}
                         if render_carousel:
                             c_page = await browser.new_page(viewport={"width": 1080, "height": 1350})
@@ -323,7 +323,8 @@ async def render_all_assets_async(
                             await c_page.evaluate("(d) => window.initDirection(d)", direction)
                             for idx, slide in enumerate((direction.get("carousel") or script.get("carousel") or {}).get("slides", []), start=1):
                                 await c_page.evaluate("(s) => window.renderCarouselSlide(s)", slide)
-                                carousel_slides[f"4_carousel_{idx:02d}.png"] = await c_page.screenshot(type="png")
+                                sl_lut = noir_lut if (slide.get("world") == "slate") else day_lut
+                                carousel_slides[f"4_carousel_{idx:02d}.png"] = apply_lut_png_bytes(await c_page.screenshot(type="png"), sl_lut)
                             await c_page.close()
                         await browser.close()
                 finally:

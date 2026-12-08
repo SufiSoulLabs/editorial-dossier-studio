@@ -31,6 +31,8 @@ from scripts.voice_dsp import (
     pitch_shift_resample,
     resolve_coda_start_s,
     synthesize_act2_pulse,
+    synthesize_pre_twist_riser,
+    synthesize_room_tone,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -126,13 +128,14 @@ def synthesize_3act_score(
         if silence_window_ms and (twist_s - 0.15) <= t <= (twist_end_s + 0.02):
             t += beat_s
             continue
+        t_h = max(0.0, t + math.sin(step * 12.9898) * 0.007)  # +-7ms deterministic chamber humanization
         if t < twist_s:
             act2 = t >= dur_s * 0.24
             if step % p_stride == 0:
-                _place(piano_bus, piano_note(motif[step % len(motif)]), t, gain=0.18 if act2 else 0.14, max_dur_s=beat_s * 2.4)
+                _place(piano_bus, piano_note(motif[step % len(motif)]), t_h, gain=0.18 if act2 else 0.14, max_dur_s=beat_s * 2.4)
             if step % b_stride == 0:
                 b_midi = bass_seq[(step // b_stride) % len(bass_seq)]
-                _place(bass_bus, bass_note(b_midi), t, gain=0.34 if act2 else 0.26, max_dur_s=beat_s * 1.9)
+                _place(bass_bus, bass_note(b_midi), t_h, gain=0.34 if act2 else 0.26, max_dur_s=beat_s * 1.9)
         elif not resolved and abs(t - (twist_end_s + 0.05)) < beat_s:
             resolved = True
             for midi, vel in profile["resolve_chord"]:
@@ -143,13 +146,13 @@ def synthesize_3act_score(
             if step % 2 == 0:
                 chord = coda_chords[(step // 2) % len(coda_chords)]
                 for ci, midi in enumerate(chord):
-                    _place(piano_bus, piano_note(midi), t, gain=0.14 - 0.015 * ci, max_dur_s=beat_s * 2.8)
+                    _place(piano_bus, piano_note(midi), t_h, gain=0.14 - 0.015 * ci, max_dur_s=beat_s * 2.8)
         else:
             if step % p_stride == 0:
-                _place(piano_bus, piano_note(reprise[step % len(reprise)]), t, gain=0.15, max_dur_s=beat_s * 2.2)
+                _place(piano_bus, piano_note(reprise[step % len(reprise)]), t_h, gain=0.15, max_dur_s=beat_s * 2.2)
             if step % b_stride == 0 and (t + beat_s * 1.6) < coda_s:
                 b_midi = bass_seq[0] if (step // b_stride) % 2 == 0 else bass_seq[-1]
-                _place(bass_bus, bass_note(b_midi), t, gain=0.25, max_dur_s=beat_s * 1.6)
+                _place(bass_bus, bass_note(b_midi), t_h, gain=0.25, max_dur_s=beat_s * 1.6)
         t += beat_s
         step += 1
 
@@ -253,20 +256,15 @@ def mix_and_master_episode(
             foley_bus[:, ch] = 0.86 * hp + 0.14 * wet
     foley_bus += dry_foley
 
-    # Subtle 550ms rising low-end tension swell right before the 260ms twist silence
-    if silence_win and silence_win[0] > 600.0:
-        sw_end = int(round(silence_win[0] * SR / 1000.0))
-        sw_len = int(SR * 0.55)
-        sw_start = max(0, sw_end - sw_len)
-        t_sw = np.linspace(0.0, 1.0, sw_end - sw_start, dtype=np.float32)
-        swell = (t_sw**2.6) * np.sin(2.0 * np.pi * (73.4 * t_sw * 0.55)) * 0.045
-        foley_bus[sw_start:sw_end] += swell[:, None]
+    # 1.0s bandpass-swept dark-room tension riser into the 260ms twist silence vacuum
+    if silence_win:
+        foley_bus += synthesize_pre_twist_riser(n_samples, silence_win[0], ir=ir, sr=SR)
 
-    # Combine VO (close-mic centered) + subtle score bed (-12.4 dB below VO) + Stereo Foley
+    # Combine VO (close-mic centered) + subtle score bed (-12.4 dB below VO) + Stereo Foley + -52 dBFS studio air
     score_norm = score / (float(np.sqrt(np.mean(score**2))) + 1e-9)
     vo_rms = float(np.sqrt(np.mean(vo_mono**2))) + 1e-9
     bed_scaled = score_norm * (vo_rms * 0.24)  # ~-12.4 dB below dry VO, preserves LRA 4.0-7.5 LU
-    mix = vo_stereo + bed_scaled + foley_bus * (vo_rms / 0.18)  # track VO level so Foley/sub_boom never blast quiet TTS
+    mix = vo_stereo + bed_scaled + foley_bus * (vo_rms / 0.18) + synthesize_room_tone(n_samples, sr=SR)
 
     # Enforce sample-exact pre-twist hard silence window across ALL stems
     if silence_win:

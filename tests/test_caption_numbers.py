@@ -187,3 +187,18 @@ def test_hardcoded_episode_maps_deleted_from_kinetic_widgets() -> None:
     for legacy_name in ("SINGLE_MAP", "PHRASE_MAP", "PCT_MAP"):
         assert legacy_name not in src, f"Legacy lookup map {legacy_name} must be deleted from web/kinetic_widgets.js"
     assert "formatDisplayWords" in src
+
+
+def test_casual_hundreds_and_frame0_track_matte_wipe_no_flash() -> None:
+    assert _display_str("One eighty listed online.") == "180 listed online."
+    assert _display_str("Two twenty-five at checkout.") == "225 at checkout."
+    assert _display_str("two thirty-five dollars") == "$235"
+    # Frame 0 with delayed word start (120ms) must still settle at --wipe:100.0% and emit data-w for ::after track-matte
+    html = _node_eval(
+        "console.log(JSON.stringify(KW.renderCenteredCaptions(INPUT, 0, 30, false)));",
+        {"words": [{"display": "Hotel", "start_ms": 120, "end_ms": 420}, {"display": "rate.", "start_ms": 420, "end_ms": 700}]},
+    )
+    assert 'data-w="Hotel"' in html and "--wipe:100.0%;" in html and "translateY(0.0px)" in html
+    css = (ROOT / "web/scene.html").read_text(encoding="utf-8")
+    assert ".cap-w.active::after" in css and "clip-path: inset(0 calc(100% - var(--wipe, 100%)) 0 0)" in css
+

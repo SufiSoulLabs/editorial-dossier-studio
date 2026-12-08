@@ -321,10 +321,12 @@ async def render_all_assets_async(
                             await c_page.goto(url, wait_until="networkidle")
                             await c_page.evaluate("() => document.fonts.ready")
                             await c_page.evaluate("(d) => window.initDirection(d)", direction)
+                            stage_worlds = {str(s.get("stage_id", "")): s.get("world") for s in (direction.get("stages") or [])}
                             for idx, slide in enumerate((direction.get("carousel") or script.get("carousel") or {}).get("slides", []), start=1):
                                 await c_page.evaluate("(s) => window.renderCarouselSlide(s)", slide)
-                                sl_lut = noir_lut if (slide.get("world") == "slate") else day_lut
-                                carousel_slides[f"4_carousel_{idx:02d}.png"] = apply_lut_png_bytes(await c_page.screenshot(type="png"), sl_lut)
+                                dom_sl = await c_page.evaluate("() => document.getElementById('stage-root')?.className.includes('world-slate')")
+                                is_sl = dom_sl if isinstance(dom_sl, bool) else (slide.get("world") == "slate" or slide.get("kind") == "dossier_stamp" or (slide.get("kind") == "cover" and cov_lut == noir_lut) or stage_worlds.get(str(slide.get("ref", ""))) == "slate")
+                                carousel_slides[f"4_carousel_{idx:02d}.png"] = apply_lut_png_bytes(await c_page.screenshot(type="png"), noir_lut if is_sl else day_lut)
                             await c_page.close()
                         await browser.close()
                 finally:

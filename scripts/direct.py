@@ -138,6 +138,8 @@ def compile_direction(
                 b_out["verbs"] = beat["verbs"]
             if "camera_cue" in beat:
                 b_out["camera_cue"] = beat["camera_cue"]
+            if "light_shift" in beat:
+                b_out["light_shift"] = bool(beat["light_shift"])
             stage_beats_out.append(b_out)
 
         st_out: dict[str, Any] = {

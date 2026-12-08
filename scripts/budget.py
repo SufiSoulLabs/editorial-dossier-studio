@@ -34,7 +34,18 @@ def load_budget(path: Path = DEFAULT_BUDGET_PATH) -> dict[str, Any]:
 
 
 def save_budget(data: dict[str, Any], path: Path = DEFAULT_BUDGET_PATH) -> None:
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    import os
+    import tempfile
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(data, indent=2) + "\n")
+        os.replace(tmp_name, path)
+    except Exception:
+        Path(tmp_name).unlink(missing_ok=True)
+        raise
 
 
 def current_month_key(now: dt.datetime | None = None) -> str:
@@ -58,7 +69,7 @@ def check_budget_before_dispatch(
     soft_halt = float(data.get("soft_halt_usd", 20.0))
     ceiling = float(data.get("monthly_free_ceiling_usd", 30.0))
     spent = round(float(data.get("months", {}).get(month or current_month_key(), {}).get("total_usd", 0.0)), 6)
-    est_cost = round(float(est_seconds) * float(rates[tier]), 6)
+    est_cost = round(max(0.0, float(est_seconds)) * float(rates[tier]), 6)
     projected = round(spent + est_cost, 6)
 
     if projected >= ceiling:

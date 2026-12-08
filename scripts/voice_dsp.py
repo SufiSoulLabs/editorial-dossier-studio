@@ -272,3 +272,55 @@ def resolve_coda_start_s(
                 return cand
     return max(twist_end_s + 1.8, dur_s * 0.78)
 
+
+def synthesize_room_tone(total_samples: int, sr: int = 48000, level_dbfs: float = -52.0) -> np.ndarray:
+    """Deterministic band-limited (180-2400 Hz) analog studio air floor so pre-twist silence vacuum hits harder."""
+    if total_samples < 32:
+        return np.zeros((total_samples, 2), dtype=np.float32)
+    rng = np.random.default_rng(4207)
+    raw = rng.standard_normal((total_samples, 2)).astype(np.float64)
+    b, a = butter(2, [180.0 / (0.5 * sr), 2400.0 / (0.5 * sr)], btype="band")
+    out = np.empty((total_samples, 2), dtype=np.float32)
+    for ch in range(2):
+        filt = filtfilt(b, a, raw[:, ch])
+        rms = float(np.sqrt(np.mean(filt * filt))) + 1e-12
+        out[:, ch] = (filt * ((10.0 ** (level_dbfs / 20.0)) / rms)).astype(np.float32)
+    return out
+
+
+def synthesize_pre_twist_riser(
+    total_samples: int,
+    twist_start_ms: float,
+    ir: np.ndarray | None = None,
+    sr: int = 48000,
+) -> np.ndarray:
+    """1.0s rising filtered air + low harmonic tension swell routed through dark-room IR into twist silence."""
+    from scipy.signal import fftconvolve
+
+    bus = np.zeros((total_samples, 2), dtype=np.float32)
+    if twist_start_ms <= 600.0:
+        return bus
+    sw_end = min(total_samples, int(round(twist_start_ms * sr / 1000.0)))
+    sw_start = max(0, sw_end - int(sr * 1.0))
+    n = sw_end - sw_start
+    if n < 64:
+        return bus
+    u = np.linspace(0.0, 1.0, n, dtype=np.float32)
+    env = (u**2.4) * np.minimum(1.0, (1.0 - u) * 35.0)
+    rng = np.random.default_rng(9103)
+    noise = rng.standard_normal(n).astype(np.float64)
+    b_lo, a_lo = butter(2, [180.0 / (0.5 * sr), 900.0 / (0.5 * sr)], btype="band")
+    b_hi, a_hi = butter(2, [600.0 / (0.5 * sr), 2600.0 / (0.5 * sr)], btype="band")
+    air = (1.0 - u) * filtfilt(b_lo, a_lo, noise) + u * filtfilt(b_hi, a_hi, noise)
+    air = air / (float(np.sqrt(np.mean(air * air))) + 1e-9)
+    tone = np.sin(2.0 * np.pi * (68.0 + 36.0 * u) * u)
+    sig = (0.018 * air + 0.036 * tone).astype(np.float32) * env
+    if ir is not None and len(ir) > 16:
+        for ch in range(2):
+            wet = fftconvolve(sig, ir[:, ch], mode="full")[:n].astype(np.float32)
+            bus[sw_start:sw_end, ch] = 0.65 * sig + 0.35 * wet
+    else:
+        bus[sw_start:sw_end] = sig[:, None]
+    return bus
+
+

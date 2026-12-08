@@ -17,11 +17,20 @@
     return 1 - Math.exp(-zeta * wn * p) * (Math.cos(wd * p) + (zeta / Math.sqrt(1 - zeta * zeta)) * Math.sin(wd * p));
   };
 
+  function smartTypo(s) {
+    const raw = String(s == null ? "" : s);
+    if (!raw || /https?:\/\//i.test(raw)) return raw;
+    return raw.replace(/\.\.\./g, "\u2026").replace(/(^|\s)--(?=\s|$)/g, "$1\u2014").replace(/(\d)\s*-\s*(\d)/g, "$1\u2013$2")
+      .replace(/(^|[\s(\[{—–])'(?=\d{2}s\b)/gi, "$1\u2019").replace(/(^|[\s(\[{—–])"(?=\S)/g, "$1\u201C")
+      .replace(/"/g, "\u201D").replace(/(^|[\s(\[{—–])'(?=\S)/g, "$1\u2018").replace(/'/g, "\u2019");
+  }
+
   function computeCamera(frame, spec = {}) {
-    // Organic Lissajous handheld micro-drift so frame is never frozen
-    const driftX = Math.sin(frame * 0.055) * 3.2 + Math.cos(frame * 0.029) * 1.8;
-    const driftY = Math.cos(frame * 0.047) * 2.8 + Math.sin(frame * 0.023) * 1.5;
-    const driftRot = Math.sin(frame * 0.038) * 0.0022;
+    // 3-octave incommensurate documentary handheld drift (zero periodic Lissajous loop)
+    const t = frame / 30.0;
+    const driftX = (Math.sin(t * 1.13) * 0.55 + Math.sin(t * 2.71 + 1.3) * 0.30 + Math.sin(t * 4.37 + 2.6) * 0.15) * 4.2;
+    const driftY = (Math.cos(t * 0.97 + 0.5) * 0.55 + Math.sin(t * 2.33 + 0.8) * 0.30 + Math.cos(t * 3.89) * 0.15) * 3.4;
+    const driftRot = (Math.sin(t * 0.73 + 0.9) * 0.65 + Math.cos(t * 1.91 + 2.1) * 0.35) * 0.0024;
     const shakeRel = spec.shakeRel ?? 99, shakeAmp = spec.shakeAmp ?? 0;
     const decay = shakeRel < 14 ? Math.exp(-shakeRel * 0.28) : 0;
     const shakeX = shakeAmp * decay * Math.sin(shakeRel * 3.1);
@@ -94,8 +103,8 @@
     ctx.fillStyle = sun; ctx.fillRect(-120, -120, 1320, 2160);
     ctx.restore();
 
-    // 12fps Stop-Motion Archival Paper-Fiber Boil
-    const boilStep = Math.floor(frame / 2.5);
+    // Exact 15fps "On Twos" Stop-Motion Archival Paper-Fiber Boil (zero 3-2-3-2 stutter at 30fps)
+    const boilStep = Math.floor(frame / 2);
     ctx.save(); ctx.fillStyle = "rgba(72,46,24,0.042)";
     for (let i = 0; i < 60; i++) {
       const px = hash(boilStep * 101 + i * 7) * 1080, py = hash(boilStep * 197 + i * 13) * 1920;
@@ -301,7 +310,7 @@
   }
 
   function applyPrintCraftPass(ctx, frame, cam, isSlate) {
-    const pat = _getPaperPattern(ctx), boil = Math.floor(frame / 2.5);
+    const pat = _getPaperPattern(ctx), boil = Math.floor(frame / 2);
     ctx.save();
     ctx.globalCompositeOperation = isSlate ? "soft-light" : "multiply";
     ctx.globalAlpha = isSlate ? 0.14 : 0.16;
@@ -328,7 +337,7 @@
   }
 
   const api = {
-    clamp01, lerp, hash, easeOutExpo, aeEase, dampedSpring,
+    clamp01, lerp, hash, easeOutExpo, aeEase, dampedSpring, smartTypo,
     computeCamera, applyCam, withMotionTrail, drawDraftingPaper, drawStudioHorizon, drawSlateStudio,
     drawHighlighter, drawMarkerCircle, drawCurvedArrow, drawDiagonalWipe, clipWipeRegion, drawStoryLight,
     drawIrisWipe, applyPrintCraftPass,

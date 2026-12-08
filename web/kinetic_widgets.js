@@ -19,7 +19,8 @@
   const YEAR_CUES = new Set(["in", "since", "by", "from", "until", "before", "after", "during", "through", "year", "circa"]);
 
   function esc(str) {
-    return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const raw = typeof window !== "undefined" && window.AECore?.smartTypo ? window.AECore.smartTypo(str) : String(str ?? "");
+    return raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
   function beatState(stage, frame) {

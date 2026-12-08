@@ -178,7 +178,7 @@ def audit_max_static_hold(
 
 
 def audit_motion_energy(vid_path: Path, *, fps: int = 30, w: int = 108, h: int = 192) -> dict[str, Any]:
-    """Measure hard cuts, still-frame share, and mean frame-difference energy (exhibit-b benchmark metric)."""
+    """Measure hard cuts, still-frame share, and p10/p95 dynamic motion-energy pacing arc."""
     import numpy as np
 
     proc = subprocess.run(
@@ -192,14 +192,122 @@ def audit_motion_energy(vid_path: Path, *, fps: int = 30, w: int = 108, h: int =
     f_bytes = w * h
     n_frames = len(proc.stdout) // f_bytes
     if n_frames < 2:
-        return {"frames": n_frames, "hard_cuts": 0, "still_pct": 100.0, "median_diff": 0.0, "mean_energy": 0.0}
+        return {
+            "frames": n_frames, "hard_cuts": 0, "still_pct": 100.0, "median_diff": 0.0, "mean_energy": 0.0,
+            "p10_floor": 0.0, "p95_peak": 0.0, "peak_to_floor_ratio": 1.0, "rest_ratio_pct": 100.0,
+        }
     frames = np.frombuffer(proc.stdout[: n_frames * f_bytes], dtype=np.uint8).reshape(n_frames, h, w).astype(np.float32)
     diff = np.abs(np.diff(frames, axis=0)).mean(axis=(1, 2))
+    p10 = float(np.percentile(diff, 10))
+    p95 = float(np.percentile(diff, 95))
     return {
         "frames": n_frames,
         "hard_cuts": int((diff > 18.0).sum()),
         "still_pct": round(float((diff < 0.25).mean() * 100.0), 1),
         "median_diff": round(float(np.median(diff)), 2),
         "mean_energy": round(float(diff.mean()), 2),
+        "p10_floor": round(p10, 3),
+        "p95_peak": round(p95, 3),
+        "peak_to_floor_ratio": round(p95 / max(p10, 0.05), 2),
+        "rest_ratio_pct": round(float((diff < 0.60).mean() * 100.0), 1),
     }
+
+
+def apply_lut_png_bytes(png_bytes: bytes, lut_path: Path, ffmpeg_bin: str = "ffmpeg") -> bytes:
+    """Apply the exact same 33^3 tetrahedral .cube LUT to a PNG cover/slide so packaging matches video 100%."""
+    if not png_bytes.startswith(b"\x89PNG") or not lut_path.exists():
+        return png_bytes
+    l_p = lut_path.as_posix().replace(":", r"\:")
+    proc = subprocess.run(
+        [
+            ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-f", "image2pipe", "-vcodec", "png", "-i", "pipe:0",
+            "-vf", f"lut3d=file='{l_p}':interp=tetrahedral", "-f", "image2pipe", "-vcodec", "png", "pipe:1",
+        ],
+        input=png_bytes,
+        capture_output=True,
+        check=True,
+    )
+    return proc.stdout if len(proc.stdout) > 100 else png_bytes
+
+
+def check_frame_pixel_integrity(img_path: Path, ffmpeg_bin: str = "ffmpeg") -> dict[str, float]:
+    """Independent zero-Pillow pixel check: full_std, right-rail clutter std, and 90x160 squint-test hierarchy."""
+    import numpy as np
+
+    rgb_raw = subprocess.run(
+        [ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-i", str(img_path), "-vf", "scale=180:320", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"],
+        capture_output=True, check=True,
+    ).stdout
+    arr = np.frombuffer(rgb_raw[: 180 * 320 * 3], dtype=np.uint8).reshape(320, 180, 3).astype(np.float32)
+    full_std = round(float(arr.std()), 2)
+    right_std = round(float(arr[int(320 * 0.14) : int(320 * 0.72), int(180 * 0.87) : int(180 * 0.99)].std()), 2)
+    sq_raw = subprocess.run(
+        [ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-i", str(img_path), "-vf", "scale=90:160,format=gray", "-f", "rawvideo", "pipe:1"],
+        capture_output=True, check=True,
+    ).stdout
+    squint = np.frombuffer(sq_raw[: 90 * 160], dtype=np.uint8).reshape(160, 90).astype(np.float32)
+    stage_sq = squint[16:124, 5:82]
+    squint_spread = round(float(np.percentile(stage_sq, 95) - np.percentile(stage_sq, 5)), 1)
+    return {"full_std": full_std, "right_rail_std": right_std, "squint_contrast_spread": squint_spread}
+
+
+def build_visual_audit_sheet(
+    ep_dir: Path,
+    direction: dict[str, Any] | None = None,
+    *,
+    ffmpeg_bin: str = "ffmpeg",
+) -> tuple[Path | None, dict[str, dict[str, float]]]:
+    """Build 4-panel (2x2) 4_visual_audit_sheet.png via pure FFmpeg (Frame 0, Cover, Twist, Final Frame)."""
+    import tempfile
+
+    vid_p = ep_dir / "4_video.mp4"
+    if not vid_p.exists():
+        return None, {}
+    fps = float((direction or {}).get("fps") or 30.0)
+    total_f = int((direction or {}).get("total_frames") or 0)
+    dur_s = total_f / fps if total_f > 0 else 10.0
+    if total_f <= 0:
+        try:
+            dur_s = float(
+                subprocess.run(
+                    ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(vid_p)],
+                    capture_output=True, text=True, check=True,
+                ).stdout.strip()
+            )
+        except Exception:
+            dur_s = 10.0
+    twist_t = max(0.2, dur_s * 0.62)
+    for st in (direction or {}).get("stages") or []:
+        if st.get("world") == "slate":
+            s0, s1 = int(st.get("start_frame") or 0), int(st.get("end_frame") or 0)
+            twist_t = (s0 + max(1, (s1 - s0)) * 0.55) / fps
+            break
+    twist_t = min(max(0.1, twist_t), max(0.1, dur_s - 0.15))
+
+    with tempfile.TemporaryDirectory() as td:
+        f0_p, ft_p, fe_p = Path(td) / "f0.png", Path(td) / "ft.png", Path(td) / "fe.png"
+        for args, dst in (
+            (["-ss", "0.000", "-i", str(vid_p)], f0_p),
+            (["-ss", f"{twist_t:.3f}", "-i", str(vid_p)], ft_p),
+            (["-sseof", "-0.15", "-i", str(vid_p)], fe_p),
+        ):
+            subprocess.run([ffmpeg_bin, "-y", "-hide_banner", "-loglevel", "error", *args, "-frames:v", "1", str(dst)], check=True)
+        checks = {
+            "frame0": check_frame_pixel_integrity(f0_p, ffmpeg_bin=ffmpeg_bin),
+            "twist": check_frame_pixel_integrity(ft_p, ffmpeg_bin=ffmpeg_bin),
+        }
+        cov_p = ep_dir / "4_cover_4x5.png" if (ep_dir / "4_cover_4x5.png").exists() else ep_dir / "4_cover.png"
+        p1 = cov_p if cov_p.exists() else ft_p
+        out_p = ep_dir / "4_visual_audit_sheet.png"
+        fit = "scale=360:640:force_original_aspect_ratio=decrease,pad=360:640:(ow-iw)/2:(oh-ih)/2:#131720,pad=380:660:10:10:#0F1117"
+        fc = f"[0:v]{fit}[a];[1:v]{fit}[b];[2:v]{fit}[c];[3:v]{fit}[d];[a][b][c][d]xstack=inputs=4:layout=0_0|w0_0|0_h0|w0_h0[out]"
+        subprocess.run(
+            [
+                ffmpeg_bin, "-y", "-hide_banner", "-loglevel", "error",
+                "-i", str(f0_p), "-i", str(p1), "-i", str(ft_p), "-i", str(fe_p),
+                "-filter_complex", fc, "-map", "[out]", "-frames:v", "1", str(out_p),
+            ],
+            check=True,
+        )
+        return out_p, checks
 

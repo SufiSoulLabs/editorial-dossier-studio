@@ -138,20 +138,21 @@
       });
     }
     const liveVal = mut.active && actor.mutated_value ? actor.mutated_value : _liveCountValue(actor, motion);
-    const valSize = compactBreak ? 76 : isClimax ? 116 : framelessHdr ? 62 : compactStamp ? (actor.sublabel ? 40 : 44) : actor.framed === false ? 78 : plateH < 155 ? 54 : rect.w < 340 ? 60 : 84;
-    const valY = compactBreak ? py + 122 : isClimax ? py + 186 : framelessHdr ? py + 108 : compactStamp ? (actor.sublabel ? py + 64 : py + 74) : py + Math.round(plateH / 2) + Math.round(valSize * 0.30);
+    const by = compactBreak ? py + plateH - 114 : py + 414, bH = compactBreak ? 102 : 114;
+    const valSize = compactBreak ? (plateH < 380 ? 58 : 76) : isClimax ? 116 : framelessHdr ? 62 : compactStamp ? (actor.sublabel ? 40 : 44) : actor.framed === false ? 78 : plateH < 155 ? 54 : rect.w < 340 ? 60 : 84;
+    const valY = compactBreak ? (plateH < 380 ? py + 94 : py + 122) : isClimax ? py + 186 : framelessHdr ? py + 108 : compactStamp ? (actor.sublabel ? py + 64 : py + 74) : py + Math.round(plateH / 2) + Math.round(valSize * 0.30);
     const valColor = th.statPlateValueColor(isClimax, effAccent, isSlate);
     drawMeasuredText(ctx, liveVal, rect.cx, valY, rect.w - 32, { font: `700 ${valSize}px "IBM Plex Mono", monospace`, color: valColor });
     if (actor.sublabel) {
-      const subY = compactBreak ? py + (actor.stamp ? 236 : 184) : hasBreak ? py + 356 : !isClimax && actor.stamp ? (compactStamp ? py + 94 : py + plateH - 58) : py + plateH - (isClimax ? 34 : 18);
+      const subY = compactBreak ? by - 12 : hasBreak ? py + 356 : !isClimax && actor.stamp ? (compactStamp ? py + 94 : py + plateH - 58) : py + plateH - (isClimax ? 34 : 18);
       drawMeasuredText(ctx, actor.sublabel, rect.cx, subY, rect.w - 28, {
-        font: `700 ${isClimax ? 22 : compactStamp ? 16 : 18}px "IBM Plex Mono", monospace`, color: pal.sublabel,
+        font: `700 ${isClimax && !(compactBreak && plateH < 380) ? 22 : compactStamp ? 16 : 18}px "IBM Plex Mono", monospace`, color: pal.sublabel,
       });
     }
     if (actor.stamp && (motion.stampProg ?? 1) > 0.05) {
       const sp = motion.stampProg ?? 1;
       ctx.save();
-      ctx.translate(rect.cx, compactBreak ? py + 184 : isClimax ? py + 278 : py + plateH - (compactStamp ? 22 : 28));
+      ctx.translate(rect.cx, compactBreak ? (actor.sublabel ? by - 46 : by - 26) : isClimax ? py + 278 : py + plateH - (compactStamp ? 22 : 28));
       ctx.rotate(compactStamp ? -0.02 : -0.055); ctx.scale(1.3 - 0.3 * sp, 1.3 - 0.3 * sp); ctx.globalAlpha *= sp;
       ctx.strokeStyle = pal.loss; ctx.lineWidth = isClimax ? 3.2 : 2.2;
       const bw = Math.min(rect.w - 40, isClimax ? 376 : 240), bh = isClimax && !compactBreak ? 48 : (compactStamp ? 26 : 32);
@@ -163,7 +164,6 @@
     }
     if (hasBreak && (motion.stampProg ?? 1) > 0.05) {
       const bp = motion.stampProg ?? 1;
-      const by = compactBreak ? py + plateH - 122 : py + 414, bH = compactBreak ? 108 : 114;
       const colW = Math.floor((rect.w - 24) / actor.breakdown.length);
       ctx.save(); ctx.globalAlpha *= bp;
       ctx.strokeStyle = pal.divider; ctx.lineWidth = 1.4;
@@ -172,8 +172,8 @@
       actor.breakdown.forEach((b, i) => {
         const bx = rect.x + 12 + Math.round(colW * (i + 0.5));
         const bcol = th.accentColor(b.accent, isSlate);
-        drawMeasuredText(ctx, b.label || "", bx, by + 34, colW - 14, { font: '700 22px "IBM Plex Mono", monospace', color: pal.muted });
-        drawMeasuredText(ctx, b.value || "", bx, by + 84, colW - 14, { font: '700 32px "IBM Plex Mono", monospace', color: bcol });
+        drawMeasuredText(ctx, b.label || "", bx, by + (compactBreak ? 30 : 34), colW - 14, { font: '700 22px "IBM Plex Mono", monospace', color: pal.muted });
+        drawMeasuredText(ctx, b.value || "", bx, by + (compactBreak ? 78 : 84), colW - 14, { font: '700 32px "IBM Plex Mono", monospace', color: bcol });
       });
       ctx.restore();
     }

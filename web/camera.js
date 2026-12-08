@@ -167,7 +167,10 @@
       ctx.beginPath(); ctx.rect(safe.x, safe.y - 6, safe.w, safe.h + 12); ctx.clip();
       ctx.translate(cue.cx, cue.cy); ctx.scale(cue.scale, cue.scale); ctx.translate(-cue.cx, -cue.cy);
     }
-    for (const a of actors) if (a.type !== "connector_arrow" && a.type !== "kinetic_intercut") GA().renderActor(ctx, a, actorRects[a.id], actorRects, motions[a.id], frame, isSlate, stage);
+    for (const a of actors) if (a.type !== "connector_arrow" && a.type !== "kinetic_intercut") {
+      const m = (zoomed && a.type === "gouache_prop" && motions[a.id]?.cueZoom > 1.002) ? Object.assign({}, motions[a.id], { cueZoom: Math.max(1.0, motions[a.id].cueZoom / cue.scale) }) : motions[a.id];
+      GA().renderActor(ctx, a, actorRects[a.id], actorRects, m, frame, isSlate, stage);
+    }
     for (const a of actors) if (a.type === "connector_arrow") GA().renderActor(ctx, a, null, actorRects, motions[a.id], frame, isSlate, stage);
     ctx.restore();
   }

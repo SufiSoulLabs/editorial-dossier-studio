@@ -62,7 +62,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: budget.json
-          key: reel-maker-budget-${{ github.run_id }}
+          key: reel-maker-budget-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             reel-maker-budget-
 
@@ -71,7 +71,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: episodes/${{ steps.ep_meta.outputs.props_ep }}/props
-          key: reel-maker-props-${{ steps.ep_meta.outputs.props_ep }}-${{ hashFiles(format('episodes/{0}/1_script.json', steps.ep_meta.outputs.props_ep), 'scripts/prop_gen.py') }}
+          key: reel-maker-props-${{ steps.ep_meta.outputs.props_ep }}-${{ hashFiles(format('episodes/{0}/1_script.json', inputs.episode_id), 'scripts/prop_gen.py') }}
           restore-keys: |
             reel-maker-props-${{ steps.ep_meta.outputs.props_ep }}-
 
@@ -93,7 +93,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: episodes/${{ steps.ep_meta.outputs.props_ep }}/props
-          key: reel-maker-props-${{ steps.ep_meta.outputs.props_ep }}-${{ hashFiles(format('episodes/{0}/1_script.json', steps.ep_meta.outputs.props_ep), 'scripts/prop_gen.py') }}
+          key: reel-maker-props-${{ steps.ep_meta.outputs.props_ep }}-${{ hashFiles(format('episodes/{0}/1_script.json', inputs.episode_id), 'scripts/prop_gen.py') }}
 
       - name: Stage 1A/1B Audio (Modal T4 Qwen3 Ryan + local $0 score_engine) & Stage 2 Direct
         env:
@@ -153,7 +153,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: budget.json
-          key: reel-maker-budget-${{ github.run_id }}
+          key: reel-maker-budget-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload Episode Artifacts (props, 2_vo_dry.wav, 2_audio.wav, 4_video.mp4, 4_cover.png, 4_cover_4x5.png, 4_captions.srt, 4_post_pack.md, 5_qa.json)
         if: always()

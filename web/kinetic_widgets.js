@@ -130,7 +130,8 @@
           const tail = _parsePairTail(flat, p, allowYear);
           if (!tail) break;
           const sameWord = flat[tail.next - 1].wIdx === startW, nextScale = tail.next < flat.length && flat[tail.next].tok in SCALES;
-          const casualHundred = current >= 1 && current <= 9 && flat[tail.next - 1].isLast;
+          const nextTok = flat[tail.next]?.tok;
+          const casualHundred = current >= 1 && current <= 9 && flat[tail.next - 1].isLast && nextTok !== "dollar" && nextTok !== "month";
           if (!nextScale && !(allowYear && flat[tail.next - 1].isLast) && !casualHundred && (!sameWord || current >= 19)) break;
           if (allowYear && !nextScale) isYear = true;
           current = current * 100 + tail.val; paired = true; p = tail.next;
@@ -152,7 +153,7 @@
     if (!lastTok || !lastTok.isLast) return null;
     const endW = lastTok.wIdx, val = total + current;
     if (isDollar || unitSuffix) isYear = false;
-    else if (val === 2000 && !hasDecimal && endW === startW && toks[startW].low === "two-thousand") isYear = true;
+    else if (!hasDecimal && val >= 2000 && val <= 2099 && ((endW === startW && toks[startW].low === "two-thousand") || (startW > 0 && YEAR_CUES.has(toks[startW - 1].low)))) isYear = true;
     if (!hasScale && !hasDecimal && !isDollar && !unitSuffix && !isYear && val >= 0 && val <= 10) return null;
 
     let numStr;

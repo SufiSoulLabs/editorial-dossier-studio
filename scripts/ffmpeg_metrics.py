@@ -52,14 +52,6 @@ def measure_ebur128_ffmpeg(wav_path: Path, ffmpeg_bin: str = "ffmpeg") -> dict[s
     }
 
 
-def _lane2_stage_std(img_path: Path) -> float:
-    import numpy as np
-    from PIL import Image
-
-    arr = np.asarray(Image.open(img_path).convert("RGB"), dtype=np.float32)
-    return round(float(np.std(arr[378:1206, 64:888])), 2)
-
-
 def audit_cut_and_tail_frames(
     vid_path: Path,
     direction: dict[str, Any],
@@ -68,13 +60,22 @@ def audit_cut_and_tail_frames(
     ocr_fn: Any = None,
     min_std: float = 12.0,
 ) -> dict[str, Any]:
-    """Verify non-blank final frame AND +-6 frame windows around EVERY stage cut."""
+    """Verify non-blank true final frame AND +-6 frame windows around EVERY stage cut."""
+    import numpy as np
+
     tail_p = tmp_dir / "final_frame.png"
-    subprocess.run(
-        ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-sseof", "-0.15", "-i", str(vid_path), "-frames:v", "1", str(tail_p)],
+    tail_proc = subprocess.run(
+        [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-sseof", "-0.25", "-i", str(vid_path),
+            "-filter_complex", "[0:v]reverse,split[png][raw];[raw]crop=824:828:64:378[crop]",
+            "-map", "[png]", "-frames:v", "1", str(tail_p),
+            "-map", "[crop]", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1",
+        ],
+        capture_output=True,
         check=True,
     )
-    tail_std = _lane2_stage_std(tail_p)
+    tail_arr = np.frombuffer(tail_proc.stdout[: 824 * 828 * 3], dtype=np.uint8).astype(np.float32)
+    tail_std = round(float(np.std(tail_arr)), 2) if tail_arr.size else 0.0
     tail_ocr_ok = True
     if ocr_fn is not None:
         tail_ocr, _ = ocr_fn(str(tail_p))
@@ -289,7 +290,7 @@ def build_visual_audit_sheet(
         for args, dst in (
             (["-ss", "0.000", "-i", str(vid_p)], f0_p),
             (["-ss", f"{twist_t:.3f}", "-i", str(vid_p)], ft_p),
-            (["-sseof", "-0.15", "-i", str(vid_p)], fe_p),
+            (["-sseof", "-0.25", "-i", str(vid_p), "-vf", "reverse"], fe_p),
         ):
             subprocess.run([ffmpeg_bin, "-y", "-hide_banner", "-loglevel", "error", *args, "-frames:v", "1", str(dst)], check=True)
         checks = {

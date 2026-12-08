@@ -11,6 +11,7 @@
   const GA = () => window.GrammarActors;
 
   const CONTINUOUS_MODES = new Set(["pan", "dolly", "zoom_detail"]);
+  const WIPE_MODES = new Set(["crimson_slash", "paper_pull", "hard_ink_cut"]);
 
   function _worldPos(stage, idx) {
     if (Array.isArray(stage?.world_pos) && stage.world_pos.length === 2) {
@@ -163,51 +164,27 @@
     const zoomed = cue.scale > 1.002;
     ctx.save();
     if (zoomed) {
-      ctx.beginPath();
-      ctx.rect(safe.x, safe.y - 6, safe.w, safe.h + 12);
-      ctx.clip();
-      ctx.translate(cue.cx, cue.cy);
-      ctx.scale(cue.scale, cue.scale);
-      ctx.translate(-cue.cx, -cue.cy);
+      ctx.beginPath(); ctx.rect(safe.x, safe.y - 6, safe.w, safe.h + 12); ctx.clip();
+      ctx.translate(cue.cx, cue.cy); ctx.scale(cue.scale, cue.scale); ctx.translate(-cue.cx, -cue.cy);
     }
-
-    for (const a of actors) {
-      if (a.type !== "connector_arrow" && a.type !== "kinetic_intercut") {
-        GA().renderActor(ctx, a, actorRects[a.id], actorRects, motions[a.id], frame, isSlate, stage);
-      }
-    }
-    for (const a of actors) {
-      if (a.type === "connector_arrow") {
-        GA().renderActor(ctx, a, null, actorRects, motions[a.id], frame, isSlate, stage);
-      }
-    }
+    for (const a of actors) if (a.type !== "connector_arrow" && a.type !== "kinetic_intercut") GA().renderActor(ctx, a, actorRects[a.id], actorRects, motions[a.id], frame, isSlate, stage);
+    for (const a of actors) if (a.type === "connector_arrow") GA().renderActor(ctx, a, null, actorRects, motions[a.id], frame, isSlate, stage);
     ctx.restore();
   }
 
   function _activeIntercutWorld(stage, motions) {
-    const actors = stage?.scene_graph?.actors || [];
-    for (const a of actors) {
-      if (a.type !== "kinetic_intercut") continue;
-      if (motions[a.id]?.alpha > 0.05) return a.world_override || "slate";
-    }
+    for (const a of (stage?.scene_graph?.actors || [])) if (a.type === "kinetic_intercut" && motions[a.id]?.alpha > 0.05) return a.world_override || "slate";
     return null;
   }
 
   function _drawTransitionOverlay(ctx, mode, prog) {
-    const A = AE();
     if (prog >= 1 || prog <= 0) return;
-    if (mode === "crimson_slash") {
-      A.drawDiagonalWipe(ctx, prog, "#C62828", "#F2C56B");
-    } else if (mode === "paper_pull") {
-      A.drawDiagonalWipe(ctx, prog, "#EFE9DC", "#C62828");
-    } else if (mode === "hard_ink_cut") {
-      A.drawDiagonalWipe(ctx, prog, "#141F33", "#F2C56B");
-    }
+    const cols = { crimson_slash: ["#C62828", "#F2C56B"], paper_pull: ["#EFE9DC", "#C62828"], hard_ink_cut: ["#141F33", "#F2C56B"] }[mode];
+    if (cols) AE().drawDiagonalWipe(ctx, prog, cols[0], cols[1]);
   }
 
   function renderStage(ctx, stage, frame, dir) {
-    const A = AE();
-    const stages = dir?.stages || [];
+    const A = AE(), stages = dir?.stages || [];
     const stIdx = Math.max(0, stages.findIndex((s) => s.stage_id === stage.stage_id));
     const prevStage = stIdx > 0 ? stages[stIdx - 1] : null;
     const nextStage = stIdx + 1 < stages.length ? stages[stIdx + 1] : null;
@@ -216,75 +193,88 @@
     const sg = stage.scene_graph || {};
     const transMode = stage.camera_transition || sg.camera_transition || (stIdx === 0 ? "cold_open" : "paper_pull");
     const nextMode = nextStage ? (nextStage.camera_transition || nextStage.scene_graph?.camera_transition || "paper_pull") : null;
-
-    const tw = dir?.twist_silence_window_ms;
-    const ms = (frame / (dir?.fps || 30)) * 1000.0;
+    const tw = dir?.twist_silence_window_ms, ms = (frame / (dir?.fps || 30)) * 1000.0;
     const inVacuum = Boolean(tw && ms >= tw.start_ms && ms <= tw.end_ms);
 
     const curEval = _evalStageActors(stage, frame);
-    const intercutWorld = _activeIntercutWorld(stage, curEval.motions);
-    const world = intercutWorld || stage.world || "daylight";
+    const world = _activeIntercutWorld(stage, curEval.motions) || stage.world || "daylight";
     const isSlate = world === "slate";
     const [curWx, curWy] = _worldPos(stage, stIdx);
     const [prevWx, prevWy] = prevStage ? _worldPos(prevStage, stIdx - 1) : [curWx, curWy];
-
     const transFrames = CONTINUOUS_MODES.has(transMode) ? 18 : 7;
     const isContinuous = Boolean(prevStage && prevStage.scene_graph && CONTINUOUS_MODES.has(transMode) && stRel < transFrames);
     const tp = isContinuous ? A.aeEase(A.clamp01(stRel / transFrames)) : 1;
-
-    const camWorldX = isContinuous ? A.lerp(prevWx, curWx, tp) : curWx;
-    const camWorldY = isContinuous ? A.lerp(prevWy, curWy, tp) : curWy;
-    const baseZoom = transMode === "dolly"
-      ? A.lerp(0.95, 1.02, A.easeOutExpo(stRel / Math.max(24, stDur)))
-      : transMode === "zoom_detail"
-      ? A.lerp(0.93, 1.05, A.easeOutExpo(stRel / 22))
-      : 1.0 + 0.024 * A.clamp01(stRel / Math.max(30, stDur));
-
-    const cam = A.computeCamera(frame, {
-      x: 0, y: 0, zoom: baseZoom,
-      shakeAmp: curEval.shakeAmp, shakeRel: curEval.shakeRel, rgbSplit: curEval.rgbSplit,
-    });
+    const camWorldX = isContinuous ? A.lerp(prevWx, curWx, tp) : curWx, camWorldY = isContinuous ? A.lerp(prevWy, curWy, tp) : curWy;
+    const baseZoom = transMode === "dolly" ? A.lerp(0.95, 1.02, A.easeOutExpo(stRel / Math.max(24, stDur)))
+      : transMode === "zoom_detail" ? A.lerp(0.93, 1.05, A.easeOutExpo(stRel / 22)) : 1.0 + 0.024 * A.clamp01(stRel / Math.max(30, stDur));
+    const cam = A.computeCamera(frame, { x: 0, y: 0, zoom: baseZoom, shakeAmp: curEval.shakeAmp, shakeRel: curEval.shakeRel, rgbSplit: curEval.rgbSplit });
     const bgCam = Object.assign({}, cam, { x: -(camWorldX % 1080) * 0.25, y: -(camWorldY % 1920) * 0.25 });
 
     const holdPrevChrome = Boolean(isContinuous && prevStage && tp < 0.5);
     const bgWorld = holdPrevChrome ? (prevStage.world || world) : world;
-    if (bgWorld === "slate") {
-      A.drawSlateStudio(ctx, frame, bgCam, inVacuum ? 1 : 0);
-    } else {
-      A.drawDraftingPaper(ctx, frame, bgCam, bgWorld);
-      if (sg.horizon_y) A.drawStudioHorizon(ctx, sg.horizon_y, bgCam, bgWorld);
-    }
-
-    // Outgoing actors ALWAYS stay clamped alive >= cut (never erased into a blank frame during silence vacuum!)
-    const safe = GL().SAFE;
-    const safePivot = { cx: safe.x + safe.w / 2, cy: safe.y + safe.h / 2 };
+    const safe = GL().SAFE, safePivot = { cx: safe.x + safe.w / 2, cy: safe.y + safe.h / 2 };
     const fgCam = Object.assign({}, cam, { zoom: Math.min(1.0, cam.zoom) });
-    ctx.save();
-    A.applyCam(ctx, fgCam, 1.0, safePivot);
-    if (isContinuous && prevStage) {
-      window.__AUDIT_SKIP_CANVAS_TEXT__ = true;
-      ctx.save();
-      ctx.translate(prevWx - camWorldX, prevWy - camWorldY);
-      _renderSceneGraphActors(ctx, prevStage, Math.max(prevStage.start_frame, (prevStage.end_frame || 1) - 1), prevStage.world === "slate");
-      ctx.restore();
-      window.__AUDIT_SKIP_CANVAS_TEXT__ = false;
-    }
-    ctx.save();
-    ctx.translate(curWx - camWorldX, curWy - camWorldY);
-    if (isContinuous) window.__AUDIT_SKIP_CANVAS_TEXT__ = true;
-    if (inVacuum) ctx.globalAlpha *= 0.88;
-    _renderSceneGraphActors(ctx, stage, frame, isSlate, curEval);
-    window.__AUDIT_SKIP_CANVAS_TEXT__ = false;
-    ctx.restore();
-    ctx.restore();
 
-    // Atomic cut-straddling wipes across [cut - 5f, cut + 7f] (12f total, peak opacity covers exact cut frame)
-    if (nextStage && nextMode && !CONTINUOUS_MODES.has(nextMode)) {
-      const preLead = frame - ((nextStage.start_frame || 0) - 5);
-      if (preLead > 0 && preLead <= 5) _drawTransitionOverlay(ctx, nextMode, preLead / 12);
-    }
-    if (!CONTINUOUS_MODES.has(transMode) && stIdx > 0 && stRel < 7) {
-      _drawTransitionOverlay(ctx, transMode, (stRel + 5) / 12);
+    // Cut-straddling split wipe [cut - 5f, cut + 7f]: old world right, new world revealed left under diagonal band
+    const preLead = nextStage && nextMode && WIPE_MODES.has(nextMode) ? frame - ((nextStage.start_frame || 0) - 5) : 0;
+    const hasPreWipe = preLead > 0 && preLead <= 5 && Boolean(nextStage?.scene_graph);
+    const hasPostWipe = WIPE_MODES.has(transMode) && stIdx > 0 && stRel < 7 && Boolean(prevStage?.scene_graph);
+    const wipeProg = hasPreWipe ? preLead / 12 : hasPostWipe ? (stRel + 5) / 12 : 0;
+    const wipeMode = hasPreWipe ? nextMode : hasPostWipe ? transMode : null;
+
+    const _storyK = (stObj, fAt, w, nxtObj) => {
+      if (w === "slate" || typeof A.drawStoryLight !== "function") return 0;
+      let k = nxtObj?.world === "slate" ? A.aeEase(A.clamp01((fAt - ((nxtObj.start_frame || 0) - 42)) / 42)) : 0;
+      for (const bt of (stObj?.beats || [])) if (bt.light_shift && fAt >= bt.start_frame) k = Math.max(k, A.aeEase(A.clamp01((fAt - bt.start_frame) / 42)));
+      return k;
+    };
+    const _drawWorldBg = (w, stObj, vac) => {
+      if (w === "slate") A.drawSlateStudio(ctx, frame, bgCam, vac ? 1 : 0);
+      else { A.drawDraftingPaper(ctx, frame, bgCam, w); if (stObj?.scene_graph?.horizon_y) A.drawStudioHorizon(ctx, stObj.scene_graph.horizon_y, bgCam, w); }
+    };
+    const _drawStageLayer = (stObj, fAt, w, ev, skipAudit, nxtObj) => {
+      ctx.save();
+      if (skipAudit) window.__AUDIT_SKIP_CANVAS_TEXT__ = true;
+      _drawWorldBg(w, stObj, !skipAudit && inVacuum);
+      ctx.save(); A.applyCam(ctx, fgCam, 1.0, safePivot);
+      if (!skipAudit && inVacuum) ctx.globalAlpha *= 0.88;
+      _renderSceneGraphActors(ctx, stObj, fAt, w === "slate", ev);
+      ctx.restore();
+      const sk = _storyK(stObj, fAt, w, nxtObj);
+      if (sk > 0.01) A.drawStoryLight(ctx, sk);
+      if (skipAudit) window.__AUDIT_SKIP_CANVAS_TEXT__ = false;
+      ctx.restore();
+    };
+
+    if (wipeMode && typeof A.clipWipeRegion === "function") {
+      const outSt = hasPreWipe ? stage : prevStage, inSt = hasPreWipe ? nextStage : stage;
+      const outF = hasPreWipe ? frame : Math.max(prevStage.start_frame, (prevStage.end_frame || 1) - 1);
+      const inF = hasPreWipe ? (nextStage.start_frame || 0) : frame;
+      ctx.save(); A.clipWipeRegion(ctx, wipeProg, false);
+      _drawStageLayer(outSt, outF, hasPreWipe ? world : (prevStage.world || "daylight"), hasPreWipe ? curEval : null, !hasPreWipe, inSt);
+      ctx.restore();
+      ctx.save(); A.clipWipeRegion(ctx, wipeProg, true);
+      _drawStageLayer(inSt, inF, hasPreWipe ? (nextStage.world || "daylight") : world, hasPreWipe ? null : curEval, hasPreWipe, hasPreWipe ? null : nextStage);
+      ctx.restore();
+      _drawTransitionOverlay(ctx, wipeMode, wipeProg);
+    } else {
+      _drawWorldBg(bgWorld, stage, inVacuum);
+      ctx.save(); A.applyCam(ctx, fgCam, 1.0, safePivot);
+      if (isContinuous && prevStage) {
+        window.__AUDIT_SKIP_CANVAS_TEXT__ = true;
+        ctx.save(); ctx.translate(prevWx - camWorldX, prevWy - camWorldY);
+        _renderSceneGraphActors(ctx, prevStage, Math.max(prevStage.start_frame, (prevStage.end_frame || 1) - 1), prevStage.world === "slate");
+        ctx.restore(); window.__AUDIT_SKIP_CANVAS_TEXT__ = false;
+      }
+      ctx.save(); ctx.translate(curWx - camWorldX, curWy - camWorldY);
+      if (isContinuous) window.__AUDIT_SKIP_CANVAS_TEXT__ = true;
+      if (inVacuum) ctx.globalAlpha *= 0.88;
+      _renderSceneGraphActors(ctx, stage, frame, isSlate, curEval);
+      window.__AUDIT_SKIP_CANVAS_TEXT__ = false;
+      ctx.restore(); ctx.restore();
+      const sk = _storyK(stage, frame, bgWorld, nextStage);
+      if (sk > 0.01) A.drawStoryLight(ctx, sk);
+      if (wipeMode) _drawTransitionOverlay(ctx, wipeMode, wipeProg);
     }
 
     let overlayHtml = "";
@@ -293,52 +283,20 @@
     if (inVacuum && rawVac !== "") {
       const vacW = (180 + 120 * Math.abs(Math.sin(frame * 0.25))).toFixed(0);
       const lbl = (rawVac || "AUDITING TRUE COST").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-      const lblCol = bgWorld === "slate" ? "" : ' style="color:#161F30;"';
-      const ruleCol = bgWorld === "slate" ? "" : "background:#8C5E08;";
+      const lblCol = bgWorld === "slate" ? "" : ' style="color:#161F30;"', ruleCol = bgWorld === "slate" ? "" : "background:#8C5E08;";
       overlayHtml = `<div class="hud-safe vacuum-bar" style="top:340px;"><div class="vac-lbl tabular"${lblCol}>${lbl}</div><div class="vac-rule" style="width:${vacW}px;${ruleCol}"></div></div>`;
     }
-
-    // Sync folio header swap cleanly to the pan midpoint (tp >= 0.5) so headers never flash 8f early
-    return {
-      worldOverride: bgWorld,
-      cam,
-      overlayHtml,
-      chromeStage: holdPrevChrome ? prevStage : stage,
-      chromeStIdx: holdPrevChrome ? stIdx - 1 : stIdx,
-    };
+    return { worldOverride: bgWorld, cam, overlayHtml, chromeStage: holdPrevChrome ? prevStage : stage, chromeStIdx: holdPrevChrome ? stIdx - 1 : stIdx };
   }
 
   function renderCover(ctx, dir) {
-    const A = AE();
-    const cover = dir?.cover || {};
-    const world = cover.world || "daylight";
-    const isSlate = world === "slate";
-    const cam = A.computeCamera(0, {});
-
+    const A = AE(), cover = dir?.cover || {}, world = cover.world || "daylight", isSlate = world === "slate", cam = A.computeCamera(0, {});
     if (isSlate) A.drawSlateStudio(ctx, 0, cam, 0);
-    else {
-      A.drawDraftingPaper(ctx, 0, cam, world);
-      A.drawStudioHorizon(ctx, 1320, cam, world);
-    }
-
-    const sg = cover.scene_graph || {};
-    const actors = sg.actors || [];
-    const slots = GL().solveCoverSlots(actors);
-    const actorRects = {};
-    for (const a of actors) {
-      if (a.type !== "connector_arrow") actorRects[a.id] = slots[a.slot || "center"] || slots.center;
-    }
-    const baseMotion = GV().defaultState();
-    for (const a of actors) {
-      if (a.type !== "connector_arrow") {
-        GA().renderActor(ctx, a, actorRects[a.id], actorRects, baseMotion, 0, isSlate);
-      }
-    }
-    for (const a of actors) {
-      if (a.type === "connector_arrow") {
-        GA().renderActor(ctx, a, null, actorRects, baseMotion, 0, isSlate);
-      }
-    }
+    else { A.drawDraftingPaper(ctx, 0, cam, world); A.drawStudioHorizon(ctx, 1320, cam, world); }
+    const actors = (cover.scene_graph || {}).actors || [], slots = GL().solveCoverSlots(actors), actorRects = {}, baseMotion = GV().defaultState();
+    for (const a of actors) if (a.type !== "connector_arrow") actorRects[a.id] = slots[a.slot || "center"] || slots.center;
+    for (const a of actors) if (a.type !== "connector_arrow") GA().renderActor(ctx, a, actorRects[a.id], actorRects, baseMotion, 0, isSlate);
+    for (const a of actors) if (a.type === "connector_arrow") GA().renderActor(ctx, a, null, actorRects, baseMotion, 0, isSlate);
     A.applyPrintCraftPass(ctx, 0, cam, isSlate);
   }
 

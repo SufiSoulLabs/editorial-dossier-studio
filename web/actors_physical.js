@@ -286,17 +286,27 @@
         ctx.fillStyle = isSlate ? "#070B14" : "#161F30";
         ctx.fillRect(rx, ry, rw, rh);
       } else if (style === "burn") {
-        // Narrator's match-burn strike: ash darkens left-to-right with glowing amber ember edge (exhibit-b)
-        const bx = tx - tw * 0.52, by = ty - th * 0.42, bw = tw * 1.04, bh = th * 0.84;
+        // Narrator's match-burn: jagged mottled ash char, glowing ember strip & rising flakes (exhibit-b)
+        const H = AE().hash, bx = tx - tw * 0.52, by = ty - th * 0.42, bw = tw * 1.04, bh = th * 0.84;
         const ex = bx + bw * Math.min(1, prog);
-        ctx.fillStyle = isSlate ? "rgba(10,12,16,0.72)" : "rgba(43,42,42,0.56)";
-        ctx.fillRect(bx, by, ex - bx, bh);
+        ctx.fillStyle = isSlate ? "rgba(12,14,18,0.82)" : "rgba(38,35,33,0.74)";
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(ex, by);
+        for (let s = 1; s <= 5; s++) ctx.lineTo(ex + (H(s * 17.3 + tw) - 0.5) * 9, by + (bh * s) / 6);
+        ctx.lineTo(ex, by + bh); ctx.lineTo(bx, by + bh); ctx.closePath(); ctx.fill();
+        for (let i = 0; i < 14; i++) {
+          const sx = bx + H(i * 11.7 + 3) * Math.max(1, ex - bx - 4), sy = by + H(i * 23.1 + 7) * (bh - 4);
+          ctx.fillStyle = i % 3 === 0 ? "rgba(130,124,116,0.52)" : "rgba(18,16,15,0.68)";
+          ctx.fillRect(sx, sy, 2 + H(i * 5.9) * 5, 2 + H(i * 9.3) * 4);
+        }
         if (prog < 0.98) {
-          const eg = ctx.createRadialGradient(ex, ty, 2, ex, ty, 22);
-          eg.addColorStop(0, "rgba(255,176,84,0.95)");
-          eg.addColorStop(0.48, "rgba(255,96,38,0.45)");
-          eg.addColorStop(1, "rgba(255,96,38,0)");
-          ctx.fillStyle = eg; ctx.fillRect(ex - 22, ty - 24, 44, 48);
+          const eg = ctx.createRadialGradient(ex, ty, 2, ex, ty, 24);
+          eg.addColorStop(0, "rgba(255,212,120,0.96)"); eg.addColorStop(0.45, "rgba(235,88,32,0.55)"); eg.addColorStop(1, "rgba(235,88,32,0)");
+          ctx.fillStyle = eg; ctx.fillRect(ex - 24, ty - 26, 48, 52);
+          for (let f = 0; f < 8; f++) {
+            const lift = 6 + H(f * 31.1) * 24 * prog, fx = ex - 6 - H(f * 13.7) * 28;
+            ctx.fillStyle = f < 3 ? "rgba(255,148,66,0.75)" : "rgba(92,86,80,0.62)";
+            ctx.fillRect(fx, by - lift, 2.5, 2.5);
+          }
         }
       } else if (style === "circle") {
         const endA = -Math.PI * 0.85 + prog * Math.PI * 2.18;

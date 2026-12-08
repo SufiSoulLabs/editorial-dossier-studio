@@ -83,14 +83,21 @@ def build_grade_filter(direction: dict[str, Any], day_lut: Path, noir_lut: Path)
                         windows.append((b_s, vis_e))
                     break
     d_p, n_p = day_lut.as_posix().replace(":", r"\:"), noir_lut.as_posix().replace(":", r"\:")
-    tail = "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p"
+    film = (
+        "split[fx][fy];"
+        "[fy]format=gbrp,curves=all='0/0 0.74/0 1/1',gblur=sigma=20,colorchannelmixer=rr=1:gg=0.78:bb=0.50[fh];"
+        "[fx]format=gbrp[fr];"
+        "[fr][fh]blend=all_mode=screen:all_opacity=0.16,"
+        "curves=master='0/0.012 0.25/0.24 0.75/0.77 1/0.988',"
+        "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p"
+    )
     if not windows:
-        return f"[0:v]lut3d=file='{d_p}':interp=tetrahedral,{tail}[v]"
+        return f"[0:v]lut3d=file='{d_p}':interp=tetrahedral[g0];[g0]{film}[v]"
     expr = "+".join(f"gte(n,{a})*lt(n,{b})" for a, b in windows)
     return (
         f"[0:v]split[ga][gb];[ga]lut3d=file='{d_p}':interp=tetrahedral[gd];"
         f"[gb]lut3d=file='{n_p}':interp=tetrahedral[gn];"
-        f"[gd][gn]overlay=enable='{expr}',{tail}[v]"
+        f"[gd][gn]overlay=enable='{expr}'[g0];[g0]{film}[v]"
     )
 
 

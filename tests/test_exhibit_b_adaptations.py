@@ -253,3 +253,69 @@ def test_number_read_music_dip_and_33_cube_lut_default(tmp_path: Path) -> None:
     lut33 = write_series_lut(tmp_path / "day33.cube", noir=False)
     assert len(lut33.read_text(encoding="utf-8").splitlines()) == 2 + 33**3
 
+
+def test_wave2_filmic_halation_split_wipe_story_light_noir_floor_and_ash_burn(tmp_path: Path) -> None:
+    day = write_series_lut(tmp_path / "day.cube", noir=False, size=17)
+    noir = write_series_lut(tmp_path / "noir.cube", noir=True, size=17)
+    fc_day = build_grade_filter({"stages": [{"stage_id": "S1", "world": "daylight", "start_frame": 0, "end_frame": 30}]}, day, noir)
+    assert "gblur=sigma=20" in fc_day and "blend=all_mode=screen:all_opacity=0.16" in fc_day and "curves=master=" in fc_day
+    out_mp4 = tmp_path / "film_day.mp4"
+    subprocess.run(
+        ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=128x128:rate=30:duration=1",
+         "-filter_complex", fc_day, "-map", "[v]", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(out_mp4)],
+        check=True,
+    )
+    assert out_mp4.exists() and out_mp4.stat().st_size > 1000
+
+    js = r"""
+    global.window = global;
+    require('./web/ae_core.js'); require('./web/theme.js'); require('./web/layouts.js');
+    require('./web/verbs.js'); require('./web/actors_physical.js');
+    const GS = require('./web/camera.js'), A = window.AECore;
+    let clips = 0, storyCalls = 0, wipes = 0, bgWorlds = [], noirGrads = 0;
+    A.drawDraftingPaper = (_c, _f, _cm, w) => bgWorlds.push(w);
+    A.drawSlateStudio = () => bgWorlds.push('slate');
+    A.drawStudioHorizon = () => {};
+    const origClip = A.clipWipeRegion, origStory = A.drawStoryLight, origWipe = A.drawDiagonalWipe;
+    A.clipWipeRegion = (ctx, p, inc) => { clips++; origClip(ctx, p, inc); };
+    A.drawStoryLight = (ctx, k) => { storyCalls++; origStory(ctx, k); };
+    A.drawDiagonalWipe = (ctx, p, a, b) => { wipes++; origWipe(ctx, p, a, b); };
+    window.GrammarActors = { renderActor() {} };
+
+    const ops = { rects: 0, lines: 0, grads: 0 };
+    const ctx = {
+      globalAlpha: 1, globalCompositeOperation: 'source-over', fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt', lineJoin: 'miter',
+      save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+      beginPath() {}, closePath() {}, moveTo() {}, lineTo() { ops.lines++; }, rect() {}, clip() {}, fill() {}, stroke() {},
+      fillRect() { ops.rects++; },
+      createRadialGradient() { ops.grads++; noirGrads++; return { addColorStop() {} }; },
+      createPattern() { return {}; },
+    };
+    const s1 = { stage_id: 'S1', world: 'paper', start_frame: 0, end_frame: 90, camera_transition: 'cold_open',
+      scene_graph: { layout: 'solo_center', actors: [{ id: 'a1', type: 'stat_plate', slot: 'primary' }] },
+      beats: [{ beat_id: 'B01', start_frame: 0, end_frame: 90 }] };
+    const s2 = { stage_id: 'S2', world: 'slate', start_frame: 90, end_frame: 180, camera_transition: 'hard_ink_cut',
+      scene_graph: { layout: 'solo_center', actors: [{ id: 'a2', type: 'stat_plate', slot: 'primary' }] },
+      beats: [{ beat_id: 'B02', start_frame: 90, end_frame: 180 }] };
+    // Mid-wipe frame (cut + 1f): both paper (outgoing) & slate (incoming) render under 2 diagonal clips + storyLight
+    GS.renderStage(ctx, s2, 91, { stages: [s1, s2], fps: 30 });
+    // Pre-cut storyLight frame (cut - 10f)
+    GS.renderStage(ctx, s1, 80, { stages: [s1, s2], fps: 30 });
+    // Noir lamp-pool floor inside applyPrintCraftPass
+    noirGrads = 0;
+    global.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} }) }) };
+    A.applyPrintCraftPass(ctx, 10, { x: 0, y: 0, zoom: 1, rot: 0 }, true);
+    const burnStart = { ...ops };
+    window.GrammarPhysicalActors.drawInkAnnotation(ctx, { type: 'stat_plate' }, { x: 100, y: 400, w: 500, h: 300, cx: 350, cy: 550 }, { annotations: [{ spec: { style: 'burn' }, prog: 0.65 }] }, false);
+    console.log(JSON.stringify({
+      clips, storyCalls, wipes, bgWorlds, noirGrads,
+      burnLines: ops.lines - burnStart.lines, burnRects: ops.rects - burnStart.rects, burnGrads: ops.grads - burnStart.grads,
+    }));
+    """
+    res = json.loads(subprocess.check_output(["node", "-e", js], cwd=ROOT, text=True))
+    assert res["clips"] == 2 and res["wipes"] == 1
+    assert "paper" in res["bgWorlds"] and "slate" in res["bgWorlds"]
+    assert res["storyCalls"] >= 2 and res["noirGrads"] >= 1
+    assert res["burnLines"] >= 6 and res["burnRects"] >= 20 and res["burnGrads"] >= 1
+
+

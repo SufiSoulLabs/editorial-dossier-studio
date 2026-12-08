@@ -240,6 +240,35 @@
     ctx.closePath(); ctx.fill(); ctx.restore();
   }
 
+  // Clip to incoming (left) or outgoing (right) side of drawDiagonalWipe's center seam (exhibit-b slashSeamAt)
+  function clipWipeRegion(ctx, p, revealIncoming) {
+    const xLead = lerp(-420, 1520, aeEase(clamp01(p)));
+    const topX = xLead + 170, botX = xLead - 210;
+    ctx.beginPath();
+    if (revealIncoming) {
+      ctx.moveTo(-1000, 0); ctx.lineTo(topX, 0); ctx.lineTo(botX, 1920); ctx.lineTo(-1000, 1920);
+    } else {
+      ctx.moveTo(topX, 0); ctx.lineTo(2200, 0); ctx.lineTo(2200, 1920); ctx.lineTo(botX, 1920);
+    }
+    ctx.closePath(); ctx.clip();
+  }
+
+  // Plot-driven daylight cooling & iris closing before a Noir twist (exhibit-b storyLight)
+  function drawStoryLight(ctx, k) {
+    const a = clamp01(k);
+    if (a <= 0.01) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = `rgba(188,204,228,${(0.24 * a).toFixed(3)})`;
+    ctx.fillRect(0, 0, 1080, 1920);
+    const g = ctx.createRadialGradient(486, 768, 190, 486, 768, 1140);
+    g.addColorStop(0, "rgba(255,255,255,0)");
+    g.addColorStop(0.45, `rgba(46,54,74,${(0.10 * a).toFixed(3)})`);
+    g.addColorStop(1, `rgba(46,54,74,${(0.38 * a).toFixed(3)})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1920);
+    ctx.restore();
+  }
+
   // AE Expanding Golden-Ring Iris Wipe (S3 -> S4 reveal)
   function drawIrisWipe(ctx, p, outerColor = "#172236") {
     if (p <= 0.001 || p >= 0.999) return;
@@ -279,6 +308,17 @@
     ctx.translate((boil * 29) % 180, (boil * 47) % 180);
     ctx.fillStyle = pat; ctx.fillRect(-180, -180, 1440, 2280); ctx.restore();
 
+    if (isSlate) {
+      // 2-stop Noir lamp-pool falloff so cards sit in one warm pool, never flat on dark blue (exhibit-b NOIR_FLOOR)
+      ctx.save();
+      const nf = ctx.createRadialGradient(468, 760, 240, 486, 820, 1080);
+      nf.addColorStop(0, "rgba(2,5,12,0)");
+      nf.addColorStop(0.52, "rgba(2,5,12,0.16)");
+      nf.addColorStop(1, "rgba(2,5,12,0.46)");
+      ctx.fillStyle = nf; ctx.fillRect(0, 0, 1080, 1920);
+      ctx.restore();
+    }
+
     ctx.save(); applyCam(ctx, cam, 1.22);
     ctx.strokeStyle = isSlate ? "rgba(242,197,107,0.22)" : "rgba(22,31,48,0.16)"; ctx.lineWidth = 2;
     [[46, 248], [916, 248], [46, 1404], [916, 1404]].forEach(([mx, my]) => {
@@ -290,7 +330,7 @@
   const api = {
     clamp01, lerp, hash, easeOutExpo, aeEase, dampedSpring,
     computeCamera, applyCam, withMotionTrail, drawDraftingPaper, drawStudioHorizon, drawSlateStudio,
-    drawHighlighter, drawMarkerCircle, drawCurvedArrow, drawDiagonalWipe,
+    drawHighlighter, drawMarkerCircle, drawCurvedArrow, drawDiagonalWipe, clipWipeRegion, drawStoryLight,
     drawIrisWipe, applyPrintCraftPass,
   };
   if (typeof window !== "undefined") window.AECore = api;

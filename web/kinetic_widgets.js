@@ -129,9 +129,9 @@
           const allowYear = (current === 19 || current === 20) && startW > 0 && YEAR_CUES.has(toks[startW - 1].low);
           const tail = _parsePairTail(flat, p, allowYear);
           if (!tail) break;
-          const sameWord = flat[tail.next - 1].wIdx === startW;
-          const nextScale = tail.next < flat.length && flat[tail.next].tok in SCALES;
-          if (!nextScale && !(allowYear && flat[tail.next - 1].isLast) && (!sameWord || current >= 19)) break;
+          const sameWord = flat[tail.next - 1].wIdx === startW, nextScale = tail.next < flat.length && flat[tail.next].tok in SCALES;
+          const casualHundred = current >= 1 && current <= 9 && flat[tail.next - 1].isLast;
+          if (!nextScale && !(allowYear && flat[tail.next - 1].isLast) && !casualHundred && (!sameWord || current >= 19)) break;
           if (allowYear && !nextScale) isYear = true;
           current = current * 100 + tail.val; paired = true; p = tail.next;
         } else break;
@@ -281,22 +281,21 @@
     const [s0, s1] = chunks.find(([a, b]) => cur >= a && cur < b) || chunks[chunks.length - 1];
     const slice = words.slice(s0, s1);
     const chunkStartMs = wStart(slice[0]) - 33;
-    const chunkRelF = Math.max(0, ((ms - chunkStartMs) / 1000.0) * 30.0);
+    const chunkRelF = frameIdx === 0 ? 5 : Math.max(0, ((ms - chunkStartMs) / 1000.0) * 30.0);
     const slideY = (1 - easeOutCubic(chunkRelF / 5)) * 12;
 
     const activeW = words[cur] || slice[0];
-    const popRel = Math.max(0, ((ms - (wStart(activeW) - 33)) / 1000.0) * 30.0);
+    const popRel = frameIdx === 0 ? 5 : Math.max(0, ((ms - (wStart(activeW) - 33)) / 1000.0) * 30.0);
     const wipePct = (easeOutCubic(popRel / 5) * 100).toFixed(1);
 
     const STOP = new Set(["the", "a", "an", "in", "of", "to", "on", "is", "it", "and", "for", "that", "you", "your", "why", "so"]);
     const spans = slice
       .map((w, i) => {
         const rawLow = String(w.display || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-        const isAct = s0 + i === cur && !STOP.has(rawLow);
-        const isNum = NUM_RE.test(w.display || "");
-        const cls = `cap-w${isAct ? " active" : ""}${isNum ? " num" : ""}`;
-        const st = isAct ? `style="--wipe:${wipePct}%;"` : "";
-        return `<span class="${cls}" ${st}>${esc(w.display)}</span>`;
+        const isAct = s0 + i === cur && !STOP.has(rawLow), isNum = NUM_RE.test(w.display || "");
+        const cls = `cap-w${isAct ? " active" : ""}${isNum ? " num" : ""}`, txt = esc(w.display);
+        const st = isAct ? `data-w="${txt.replace(/"/g, "&quot;")}" style="--wipe:${wipePct}%;"` : "";
+        return `<span class="${cls}" ${st}>${txt}</span>`;
       })
       .join(" ");
     return `<div class="hud-safe tm-clip"><div class="cap-frameless ${isSlate ? "slate" : "day"}" style="transform:translateY(${slideY.toFixed(1)}px);">${spans}</div></div>`;

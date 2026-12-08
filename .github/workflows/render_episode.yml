@@ -170,6 +170,7 @@ jobs:
             episodes/${{ inputs.episode_id }}/4_video.mp4
             episodes/${{ inputs.episode_id }}/4_cover.png
             episodes/${{ inputs.episode_id }}/4_cover_4x5.png
+            episodes/${{ inputs.episode_id }}/4_visual_audit_sheet.png
             episodes/${{ inputs.episode_id }}/4_captions.srt
             episodes/${{ inputs.episode_id }}/4_post_pack.md
             episodes/${{ inputs.episode_id }}/4_hud_audit.json
